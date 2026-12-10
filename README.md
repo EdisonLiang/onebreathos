@@ -34,7 +34,11 @@ npm run build          # → dist/main.js
 npm run install:vault  # → 装进 vault 的 .obsidian/plugins/freediving-os/
 npm run ship           # build + install
 npm run dev            # esbuild watch
+npm run typecheck      # tsc --noEmit
 ```
+
+> `npm run typecheck` 目前基线是 **20 个既存错误**（`bookshelfReader` 5 / `diveLog` 4 / `dictMcp` 4 / `mcpRuntime` 3 / `notes` 2 / `view` 1 / `cover` 1）。
+> 这些是 esbuild 时代就存在的（esbuild 不做类型检查，所以一直没暴露）。修完就把它当门禁用。
 
 ### 装进 vault
 

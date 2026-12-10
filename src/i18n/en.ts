@@ -826,4 +826,12 @@ export const en = {
   },
 } as const
 
-export type FoMessages = typeof en
+export type FoMessages = Widen<typeof en>
+
+/**
+ * 把 `as const` 产生的字面量类型加宽成 `string`。
+ * 翻译包（zh）要填的是中文，必须能替代英文的每一条 —— 形状保留，叶子放宽。
+ */
+type Widen<T> = T extends string
+  ? string
+  : { -readonly [K in keyof T]: Widen<T[K]> }
