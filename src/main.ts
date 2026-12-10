@@ -1,0 +1,555 @@
+import { Notice, Plugin, WorkspaceLeaf } from 'obsidian'
+import { syncLocaleFromObsidian, t } from './i18n'
+import {
+  DiveLocationMapModal,
+  LessonCardModal,
+  ProjectModal,
+  SettingsModal,
+  SwitchProjectModal,
+} from './modals'
+import { type AbilityPoint } from './abilityPoints'
+import {
+  ensureVaultLayout,
+  feelingsForProject,
+  loadAbilityLibrary,
+  loadCapability,
+  loadFeelings,
+  loadProjects,
+  loadSessions,
+  seedAbilityNotes,
+  seedCapability,
+  seedDefaultTemplate,
+  seedDemoProject,
+  seedBookshelf,
+  seedResources,
+} from './notes'
+import {
+  SEED_BOARD_CARDS,
+  SEED_LINKS,
+  type BoardCard,
+  type BoardSpan,
+  type LoadLink,
+} from './boardRoom'
+import {
+  ensureDiveLogFolders,
+  loadDiveLogs,
+  type FoDiveLog,
+} from './diveLog'
+import {
+  emptyDictCatalog,
+  type DictCatalogState,
+} from './dictMcp'
+import {
+  ensureReviewFolders,
+  loadReviews,
+  type FoReview,
+} from './reviews'
+import { CoverController } from './cover'
+import {
+  FreedivingSettingTab,
+  installSettingsNavChrome,
+} from './settings'
+import { ThemeController } from './theme'
+import {
+  defaultPluginData,
+  migratePluginData,
+  type FoCapability,
+  type FoFeeling,
+  type FoProject,
+  type FoSession,
+  type PluginData,
+  type Room,
+} from './types'
+import { FoUpdater } from './updater'
+import { McpRuntime } from './mcpRuntime'
+import {
+  BookshelfReaderView,
+  VIEW_TYPE_FO_READER,
+  openBookshelfReader,
+} from './bookshelfReader'
+import {
+  FreedivingMainView,
+  FreedivingSidebarView,
+  VIEW_TYPE_FO_MAIN,
+  VIEW_TYPE_FO_SIDEBAR,
+} from './view'
+
+export default class FreedivingOsPlugin extends Plugin {
+  data: PluginData = defaultPluginData()
+  themeController = new ThemeController(this)
+  coverController = new CoverController(this)
+  updater = new FoUpdater(this)
+  mcp = new McpRuntime(this)
+  projects: FoProject[] = []
+  sessions: FoSession[] = []
+  feelings: FoFeeling[] = []
+  reviews: FoReview[] = []
+  diveLogs: FoDiveLog[] = []
+  /** Ability point library (20-能力点 + seed). */
+  abilityLibrary: AbilityPoint[] = []
+  /** In-room writer focus path for 训练复盘 (runtime only). */
+  reviewFocusPath: string | null = null
+  /** Selected dive log path for 潜水日志 detail (runtime only; under 训练复盘). */
+  diveLogFocusPath: string | null = null
+  /**
+   * 训练复盘 inner tab: reviews hub/writer vs dive logs.
+   * Runtime only — dive logs are nested under review, not a sidebar room.
+   */
+  reviewTab: 'reviews' | 'dives' = 'reviews'
+  /** 周期白板 runtime (seed plan surface — not persisted). */
+  boardSpan: BoardSpan = 'week'
+  boardLinkMode = false
+  boardPickFrom: string | null = null
+  boardCards: BoardCard[] = SEED_BOARD_CARDS.map((c) => ({ ...c }))
+  boardLinks: LoadLink[] = SEED_LINKS.map((l) => ({ ...l }))
+  /** 锦囊 (resources room) runtime */
+  resourceQuery = ''
+  /** Wiki menu id / title filter (全部 = all) */
+  resourceCategory: string | '全部' = '全部'
+  resourceSelectedId = 'd1'
+  resourceDrawerOpen = false
+  resourceDrawnId: string | null = null
+  /** 锦囊 shelf batch offset (yuzhou-like 更换一批) */
+  resourceShelfOffset = 0
+  /** Last computed full-row spine count (responsive to shelf width) */
+  resourceShelfCapacity = 0
+  /** 锦囊随波 · DiveBuddy MCP Q&A (local vault cache first) */
+  suiboQa: import('./suiboQa').SuiboQaCache = {
+    version: 1,
+    source: 'seed',
+    syncedAt: '',
+    items: [],
+  }
+  suiboQaEnsurePromise: Promise<import('./suiboQa').SuiboQaCache> | null = null
+  /** In-flight answer hydrate for drawn Q */
+  suiboHydratePromise: Promise<void> | null = null
+  /** In-flight full KB question sync */
+  suiboSyncPromise: Promise<import('./suiboQa').SuiboQaCache> | null = null
+  /** 词典抽屉：抽出词卡是否收起；wiki 目录菜单 id 或 全部 */
+  resourceDictCardHidden = false
+  resourceDictGroup: string | '全部' = '全部'
+  /** 词典抽屉 grid：是否展开其余分类 */
+  resourceDrawersExpanded = false
+  /** 词典数据源：static seed 或 DiveBuddy MCP（连接成功时替换） */
+  dictCatalog: DictCatalogState = emptyDictCatalog()
+  /** In-flight MCP dict ensure — coalesce refreshes */
+  dictEnsurePromise: Promise<DictCatalogState> | null = null
+  /** Remote MCP search hits for current query (null = not fetched) */
+  resourceMcpHits: import('./resourcesRoom').DictEntry[] | null = null
+  resourceMcpHitsQuery = ''
+  /** 在词典里寻找 · result list page (1-based; 10 / page) */
+  resourceDictSearchPage = 1
+  /** 资料目录 · 语宙 mid layout (index cards → entries → reader) */
+  resourceCatalogueOpen = false
+  resourceCatalogueNodeId: string | null = null
+  /** Expanded L1 keys (legacy / reader expand) */
+  resourceCatalogueExpanded: string[] = []
+  resourceCatalogueFilter = ''
+  /** Catalogue tab (dictionary only; tips/mine removed) */
+  resourceCatalogueTab: 'dict' = 'dict'
+  /** Left 目录索引 selection: `all` or L1 group id */
+  resourceCatalogueSideId: string = 'all'
+  /** When set, right pane lists entries for this L1/L2 key (before reader) */
+  resourceCatalogueBrowseKey: string | null = null
+  /** 笔记本 room runtime (语宙 layout) */
+  notebookQuery = ''
+  notebookCategory: string | '全部' = '全部'
+  /** Selected list item: notebook note id OR shelf path */
+  notebookSelectedId: string | null = null
+  notebookSelectedKind: 'note' | 'shelf' = 'note'
+  notebookSort: 'recent' | 'created' | 'title' = 'recent'
+  /** Optional filter: 全部 | none (unlinked) | project id */
+  notebookProjectFilter: string | '全部' | 'none' = '全部'
+  notebookDetailQuery = ''
+  capability: FoCapability = {
+    external_goal: '',
+    weakness: '',
+    fear: '',
+    false_belief: '',
+    bad_strategy: '',
+    target_behavior: '',
+    strength: '',
+    completeness: 0,
+    path: '50-能力画像.md',
+  }
+
+  async onload() {
+    this.data = migratePluginData(await this.loadData())
+    // UI language follows Obsidian app language (English pack first).
+    const locale = syncLocaleFromObsidian()
+    if (this.data.locale !== locale) {
+      this.data.locale = locale
+      await this.saveData(this.data)
+    }
+
+    this.registerView(
+      VIEW_TYPE_FO_SIDEBAR,
+      (leaf) => new FreedivingSidebarView(leaf, this),
+    )
+    this.registerView(
+      VIEW_TYPE_FO_MAIN,
+      (leaf) => new FreedivingMainView(leaf, this),
+    )
+    this.registerView(
+      VIEW_TYPE_FO_READER,
+      (leaf) => new BookshelfReaderView(leaf, this),
+    )
+
+    this.addSettingTab(new FreedivingSettingTab(this))
+    installSettingsNavChrome(this)
+    this.themeController.applyAll()
+    this.updater.hydrateFromData()
+    this.updater.scheduleAutoCheck()
+
+    this.addCommand({
+      id: 'check-updates',
+      name: t('commands.checkUpdates'),
+      callback: () => void this.updater.check({ showNotice: true }),
+    })
+
+    this.registerMarkdownPostProcessor((el, ctx) => {
+      this.coverController.process(el, ctx)
+    })
+    this.registerEvent(
+      this.app.metadataCache.on('changed', () => {
+        if (this.coverController.isEnabled()) {
+          this.coverController.applyOpenViews()
+        }
+      }),
+    )
+    this.registerEvent(
+      this.app.workspace.on('layout-change', () => {
+        if (this.coverController.isEnabled()) {
+          this.coverController.applyOpenViews()
+        }
+      }),
+    )
+
+    await this.bootstrapVault()
+    await this.refreshFromVault()
+
+    this.addRibbonIcon('home', t('brandFull'), () => {
+      void this.activateViews()
+    })
+
+    this.addCommand({
+      id: 'open-freediving-os',
+      name: t('commands.openOs'),
+      callback: () => void this.activateViews(),
+    })
+    this.addCommand({
+      id: 'open-lesson-card-templates',
+      name: t('commands.lessonCards'),
+      callback: () => new LessonCardModal(this).open(),
+    })
+    this.addCommand({
+      id: 'create-lesson-card-template',
+      name: t('commands.newLessonCard'),
+      callback: () => new LessonCardModal(this, { create: true }).open(),
+    })
+    this.addCommand({
+      id: 'new-project',
+      name: t('modals.newProject'),
+      callback: () => new ProjectModal(this).open(),
+    })
+    this.addCommand({
+      id: 'switch-project',
+      name: t('modals.switchProject'),
+      callback: () => new SwitchProjectModal(this).open(),
+    })
+    this.addCommand({
+      id: 'open-settings',
+      name: t('commands.openSettings'),
+      callback: () => {
+        // 语宙-style settings chrome (page tabs). Also registered as PluginSettingTab.
+        new SettingsModal(this).open()
+      },
+    })
+
+    this.app.workspace.onLayoutReady(() => {
+      const side = this.data.openBinderOnStartup
+      const main = this.data.openHomeOnStartup
+      if (side || main) {
+        void this.activateViews({ side, main })
+      }
+    })
+  }
+
+  async onunload() {
+    await this.mcp.onunload()
+    this.coverController.destroy()
+    this.themeController.clear()
+    this.app.workspace.detachLeavesOfType(VIEW_TYPE_FO_SIDEBAR)
+    this.app.workspace.detachLeavesOfType(VIEW_TYPE_FO_MAIN)
+    this.app.workspace.detachLeavesOfType(VIEW_TYPE_FO_READER)
+  }
+
+  /** Open in-app warm-paper reader for a local-shelf note. */
+  async openBookshelfReader(notePath: string) {
+    await openBookshelfReader(this, notePath)
+  }
+
+  async saveSettings() {
+    await this.saveData(this.data)
+  }
+
+  /** Open plugin settings on 更新 tab (语宙 openUpdateSettings). */
+  openUpdateSettings(): boolean {
+    this.data.settingsPage = 'updates'
+    void this.saveSettings()
+    const settings = (
+      this.app as unknown as {
+        setting?: {
+          open?: () => void
+          openTabById?: (id: string) => void
+        }
+      }
+    ).setting
+    if (typeof settings?.open !== 'function') {
+      new Notice(t('updates.openHint'))
+      return false
+    }
+    settings.open()
+    settings.openTabById?.(this.manifest.id)
+    return true
+  }
+
+  /** Open 语宙 chrome in Obsidian's native left sidebar + main content pane. */
+  async activateViews(opts?: { side?: boolean; main?: boolean }) {
+    const { workspace } = this.app
+    const openSide = opts?.side !== false
+    const openMain = opts?.main !== false
+
+    if (openSide) {
+      let sideLeaf: WorkspaceLeaf | null =
+        workspace.getLeavesOfType(VIEW_TYPE_FO_SIDEBAR)[0] ?? null
+      if (!sideLeaf) {
+        sideLeaf = workspace.getLeftLeaf(false)
+        if (!sideLeaf) {
+          sideLeaf = workspace.getLeaf('tab')
+        }
+        await sideLeaf.setViewState({
+          type: VIEW_TYPE_FO_SIDEBAR,
+          active: true,
+        })
+      }
+      workspace.revealLeaf(sideLeaf)
+      if (workspace.leftSplit?.collapsed) {
+        workspace.leftSplit.expand()
+      }
+    }
+
+    if (openMain) {
+      let mainLeaf: WorkspaceLeaf | null =
+        workspace.getLeavesOfType(VIEW_TYPE_FO_MAIN)[0] ?? null
+      if (!mainLeaf) {
+        mainLeaf = workspace.getLeaf('tab')
+        await mainLeaf.setViewState({
+          type: VIEW_TYPE_FO_MAIN,
+          active: true,
+        })
+      }
+      workspace.revealLeaf(mainLeaf)
+    }
+  }
+
+  private async bootstrapVault() {
+    try {
+      await ensureVaultLayout(this.app)
+      await ensureReviewFolders(this.app)
+      await ensureDiveLogFolders(this.app)
+      await seedAbilityNotes(this.app)
+      await seedDefaultTemplate(this.app)
+      await seedCapability(this.app)
+      await seedResources(this.app)
+      await seedBookshelf(this.app)
+      await seedDemoProject(this.app)
+    } catch (e) {
+      console.error('Freediving OS bootstrap failed', e)
+      new Notice('Freediving OS 库初始化部分失败，见控制台')
+    }
+  }
+
+  async refreshFromVault() {
+    this.projects = loadProjects(this.app)
+    this.sessions = loadSessions(this.app)
+    this.feelings = loadFeelings(this.app)
+    this.reviews = loadReviews(this.app)
+    this.diveLogs = loadDiveLogs(this.app)
+    this.abilityLibrary = loadAbilityLibrary(this.app)
+    this.capability = await loadCapability(this.app)
+
+    if (
+      !this.data.activeProjectId ||
+      !this.projects.some((p) => p.id === this.data.activeProjectId)
+    ) {
+      this.data.activeProjectId = this.projects[0]?.id ?? null
+    }
+    const sessions = this.visibleSessions()
+    if (
+      !this.data.activeSessionId ||
+      !sessions.some((s) => s.id === this.data.activeSessionId)
+    ) {
+      this.data.activeSessionId = sessions[0]?.id ?? null
+    }
+  }
+
+  getActiveProject(): FoProject | null {
+    return (
+      this.projects.find((p) => p.id === this.data.activeProjectId) ??
+      this.projects[0] ??
+      null
+    )
+  }
+
+  visibleSessions(): FoSession[] {
+    const project = this.getActiveProject()
+    if (!project) return []
+    return this.sessions.filter((s) => s.project_id === project.id)
+  }
+
+  getActiveSession(): FoSession | null {
+    return (
+      this.visibleSessions().find(
+        (s) => s.id === this.data.activeSessionId,
+      ) ??
+      this.visibleSessions()[0] ??
+      null
+    )
+  }
+
+  visibleFeelings(): FoFeeling[] {
+    return feelingsForProject(
+      this.feelings,
+      this.getActiveProject()?.id ?? null,
+    )
+  }
+
+  async openRoom(room: Room) {
+    // Legacy / deep-link: standalone 潜水日志 → 训练复盘 · 潜水日志 tab
+    if (room === 'logs') {
+      this.data.room = 'review'
+      this.reviewTab = 'dives'
+      this.reviewFocusPath = null
+      await this.saveSettings()
+      await this.ensureMainOpen()
+      this.rerenderOs()
+      return
+    }
+    this.data.room = room
+    if (room !== 'review') {
+      this.reviewFocusPath = null
+      this.diveLogFocusPath = null
+      this.reviewTab = 'reviews'
+    }
+    await this.saveSettings()
+    await this.ensureMainOpen()
+    this.rerenderOs()
+  }
+
+  openReviewWriter(path: string | null) {
+    this.data.room = 'review'
+    this.reviewTab = 'reviews'
+    this.diveLogFocusPath = null
+    this.reviewFocusPath = path
+    this.rerenderOs()
+  }
+
+  /** Open 训练复盘 → 潜水日志 tab (list or clear detail). */
+  openDiveLogs() {
+    this.data.room = 'review'
+    this.reviewTab = 'dives'
+    this.reviewFocusPath = null
+    this.diveLogFocusPath = null
+    void this.saveSettings()
+    this.rerenderOs()
+  }
+
+  openDiveLogDetail(path: string | null) {
+    this.data.room = 'review'
+    this.reviewTab = 'dives'
+    this.reviewFocusPath = null
+    this.diveLogFocusPath = path
+    void this.saveSettings()
+    this.rerenderOs()
+  }
+
+  /**
+   * Open 地图选点 against an existing dive (or a Capiz test pin).
+   * Used for live Obsidian verification / DevTools.
+   */
+  openDiveLocationMapTest(divePath?: string | null) {
+    const dive =
+      (divePath && this.diveLogs.find((d) => d.path === divePath)) ||
+      this.diveLogs[0] ||
+      ({
+        id: 'test-dive',
+        source: 'fit',
+        sourceFile: 'test.fit',
+        title: '地图选点测试 · Capiz',
+        datetime: '2024-06-01T04:00:00.000Z',
+        date: '2024-06-01',
+        durationSec: 60,
+        maxDepthM: 20,
+        avgDepthM: 10,
+        site: 'Capiz',
+        lat: 11.58,
+        lon: 122.93,
+        mode: null,
+        device: null,
+        sampleRateHz: null,
+        avgSpeedMps: null,
+        maxSpeedMps: null,
+        avgTempC: null,
+        minTempC: null,
+        maxTempC: null,
+        surfaceIntervalSec: null,
+        weather: null,
+        samples: [],
+        path: '',
+        projectId: null,
+        sessionId: null,
+        importedAt: new Date().toISOString(),
+      } satisfies FoDiveLog)
+    new DiveLocationMapModal(this, dive, (next) => {
+      const idx = this.diveLogs.findIndex((x) => x.path === next.path)
+      if (idx >= 0) this.diveLogs[idx] = next
+      else if (next.path) this.diveLogs.unshift(next)
+      if (next.path) this.diveLogFocusPath = next.path
+      this.rerenderOs()
+    }).open()
+  }
+
+  setReviewTab(tab: 'reviews' | 'dives') {
+    this.data.room = 'review'
+    this.reviewTab = tab
+    if (tab === 'reviews') this.diveLogFocusPath = null
+    if (tab === 'dives') this.reviewFocusPath = null
+    void this.saveSettings()
+    this.rerenderOs()
+  }
+
+  private async ensureMainOpen() {
+    const { workspace } = this.app
+    if (workspace.getLeavesOfType(VIEW_TYPE_FO_MAIN).length === 0) {
+      const leaf = workspace.getLeaf('tab')
+      await leaf.setViewState({ type: VIEW_TYPE_FO_MAIN, active: true })
+      workspace.revealLeaf(leaf)
+    } else {
+      workspace.revealLeaf(workspace.getLeavesOfType(VIEW_TYPE_FO_MAIN)[0])
+    }
+  }
+
+  rerenderOs() {
+    for (const leaf of this.app.workspace.getLeavesOfType(
+      VIEW_TYPE_FO_SIDEBAR,
+    )) {
+      const view = leaf.view
+      if (view instanceof FreedivingSidebarView) view.rerender()
+    }
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_FO_MAIN)) {
+      const view = leaf.view
+      if (view instanceof FreedivingMainView) view.rerender()
+    }
+  }
+}

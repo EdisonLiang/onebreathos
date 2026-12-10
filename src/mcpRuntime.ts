@@ -1,0 +1,789 @@
+import { FileSystemAdapter, requestUrl } from 'obsidian'
+import type FreedivingOsPlugin from './main'
+import type { McpServerConfig, McpTransport } from './types'
+
+export type McpConnStatus =
+  | 'idle'
+  | 'connecting'
+  | 'connected'
+  | 'error'
+  | 'disconnected'
+
+export type McpToolInfo = {
+  name: string
+  description?: string
+}
+
+export type McpSessionState = {
+  serverId: string
+  status: McpConnStatus
+  error: string | null
+  tools: McpToolInfo[]
+  connectedAt: string | null
+  transport: McpTransport | null
+}
+
+type JsonRpcId = string | number
+type JsonRpcReq = {
+  jsonrpc: '2.0'
+  id?: JsonRpcId
+  method: string
+  params?: unknown
+}
+type JsonRpcRes = {
+  jsonrpc: '2.0'
+  id?: JsonRpcId
+  result?: unknown
+  error?: { code: number; message: string; data?: unknown }
+}
+
+type Pending = {
+  resolve: (v: unknown) => void
+  reject: (e: Error) => void
+}
+
+const PROTOCOL = '2024-11-05'
+
+function emptyState(serverId: string): McpSessionState {
+  return {
+    serverId,
+    status: 'idle',
+    error: null,
+    tools: [],
+    connectedAt: null,
+    transport: null,
+  }
+}
+
+function nodeRequire(id: string): unknown {
+  // Obsidian desktop exposes Node require in the Electron renderer / plugin sandbox.
+  const g = globalThis as unknown as {
+    require?: (id: string) => unknown
+    electronRequire?: (id: string) => unknown
+  }
+  if (typeof g.require === 'function') return g.require(id)
+  if (typeof require === 'function') return require(id)
+  throw new Error(`Node require unavailable for ${id}`)
+}
+
+function pluginAbsDir(plugin: FreedivingOsPlugin): string | null {
+  const adapter = plugin.app.vault.adapter
+  if (!(adapter instanceof FileSystemAdapter)) return null
+  const base = adapter.getBasePath()
+  const dir = plugin.manifest.dir || `.obsidian/plugins/${plugin.manifest.id}`
+  return `${base}/${dir}`.replace(/\\/g, '/')
+}
+
+/** Resolve {{plugin}} token in command/args/url to plugin absolute dir. */
+export function resolveMcpTokens(
+  plugin: FreedivingOsPlugin,
+  value: string,
+): string {
+  const dir = pluginAbsDir(plugin)
+  if (!dir) return value
+  return value.replace(/\{\{plugin\}\}/g, dir)
+}
+
+abstract class McpTransportSession {
+  protected nextId = 1
+  protected pending = new Map<JsonRpcId, Pending>()
+  abstract connect(): Promise<void>
+  abstract disconnect(): Promise<void>
+  abstract request(method: string, params?: unknown): Promise<unknown>
+
+  protected allocId(): number {
+    return this.nextId++
+  }
+
+  protected settle(msg: JsonRpcRes) {
+    if (msg.id === undefined || msg.id === null) return
+    const p = this.pending.get(msg.id)
+    if (!p) return
+    this.pending.delete(msg.id)
+    if (msg.error) {
+      p.reject(new Error(msg.error.message || `RPC ${msg.error.code}`))
+    } else {
+      p.resolve(msg.result)
+    }
+  }
+}
+
+/** stdio: spawn command, NDJSON JSON-RPC on stdin/stdout. */
+class StdioSession extends McpTransportSession {
+  private child: {
+    stdin: { write: (s: string) => void; end?: () => void }
+    stdout: { on: (ev: string, cb: (d: Buffer | string) => void) => void }
+    stderr: { on: (ev: string, cb: (d: Buffer | string) => void) => void }
+    kill: (sig?: string) => void
+    on: (ev: string, cb: (...a: unknown[]) => void) => void
+  } | null = null
+  private buf = ''
+  private closed = false
+
+  constructor(
+    private command: string,
+    private args: string[],
+  ) {
+    super()
+  }
+
+  async connect(): Promise<void> {
+    const cp = nodeRequire('child_process') as {
+      spawn: (
+        cmd: string,
+        args: string[],
+        opts: Record<string, unknown>,
+      ) => StdioSession['child']
+    }
+    this.child = cp.spawn(this.command, this.args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...processEnv() },
+      shell: false,
+    })
+    if (!this.child) throw new Error('spawn failed')
+
+    this.child.stdout.on('data', (d) => {
+      this.buf += String(d)
+      let idx
+      while ((idx = this.buf.indexOf('\n')) >= 0) {
+        const line = this.buf.slice(0, idx).trim()
+        this.buf = this.buf.slice(idx + 1)
+        if (!line) continue
+        try {
+          this.settle(JSON.parse(line) as JsonRpcRes)
+        } catch {
+          /* ignore non-json */
+        }
+      }
+    })
+    this.child.stderr.on('data', () => {
+      /* keep stderr flowing; surface via request timeouts if needed */
+    })
+    this.child.on('exit', () => {
+      this.closed = true
+      for (const [, p] of this.pending) {
+        p.reject(new Error('MCP process exited'))
+      }
+      this.pending.clear()
+    })
+    this.child.on('error', (err: unknown) => {
+      const e = err instanceof Error ? err : new Error(String(err))
+      for (const [, p] of this.pending) p.reject(e)
+      this.pending.clear()
+    })
+  }
+
+  async disconnect(): Promise<void> {
+    this.closed = true
+    try {
+      this.child?.kill('SIGTERM')
+    } catch {
+      /* ignore */
+    }
+    this.child = null
+    for (const [, p] of this.pending) p.reject(new Error('disconnected'))
+    this.pending.clear()
+  }
+
+  request(method: string, params?: unknown): Promise<unknown> {
+    if (this.closed || !this.child) {
+      return Promise.reject(new Error('stdio session closed'))
+    }
+    const id = this.allocId()
+    const req: JsonRpcReq = { jsonrpc: '2.0', id, method, params }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id)
+        reject(new Error(`timeout: ${method}`))
+      }, 20000)
+      this.pending.set(id, {
+        resolve: (v) => {
+          clearTimeout(timer)
+          resolve(v)
+        },
+        reject: (e) => {
+          clearTimeout(timer)
+          reject(e)
+        },
+      })
+      try {
+        this.child!.stdin.write(JSON.stringify(req) + '\n')
+      } catch (e) {
+        clearTimeout(timer)
+        this.pending.delete(id)
+        reject(e instanceof Error ? e : new Error(String(e)))
+      }
+    })
+  }
+
+  notify(method: string, params?: unknown) {
+    if (!this.child) return
+    const req: JsonRpcReq = { jsonrpc: '2.0', method, params }
+    try {
+      this.child.stdin.write(JSON.stringify(req) + '\n')
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function processEnv(): Record<string, string> {
+  try {
+    const proc = nodeRequire('process') as { env?: Record<string, string> }
+    return { ...(proc.env || {}) }
+  } catch {
+    return {}
+  }
+}
+
+/** HTTP: JSON-RPC POST round-trips (streamable-http / simple JSON). */
+class HttpSession extends McpTransportSession {
+  private sessionHeader: string | null = null
+
+  constructor(
+    private url: string,
+    private extraHeaders: Record<string, string> = {},
+  ) {
+    super()
+  }
+
+  private baseHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      ...this.extraHeaders,
+    }
+    if (this.sessionHeader) headers['Mcp-Session-Id'] = this.sessionHeader
+    return headers
+  }
+
+  async connect(): Promise<void> {
+    /* lazy — first request establishes session */
+  }
+
+  async disconnect(): Promise<void> {
+    this.sessionHeader = null
+    for (const [, p] of this.pending) p.reject(new Error('disconnected'))
+    this.pending.clear()
+  }
+
+  async request(method: string, params?: unknown): Promise<unknown> {
+    const id = this.allocId()
+    const body: JsonRpcReq = { jsonrpc: '2.0', id, method, params }
+    const res = await requestUrl({
+      url: this.url,
+      method: 'POST',
+      headers: this.baseHeaders(),
+      body: JSON.stringify(body),
+      throw: false,
+    })
+    const sid =
+      res.headers?.['mcp-session-id'] ||
+      res.headers?.['Mcp-Session-Id'] ||
+      null
+    if (typeof sid === 'string' && sid) this.sessionHeader = sid
+
+    const text = (res.text || '').trim()
+    if (res.status >= 400) {
+      // Never echo Authorization / bearer material from bodies
+      throw new Error(`HTTP ${res.status}: ${sanitizeErrText(text.slice(0, 180))}`)
+    }
+    // SSE-style body: pick last data: JSON line
+    if (text.includes('data:')) {
+      const lines = text.split('\n')
+      let last: JsonRpcRes | null = null
+      for (const line of lines) {
+        const m = line.match(/^data:\s*(.+)$/)
+        if (!m) continue
+        try {
+          last = JSON.parse(m[1]) as JsonRpcRes
+        } catch {
+          /* skip */
+        }
+      }
+      if (last) {
+        if (last.error) throw new Error(sanitizeErrText(last.error.message))
+        return last.result
+      }
+    }
+    let parsed: JsonRpcRes
+    try {
+      parsed = JSON.parse(text) as JsonRpcRes
+    } catch {
+      throw new Error(`Bad HTTP JSON: ${sanitizeErrText(text.slice(0, 120))}`)
+    }
+    if (parsed.error) throw new Error(sanitizeErrText(parsed.error.message))
+    return parsed.result
+  }
+
+  async notify(method: string, params?: unknown) {
+    try {
+      await requestUrl({
+        url: this.url,
+        method: 'POST',
+        headers: this.baseHeaders(),
+        body: JSON.stringify({ jsonrpc: '2.0', method, params }),
+        throw: false,
+      })
+    } catch {
+      /* notifications may 202 / empty */
+    }
+  }
+}
+
+function sanitizeErrText(s: string): string {
+  return String(s || '')
+    .replace(/Bearer\s+[A-Za-z0-9_\-./+=]+/gi, 'Bearer ***')
+    .replace(/mcp_[A-Za-z0-9_\-]+/g, 'mcp_***')
+}
+
+/**
+ * SSE (legacy MCP): GET event-stream for `endpoint`, POST JSON-RPC to it.
+ * Responses arrive as SSE `message` events (matched by id).
+ */
+class SseSession extends McpTransportSession {
+  private abort: AbortController | null = null
+  private messageUrl: string | null = null
+  private readerDone: Promise<void> | null = null
+
+  constructor(
+    private url: string,
+    private extraHeaders: Record<string, string> = {},
+  ) {
+    super()
+  }
+
+  async connect(): Promise<void> {
+    this.abort = new AbortController()
+    const res = await fetch(this.url, {
+      method: 'GET',
+      headers: {
+        Accept: 'text/event-stream',
+        ...this.extraHeaders,
+      },
+      signal: this.abort.signal,
+    })
+    if (!res.ok || !res.body) {
+      throw new Error(`SSE open failed: HTTP ${res.status}`)
+    }
+
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buf = ''
+    let endpointWait: {
+      resolve: (u: string) => void
+      reject: (e: Error) => void
+    } | null = null
+    const endpointPromise = new Promise<string>((resolve, reject) => {
+      endpointWait = { resolve, reject }
+      setTimeout(() => reject(new Error('SSE endpoint timeout')), 12000)
+    })
+
+    this.readerDone = (async () => {
+      try {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          buf += decoder.decode(value, { stream: true })
+          let split
+          while ((split = buf.indexOf('\n\n')) >= 0) {
+            const block = buf.slice(0, split)
+            buf = buf.slice(split + 2)
+            const event = parseSseBlock(block)
+            if (event.event === 'endpoint' && event.data) {
+              const abs = resolveUrl(this.url, event.data.trim())
+              this.messageUrl = abs
+              endpointWait?.resolve(abs)
+              endpointWait = null
+            } else if (
+              (event.event === 'message' || !event.event) &&
+              event.data
+            ) {
+              try {
+                this.settle(JSON.parse(event.data) as JsonRpcRes)
+              } catch {
+                /* ignore */
+              }
+            }
+          }
+        }
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError') return
+        endpointWait?.reject(e instanceof Error ? e : new Error(String(e)))
+        for (const [, p] of this.pending) {
+          p.reject(e instanceof Error ? e : new Error(String(e)))
+        }
+        this.pending.clear()
+      }
+    })()
+
+    await endpointPromise
+  }
+
+  async disconnect(): Promise<void> {
+    this.abort?.abort()
+    this.abort = null
+    this.messageUrl = null
+    for (const [, p] of this.pending) p.reject(new Error('disconnected'))
+    this.pending.clear()
+    await this.readerDone?.catch(() => undefined)
+  }
+
+  request(method: string, params?: unknown): Promise<unknown> {
+    if (!this.messageUrl) {
+      return Promise.reject(new Error('SSE message endpoint missing'))
+    }
+    const id = this.allocId()
+    const body: JsonRpcReq = { jsonrpc: '2.0', id, method, params }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id)
+        reject(new Error(`timeout: ${method}`))
+      }, 20000)
+      this.pending.set(id, {
+        resolve: (v) => {
+          clearTimeout(timer)
+          resolve(v)
+        },
+        reject: (e) => {
+          clearTimeout(timer)
+          reject(e)
+        },
+      })
+      void requestUrl({
+        url: this.messageUrl!,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.extraHeaders,
+        },
+        body: JSON.stringify(body),
+        throw: false,
+      }).then((res) => {
+        // Some servers reply inline JSON instead of SSE message
+        if (res.status >= 200 && res.status < 300 && res.text) {
+          const text = res.text.trim()
+          if (text.startsWith('{')) {
+            try {
+              const parsed = JSON.parse(text) as JsonRpcRes
+              if (parsed.id === id) this.settle(parsed)
+            } catch {
+              /* wait for SSE */
+            }
+          }
+        }
+        if (res.status >= 400) {
+          clearTimeout(timer)
+          this.pending.delete(id)
+          reject(new Error(`SSE POST ${res.status}`))
+        }
+      }, reject)
+    })
+  }
+
+  async notify(method: string, params?: unknown) {
+    if (!this.messageUrl) return
+    try {
+      await requestUrl({
+        url: this.messageUrl,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.extraHeaders,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', method, params }),
+        throw: false,
+      })
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function parseSseBlock(block: string): { event: string; data: string } {
+  let event = ''
+  const dataLines: string[] = []
+  for (const raw of block.split('\n')) {
+    const line = raw.replace(/\r$/, '')
+    if (line.startsWith('event:')) event = line.slice(6).trim()
+    else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim())
+  }
+  return { event, data: dataLines.join('\n') }
+}
+
+function resolveUrl(base: string, pathOrUrl: string): string {
+  try {
+    return new URL(pathOrUrl, base).toString()
+  } catch {
+    return pathOrUrl
+  }
+}
+
+type Live = {
+  configId: string
+  transport: McpTransportSession & {
+    notify?: (m: string, p?: unknown) => void | Promise<void>
+  }
+  state: McpSessionState
+}
+
+/** Plugin-level MCP connection manager. */
+export class McpRuntime {
+  private lives = new Map<string, Live>()
+  private listeners = new Set<() => void>()
+
+  constructor(private plugin: FreedivingOsPlugin) {}
+
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn)
+    return () => this.listeners.delete(fn)
+  }
+
+  private emit() {
+    for (const fn of this.listeners) {
+      try {
+        fn()
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  getState(serverId: string): McpSessionState {
+    return this.lives.get(serverId)?.state ?? emptyState(serverId)
+  }
+
+  isConnected(serverId: string): boolean {
+    return this.getState(serverId).status === 'connected'
+  }
+
+  listStates(): McpSessionState[] {
+    return this.plugin.data.mcpServers.map((s) => this.getState(s.id))
+  }
+
+  /**
+   * JSON-RPC `tools/call`. Returns raw MCP tool result
+   * (`{ content: [{ type, text }], isError? }`).
+   */
+  async callTool(
+    serverId: string,
+    name: string,
+    args: Record<string, unknown> = {},
+  ): Promise<unknown> {
+    const live = this.lives.get(serverId)
+    if (!live || live.state.status !== 'connected') {
+      throw new Error('MCP server not connected')
+    }
+    return live.transport.request('tools/call', {
+      name,
+      arguments: args,
+    })
+  }
+
+  /** Flatten tool result content blocks to text (no secrets assumed). */
+  toolText(result: unknown): string {
+    if (!result || typeof result !== 'object') return String(result ?? '')
+    const r = result as {
+      content?: Array<{ type?: string; text?: string }>
+      isError?: boolean
+    }
+    if (Array.isArray(r.content)) {
+      return r.content
+        .map((c) => (typeof c?.text === 'string' ? c.text : JSON.stringify(c)))
+        .join('\n')
+    }
+    return JSON.stringify(result)
+  }
+
+  async connect(serverId: string): Promise<McpSessionState> {
+    const cfg = this.plugin.data.mcpServers.find((s) => s.id === serverId)
+    if (!cfg) throw new Error('server not found')
+    if (!cfg.enabled) throw new Error('server disabled')
+
+    await this.disconnect(serverId, { silent: true })
+
+    const state: McpSessionState = {
+      ...emptyState(serverId),
+      status: 'connecting',
+      transport: cfg.transport,
+    }
+    this.lives.set(serverId, {
+      configId: serverId,
+      transport: null as unknown as McpTransportSession,
+      state,
+    })
+    this.emit()
+
+    try {
+      const transport = await this.openTransport(cfg)
+      const live = this.lives.get(serverId)!
+      live.transport = transport
+
+      await this.handshake(transport, cfg)
+      const tools = await this.fetchTools(transport)
+
+      live.state = {
+        serverId,
+        status: 'connected',
+        error: null,
+        tools,
+        connectedAt: new Date().toISOString(),
+        transport: cfg.transport,
+      }
+      this.emit()
+      return live.state
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error(String(e))
+      const live = this.lives.get(serverId)
+      if (live) {
+        try {
+          await live.transport?.disconnect()
+        } catch {
+          /* ignore */
+        }
+        live.state = {
+          serverId,
+          status: 'error',
+          error: err.message,
+          tools: [],
+          connectedAt: null,
+          transport: cfg.transport,
+        }
+      }
+      this.emit()
+      throw err
+    }
+  }
+
+  async disconnect(
+    serverId: string,
+    opts?: { silent?: boolean },
+  ): Promise<void> {
+    const live = this.lives.get(serverId)
+    if (!live) return
+    try {
+      await live.transport.disconnect()
+    } catch {
+      /* ignore */
+    }
+    live.state = {
+      ...emptyState(serverId),
+      status: 'disconnected',
+      transport: live.state.transport,
+    }
+    this.lives.delete(serverId)
+    // Keep a disconnected snapshot for UI
+    this.lives.set(serverId, {
+      configId: serverId,
+      transport: {
+        connect: async () => undefined,
+        disconnect: async () => undefined,
+        request: async () => {
+          throw new Error('disconnected')
+        },
+      } as McpTransportSession,
+      state: live.state,
+    })
+    if (!opts?.silent) this.emit()
+  }
+
+  async disconnectAll(): Promise<void> {
+    const ids = [...this.lives.keys()]
+    for (const id of ids) await this.disconnect(id, { silent: true })
+    this.emit()
+  }
+
+  async connectEnabled(): Promise<void> {
+    for (const s of this.plugin.data.mcpServers) {
+      if (!s.enabled) continue
+      try {
+        await this.connect(s.id)
+      } catch {
+        /* status already error */
+      }
+    }
+  }
+
+  async onunload() {
+    const ids = [...this.lives.keys()]
+    for (const id of ids) {
+      const live = this.lives.get(id)
+      try {
+        await live?.transport.disconnect()
+      } catch {
+        /* ignore */
+      }
+    }
+    this.lives.clear()
+    this.listeners.clear()
+  }
+
+  private async openTransport(
+    cfg: McpServerConfig,
+  ): Promise<
+    McpTransportSession & {
+      notify?: (m: string, p?: unknown) => void | Promise<void>
+    }
+  > {
+    if (cfg.transport === 'stdio') {
+      const command = resolveMcpTokens(this.plugin, cfg.command.trim())
+      const args = cfg.args.map((a) => resolveMcpTokens(this.plugin, a))
+      if (!command) throw new Error('command required')
+      const session = new StdioSession(command, args)
+      await session.connect()
+      return session
+    }
+    const url = resolveMcpTokens(this.plugin, cfg.url.trim())
+    if (!url) throw new Error('url required')
+    const headers = { ...(cfg.headers || {}) }
+    if (cfg.transport === 'http') {
+      const session = new HttpSession(url, headers)
+      await session.connect()
+      return session
+    }
+    const session = new SseSession(url, headers)
+    await session.connect()
+    return session
+  }
+
+  private async handshake(
+    transport: McpTransportSession & {
+      notify?: (m: string, p?: unknown) => void | Promise<void>
+    },
+    cfg: McpServerConfig,
+  ) {
+    await transport.request('initialize', {
+      protocolVersion: PROTOCOL,
+      capabilities: {},
+      clientInfo: {
+        name: 'freediving-os',
+        version: this.plugin.manifest.version,
+      },
+    })
+    // initialized notification (no response / no id)
+    if (transport instanceof StdioSession) {
+      transport.notify('notifications/initialized')
+    } else if (transport instanceof HttpSession) {
+      await transport.notify('notifications/initialized')
+    } else if (transport instanceof SseSession) {
+      await transport.notify('notifications/initialized')
+    }
+    void cfg
+  }
+
+  private async fetchTools(
+    transport: McpTransportSession,
+  ): Promise<McpToolInfo[]> {
+    const result = (await transport.request('tools/list', {})) as {
+      tools?: Array<{ name?: string; description?: string }>
+    }
+    const tools = Array.isArray(result?.tools) ? result.tools : []
+    return tools
+      .filter((t) => t && typeof t.name === 'string')
+      .map((t) => ({
+        name: t.name as string,
+        description:
+          typeof t.description === 'string' ? t.description : undefined,
+      }))
+  }
+}

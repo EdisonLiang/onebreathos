@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息 · Freediving OS — full plugin</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: #d9d2c4; }
+  .frame {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .titlebar {
+    height: 36px;
+    background: #cfc6b4;
+    border-bottom: 1px solid #bdb49f;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    font: 12px/1 "Songti SC", serif;
+    color: #4a534c;
+    gap: 8px;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #b0a792; }
+  .view-wrap { flex: 1; min-height: 0; }
+  .fo-os-root { height: 100%; }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <div class="titlebar">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span>一息obsidian — 一息 · Freediving OS</span>
+    </div>
+    <div class="view-wrap">
+      <div class="fo-os-root" id="root"></div>
+    </div>
+  </div>
+  <script>
+    const root = document.getElementById('root')
+    root.innerHTML = `
+      <div class="fo-shell">
+        <aside class="fo-sidebar">
+          <div class="fo-side-top">
+            <div class="fo-brand">
+              <span class="fo-brand-mark">一息</span>
+              <span class="fo-brand-sub">Freediving OS</span>
+            </div>
+            <button class="fo-collapse-btn">«</button>
+          </div>
+          <div class="fo-side-tabs">
+            <button class="fo-side-tab">总览</button>
+            <button class="fo-side-tab is-active">当前训练项目</button>
+          </div>
+          <div class="fo-side-body">
+            <div class="fo-current-header">
+              <h3>AIDA3 示范课</h3>
+              <div class="fo-project-meta">AIDA3 · 课程</div>
+            </div>
+            <div class="fo-members">
+              <div class="fo-nav-heading">学生成员</div>
+              <button class="fo-member-row is-active" type="button">Mina Chen</button>
+              <button class="fo-member-row" type="button">Kai Wong</button>
+              <button class="fo-btn fo-btn-ghost">添加学生</button>
+            </div>
+            <div class="fo-nav-heading">项目工具</div>
+            <div class="fo-tool-grid">
+              <button class="fo-tool">训练台</button>
+              <button class="fo-tool">课卡</button>
+              <button class="fo-tool">感觉</button>
+              <button class="fo-tool">能力</button>
+              <button class="fo-tool">专注舱</button>
+              <button class="fo-tool">白板</button>
+            </div>
+            <div class="fo-tree">
+              <div class="fo-tree-head"><span>内容树 · 课次</span><button class="fo-btn fo-btn-ghost">+ 新建课次</button></div>
+              <button class="fo-tree-item is-active" type="button"><span class="fo-tree-title">Mina · CO₂ 表课</span><span class="fo-tree-meta">2026-12-04</span></button>
+              <button class="fo-tree-item" type="button"><span class="fo-tree-title">Kai · DYN 续航课</span><span class="fo-tree-meta">2026-12-04</span></button>
+            </div>
+          </div>
+          <div class="fo-side-foot">
+            <div class="fo-user">
+              <div class="fo-avatar">EL</div>
+              <div><div class="fo-user-name">Edison Liang</div><div class="fo-user-role">教练</div></div>
+            </div>
+            <button class="fo-btn fo-btn-ghost fo-gear">设置</button>
+          </div>
+        </aside>
+        <main class="fo-main">
+          <div class="fo-eyebrow">01 · 今日训练台</div>
+          <div class="fo-desk-head">
+            <h1>Mina · CO₂ 表课</h1>
+            <div class="fo-desk-actions">
+              <button class="fo-btn fo-btn-ghost">课卡模版</button>
+              <button class="fo-btn fo-btn-primary">打开笔记</button>
+            </div>
+          </div>
+          <div class="fo-scene">场景：表潜节奏稳住，末组不硬顶 · ≤30m</div>
+          <div class="fo-desk-grid">
+            <div class="fo-set-card is-current">
+              <div class="fo-set-top"><span class="fo-set-idx">01</span><span class="fo-mod">warmup</span><span class="fo-loc">陆地</span></div>
+              <div class="fo-set-title">陆地呼吸准备</div>
+              <div class="fo-set-detail">肩落 · 腹起伏</div>
+              <div class="fo-set-target">放松入水</div>
+              <div class="fo-timer-hint">倒计时可挂 · 陆地 / STA</div>
+            </div>
+            <div class="fo-set-card">
+              <div class="fo-set-top"><span class="fo-set-idx">02</span><span class="fo-mod">DYN</span><span class="fo-loc">水中</span></div>
+              <div class="fo-set-title">CO₂ 表潜</div>
+              <div class="fo-set-detail">固定休息，缩短水中时间</div>
+              <div class="fo-set-target">节奏稳定</div>
+              <div class="fo-timer-hint">水下课卡对照 · 不叠计时器</div>
+            </div>
+            <div class="fo-set-card fo-set-card--skill">
+              <div class="fo-set-top"><span class="fo-set-idx">+</span><span class="fo-pill fo-pill--skill">技巧点</span></div>
+              <div class="fo-set-title">课卡模版可继续组合</div>
+              <div class="fo-set-detail">技巧点 / 考核点写入 30-课卡模版</div>
+            </div>
+          </div>
+        </main>
+      </div>
+    `
+  </script>
+</body>
+</html>

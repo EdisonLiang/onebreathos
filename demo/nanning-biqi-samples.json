@@ -1,0 +1,1207 @@
+{
+  "sourceFile": "南宁市 闭气.fit",
+  "source": "fit",
+  "startIso": "2021-08-26T02:24:06.000Z",
+  "diveStartOffsetSec": 771,
+  "maxDepthM": 48.936,
+  "durationSec": 173.513,
+  "profileDurationSec": 118,
+  "rawSampleCount": 3650,
+  "diveSampleCount": 119,
+  "keySampleCount": 119,
+  "diveSamples": [
+    {
+      "timeSec": 0,
+      "depthM": 0.344,
+      "tempC": 32
+    },
+    {
+      "timeSec": 1,
+      "depthM": 0.626,
+      "tempC": 32
+    },
+    {
+      "timeSec": 2,
+      "depthM": 1.067,
+      "tempC": 32
+    },
+    {
+      "timeSec": 3,
+      "depthM": 1.314,
+      "tempC": 32
+    },
+    {
+      "timeSec": 4,
+      "depthM": 1.922,
+      "tempC": 32
+    },
+    {
+      "timeSec": 5,
+      "depthM": 2.255,
+      "tempC": 32
+    },
+    {
+      "timeSec": 6,
+      "depthM": 2.56,
+      "tempC": 32
+    },
+    {
+      "timeSec": 7,
+      "depthM": 3.162,
+      "tempC": 32
+    },
+    {
+      "timeSec": 8,
+      "depthM": 4.153,
+      "tempC": 31
+    },
+    {
+      "timeSec": 9,
+      "depthM": 5.159,
+      "tempC": 31
+    },
+    {
+      "timeSec": 10,
+      "depthM": 6.111,
+      "tempC": 31
+    },
+    {
+      "timeSec": 11,
+      "depthM": 7.061,
+      "tempC": 31
+    },
+    {
+      "timeSec": 12,
+      "depthM": 8.028,
+      "tempC": 30
+    },
+    {
+      "timeSec": 13,
+      "depthM": 8.914,
+      "tempC": 30
+    },
+    {
+      "timeSec": 14,
+      "depthM": 9.995,
+      "tempC": 30
+    },
+    {
+      "timeSec": 15,
+      "depthM": 11.086,
+      "tempC": 30
+    },
+    {
+      "timeSec": 16,
+      "depthM": 12.084,
+      "tempC": 29
+    },
+    {
+      "timeSec": 17,
+      "depthM": 12.883,
+      "tempC": 29
+    },
+    {
+      "timeSec": 18,
+      "depthM": 13.669,
+      "tempC": 29
+    },
+    {
+      "timeSec": 19,
+      "depthM": 14.183,
+      "tempC": 29
+    },
+    {
+      "timeSec": 20,
+      "depthM": 15.048,
+      "tempC": 29
+    },
+    {
+      "timeSec": 21,
+      "depthM": 16.226,
+      "tempC": 29
+    },
+    {
+      "timeSec": 22,
+      "depthM": 17.17,
+      "tempC": 29
+    },
+    {
+      "timeSec": 23,
+      "depthM": 18.223,
+      "tempC": 28
+    },
+    {
+      "timeSec": 24,
+      "depthM": 19.26,
+      "tempC": 28
+    },
+    {
+      "timeSec": 25,
+      "depthM": 20.325,
+      "tempC": 28
+    },
+    {
+      "timeSec": 26,
+      "depthM": 21.474,
+      "tempC": 28
+    },
+    {
+      "timeSec": 27,
+      "depthM": 22.663,
+      "tempC": 28
+    },
+    {
+      "timeSec": 28,
+      "depthM": 23.811,
+      "tempC": 28
+    },
+    {
+      "timeSec": 29,
+      "depthM": 24.784,
+      "tempC": 28
+    },
+    {
+      "timeSec": 30,
+      "depthM": 25.554,
+      "tempC": 28
+    },
+    {
+      "timeSec": 31,
+      "depthM": 25.961,
+      "tempC": 27
+    },
+    {
+      "timeSec": 32,
+      "depthM": 26.995,
+      "tempC": 27
+    },
+    {
+      "timeSec": 33,
+      "depthM": 27.87,
+      "tempC": 27
+    },
+    {
+      "timeSec": 34,
+      "depthM": 28.712,
+      "tempC": 27
+    },
+    {
+      "timeSec": 35,
+      "depthM": 29.54,
+      "tempC": 27
+    },
+    {
+      "timeSec": 36,
+      "depthM": 30.385,
+      "tempC": 27
+    },
+    {
+      "timeSec": 37,
+      "depthM": 31.567,
+      "tempC": 27
+    },
+    {
+      "timeSec": 38,
+      "depthM": 32.658,
+      "tempC": 27
+    },
+    {
+      "timeSec": 39,
+      "depthM": 33.623,
+      "tempC": 27
+    },
+    {
+      "timeSec": 40,
+      "depthM": 34.496,
+      "tempC": 27
+    },
+    {
+      "timeSec": 41,
+      "depthM": 35.314,
+      "tempC": 27
+    },
+    {
+      "timeSec": 42,
+      "depthM": 36.076,
+      "tempC": 27
+    },
+    {
+      "timeSec": 43,
+      "depthM": 36.831,
+      "tempC": 27
+    },
+    {
+      "timeSec": 44,
+      "depthM": 37.557,
+      "tempC": 27
+    },
+    {
+      "timeSec": 45,
+      "depthM": 38.214,
+      "tempC": 27
+    },
+    {
+      "timeSec": 46,
+      "depthM": 39.036,
+      "tempC": 27
+    },
+    {
+      "timeSec": 47,
+      "depthM": 40.125,
+      "tempC": 27
+    },
+    {
+      "timeSec": 48,
+      "depthM": 40.953,
+      "tempC": 27
+    },
+    {
+      "timeSec": 49,
+      "depthM": 41.369,
+      "tempC": 27
+    },
+    {
+      "timeSec": 50,
+      "depthM": 41.479,
+      "tempC": 27
+    },
+    {
+      "timeSec": 51,
+      "depthM": 41.745,
+      "tempC": 27
+    },
+    {
+      "timeSec": 52,
+      "depthM": 41.643,
+      "tempC": 26
+    },
+    {
+      "timeSec": 53,
+      "depthM": 41.716,
+      "tempC": 26
+    },
+    {
+      "timeSec": 54,
+      "depthM": 41.499,
+      "tempC": 26
+    },
+    {
+      "timeSec": 55,
+      "depthM": 41.687,
+      "tempC": 26
+    },
+    {
+      "timeSec": 56,
+      "depthM": 41.953,
+      "tempC": 26
+    },
+    {
+      "timeSec": 57,
+      "depthM": 42.175,
+      "tempC": 26
+    },
+    {
+      "timeSec": 58,
+      "depthM": 42.788,
+      "tempC": 26
+    },
+    {
+      "timeSec": 59,
+      "depthM": 43.24,
+      "tempC": 26
+    },
+    {
+      "timeSec": 60,
+      "depthM": 43.654,
+      "tempC": 26
+    },
+    {
+      "timeSec": 61,
+      "depthM": 44.133,
+      "tempC": 26
+    },
+    {
+      "timeSec": 62,
+      "depthM": 44.687,
+      "tempC": 26
+    },
+    {
+      "timeSec": 63,
+      "depthM": 45.135,
+      "tempC": 26
+    },
+    {
+      "timeSec": 64,
+      "depthM": 45.813,
+      "tempC": 26
+    },
+    {
+      "timeSec": 65,
+      "depthM": 46.231,
+      "tempC": 26
+    },
+    {
+      "timeSec": 66,
+      "depthM": 46.5,
+      "tempC": 26
+    },
+    {
+      "timeSec": 67,
+      "depthM": 46.928,
+      "tempC": 26
+    },
+    {
+      "timeSec": 68,
+      "depthM": 47.381,
+      "tempC": 26
+    },
+    {
+      "timeSec": 69,
+      "depthM": 47.759,
+      "tempC": 26
+    },
+    {
+      "timeSec": 70,
+      "depthM": 48.23,
+      "tempC": 26
+    },
+    {
+      "timeSec": 71,
+      "depthM": 48.914,
+      "tempC": 26
+    },
+    {
+      "timeSec": 72,
+      "depthM": 48.791,
+      "tempC": 26
+    },
+    {
+      "timeSec": 73,
+      "depthM": 47.972,
+      "tempC": 26
+    },
+    {
+      "timeSec": 74,
+      "depthM": 47.507,
+      "tempC": 25
+    },
+    {
+      "timeSec": 75,
+      "depthM": 46.293,
+      "tempC": 25
+    },
+    {
+      "timeSec": 76,
+      "depthM": 44.943,
+      "tempC": 25
+    },
+    {
+      "timeSec": 77,
+      "depthM": 44.023,
+      "tempC": 25
+    },
+    {
+      "timeSec": 78,
+      "depthM": 42.897,
+      "tempC": 25
+    },
+    {
+      "timeSec": 79,
+      "depthM": 41.755,
+      "tempC": 25
+    },
+    {
+      "timeSec": 80,
+      "depthM": 40.601,
+      "tempC": 25
+    },
+    {
+      "timeSec": 81,
+      "depthM": 39.307,
+      "tempC": 25
+    },
+    {
+      "timeSec": 82,
+      "depthM": 38.081,
+      "tempC": 25
+    },
+    {
+      "timeSec": 83,
+      "depthM": 36.919,
+      "tempC": 25
+    },
+    {
+      "timeSec": 84,
+      "depthM": 35.676,
+      "tempC": 25
+    },
+    {
+      "timeSec": 85,
+      "depthM": 34.518,
+      "tempC": 25
+    },
+    {
+      "timeSec": 86,
+      "depthM": 33.212,
+      "tempC": 25
+    },
+    {
+      "timeSec": 87,
+      "depthM": 32.03,
+      "tempC": 25
+    },
+    {
+      "timeSec": 88,
+      "depthM": 30.943,
+      "tempC": 25
+    },
+    {
+      "timeSec": 89,
+      "depthM": 29.666,
+      "tempC": 25
+    },
+    {
+      "timeSec": 90,
+      "depthM": 28.567,
+      "tempC": 25
+    },
+    {
+      "timeSec": 91,
+      "depthM": 27.47,
+      "tempC": 25
+    },
+    {
+      "timeSec": 92,
+      "depthM": 26.378,
+      "tempC": 24
+    },
+    {
+      "timeSec": 93,
+      "depthM": 25.337,
+      "tempC": 24
+    },
+    {
+      "timeSec": 94,
+      "depthM": 24.411,
+      "tempC": 24
+    },
+    {
+      "timeSec": 95,
+      "depthM": 23.454,
+      "tempC": 24
+    },
+    {
+      "timeSec": 96,
+      "depthM": 22.494,
+      "tempC": 24
+    },
+    {
+      "timeSec": 97,
+      "depthM": 21.481,
+      "tempC": 24
+    },
+    {
+      "timeSec": 98,
+      "depthM": 20.578,
+      "tempC": 24
+    },
+    {
+      "timeSec": 99,
+      "depthM": 19.702,
+      "tempC": 24
+    },
+    {
+      "timeSec": 100,
+      "depthM": 18.75,
+      "tempC": 24
+    },
+    {
+      "timeSec": 101,
+      "depthM": 17.815,
+      "tempC": 24
+    },
+    {
+      "timeSec": 102,
+      "depthM": 16.922,
+      "tempC": 24
+    },
+    {
+      "timeSec": 103,
+      "depthM": 15.915,
+      "tempC": 24
+    },
+    {
+      "timeSec": 104,
+      "depthM": 14.939,
+      "tempC": 24
+    },
+    {
+      "timeSec": 105,
+      "depthM": 13.992,
+      "tempC": 24
+    },
+    {
+      "timeSec": 106,
+      "depthM": 12.927,
+      "tempC": 24
+    },
+    {
+      "timeSec": 107,
+      "depthM": 11.82,
+      "tempC": 24
+    },
+    {
+      "timeSec": 108,
+      "depthM": 10.76,
+      "tempC": 24
+    },
+    {
+      "timeSec": 109,
+      "depthM": 9.614,
+      "tempC": 24
+    },
+    {
+      "timeSec": 110,
+      "depthM": 8.556,
+      "tempC": 24
+    },
+    {
+      "timeSec": 111,
+      "depthM": 7.352,
+      "tempC": 24
+    },
+    {
+      "timeSec": 112,
+      "depthM": 6.245,
+      "tempC": 24
+    },
+    {
+      "timeSec": 113,
+      "depthM": 6.122,
+      "tempC": 24
+    },
+    {
+      "timeSec": 114,
+      "depthM": 4.932,
+      "tempC": 24
+    },
+    {
+      "timeSec": 115,
+      "depthM": 3.816,
+      "tempC": 24
+    },
+    {
+      "timeSec": 116,
+      "depthM": 2.986,
+      "tempC": 24
+    },
+    {
+      "timeSec": 117,
+      "depthM": 1.903,
+      "tempC": 24
+    },
+    {
+      "timeSec": 118,
+      "depthM": 0.367,
+      "tempC": 24
+    }
+  ],
+  "keySamples": [
+    {
+      "timeSec": 0,
+      "depthM": 0.344,
+      "tempC": 32
+    },
+    {
+      "timeSec": 1,
+      "depthM": 0.626,
+      "tempC": 32
+    },
+    {
+      "timeSec": 2,
+      "depthM": 1.067,
+      "tempC": 32
+    },
+    {
+      "timeSec": 3,
+      "depthM": 1.314,
+      "tempC": 32
+    },
+    {
+      "timeSec": 4,
+      "depthM": 1.922,
+      "tempC": 32
+    },
+    {
+      "timeSec": 5,
+      "depthM": 2.255,
+      "tempC": 32
+    },
+    {
+      "timeSec": 6,
+      "depthM": 2.56,
+      "tempC": 32
+    },
+    {
+      "timeSec": 7,
+      "depthM": 3.162,
+      "tempC": 32
+    },
+    {
+      "timeSec": 8,
+      "depthM": 4.153,
+      "tempC": 31
+    },
+    {
+      "timeSec": 9,
+      "depthM": 5.159,
+      "tempC": 31
+    },
+    {
+      "timeSec": 10,
+      "depthM": 6.111,
+      "tempC": 31
+    },
+    {
+      "timeSec": 11,
+      "depthM": 7.061,
+      "tempC": 31
+    },
+    {
+      "timeSec": 12,
+      "depthM": 8.028,
+      "tempC": 30
+    },
+    {
+      "timeSec": 13,
+      "depthM": 8.914,
+      "tempC": 30
+    },
+    {
+      "timeSec": 14,
+      "depthM": 9.995,
+      "tempC": 30
+    },
+    {
+      "timeSec": 15,
+      "depthM": 11.086,
+      "tempC": 30
+    },
+    {
+      "timeSec": 16,
+      "depthM": 12.084,
+      "tempC": 29
+    },
+    {
+      "timeSec": 17,
+      "depthM": 12.883,
+      "tempC": 29
+    },
+    {
+      "timeSec": 18,
+      "depthM": 13.669,
+      "tempC": 29
+    },
+    {
+      "timeSec": 19,
+      "depthM": 14.183,
+      "tempC": 29
+    },
+    {
+      "timeSec": 20,
+      "depthM": 15.048,
+      "tempC": 29
+    },
+    {
+      "timeSec": 21,
+      "depthM": 16.226,
+      "tempC": 29
+    },
+    {
+      "timeSec": 22,
+      "depthM": 17.17,
+      "tempC": 29
+    },
+    {
+      "timeSec": 23,
+      "depthM": 18.223,
+      "tempC": 28
+    },
+    {
+      "timeSec": 24,
+      "depthM": 19.26,
+      "tempC": 28
+    },
+    {
+      "timeSec": 25,
+      "depthM": 20.325,
+      "tempC": 28
+    },
+    {
+      "timeSec": 26,
+      "depthM": 21.474,
+      "tempC": 28
+    },
+    {
+      "timeSec": 27,
+      "depthM": 22.663,
+      "tempC": 28
+    },
+    {
+      "timeSec": 28,
+      "depthM": 23.811,
+      "tempC": 28
+    },
+    {
+      "timeSec": 29,
+      "depthM": 24.784,
+      "tempC": 28
+    },
+    {
+      "timeSec": 30,
+      "depthM": 25.554,
+      "tempC": 28
+    },
+    {
+      "timeSec": 31,
+      "depthM": 25.961,
+      "tempC": 27
+    },
+    {
+      "timeSec": 32,
+      "depthM": 26.995,
+      "tempC": 27
+    },
+    {
+      "timeSec": 33,
+      "depthM": 27.87,
+      "tempC": 27
+    },
+    {
+      "timeSec": 34,
+      "depthM": 28.712,
+      "tempC": 27
+    },
+    {
+      "timeSec": 35,
+      "depthM": 29.54,
+      "tempC": 27
+    },
+    {
+      "timeSec": 36,
+      "depthM": 30.385,
+      "tempC": 27
+    },
+    {
+      "timeSec": 37,
+      "depthM": 31.567,
+      "tempC": 27
+    },
+    {
+      "timeSec": 38,
+      "depthM": 32.658,
+      "tempC": 27
+    },
+    {
+      "timeSec": 39,
+      "depthM": 33.623,
+      "tempC": 27
+    },
+    {
+      "timeSec": 40,
+      "depthM": 34.496,
+      "tempC": 27
+    },
+    {
+      "timeSec": 41,
+      "depthM": 35.314,
+      "tempC": 27
+    },
+    {
+      "timeSec": 42,
+      "depthM": 36.076,
+      "tempC": 27
+    },
+    {
+      "timeSec": 43,
+      "depthM": 36.831,
+      "tempC": 27
+    },
+    {
+      "timeSec": 44,
+      "depthM": 37.557,
+      "tempC": 27
+    },
+    {
+      "timeSec": 45,
+      "depthM": 38.214,
+      "tempC": 27
+    },
+    {
+      "timeSec": 46,
+      "depthM": 39.036,
+      "tempC": 27
+    },
+    {
+      "timeSec": 47,
+      "depthM": 40.125,
+      "tempC": 27
+    },
+    {
+      "timeSec": 48,
+      "depthM": 40.953,
+      "tempC": 27
+    },
+    {
+      "timeSec": 49,
+      "depthM": 41.369,
+      "tempC": 27
+    },
+    {
+      "timeSec": 50,
+      "depthM": 41.479,
+      "tempC": 27
+    },
+    {
+      "timeSec": 51,
+      "depthM": 41.745,
+      "tempC": 27
+    },
+    {
+      "timeSec": 52,
+      "depthM": 41.643,
+      "tempC": 26
+    },
+    {
+      "timeSec": 53,
+      "depthM": 41.716,
+      "tempC": 26
+    },
+    {
+      "timeSec": 54,
+      "depthM": 41.499,
+      "tempC": 26
+    },
+    {
+      "timeSec": 55,
+      "depthM": 41.687,
+      "tempC": 26
+    },
+    {
+      "timeSec": 56,
+      "depthM": 41.953,
+      "tempC": 26
+    },
+    {
+      "timeSec": 57,
+      "depthM": 42.175,
+      "tempC": 26
+    },
+    {
+      "timeSec": 58,
+      "depthM": 42.788,
+      "tempC": 26
+    },
+    {
+      "timeSec": 59,
+      "depthM": 43.24,
+      "tempC": 26
+    },
+    {
+      "timeSec": 60,
+      "depthM": 43.654,
+      "tempC": 26
+    },
+    {
+      "timeSec": 61,
+      "depthM": 44.133,
+      "tempC": 26
+    },
+    {
+      "timeSec": 62,
+      "depthM": 44.687,
+      "tempC": 26
+    },
+    {
+      "timeSec": 63,
+      "depthM": 45.135,
+      "tempC": 26
+    },
+    {
+      "timeSec": 64,
+      "depthM": 45.813,
+      "tempC": 26
+    },
+    {
+      "timeSec": 65,
+      "depthM": 46.231,
+      "tempC": 26
+    },
+    {
+      "timeSec": 66,
+      "depthM": 46.5,
+      "tempC": 26
+    },
+    {
+      "timeSec": 67,
+      "depthM": 46.928,
+      "tempC": 26
+    },
+    {
+      "timeSec": 68,
+      "depthM": 47.381,
+      "tempC": 26
+    },
+    {
+      "timeSec": 69,
+      "depthM": 47.759,
+      "tempC": 26
+    },
+    {
+      "timeSec": 70,
+      "depthM": 48.23,
+      "tempC": 26
+    },
+    {
+      "timeSec": 71,
+      "depthM": 48.914,
+      "tempC": 26
+    },
+    {
+      "timeSec": 72,
+      "depthM": 48.791,
+      "tempC": 26
+    },
+    {
+      "timeSec": 73,
+      "depthM": 47.972,
+      "tempC": 26
+    },
+    {
+      "timeSec": 74,
+      "depthM": 47.507,
+      "tempC": 25
+    },
+    {
+      "timeSec": 75,
+      "depthM": 46.293,
+      "tempC": 25
+    },
+    {
+      "timeSec": 76,
+      "depthM": 44.943,
+      "tempC": 25
+    },
+    {
+      "timeSec": 77,
+      "depthM": 44.023,
+      "tempC": 25
+    },
+    {
+      "timeSec": 78,
+      "depthM": 42.897,
+      "tempC": 25
+    },
+    {
+      "timeSec": 79,
+      "depthM": 41.755,
+      "tempC": 25
+    },
+    {
+      "timeSec": 80,
+      "depthM": 40.601,
+      "tempC": 25
+    },
+    {
+      "timeSec": 81,
+      "depthM": 39.307,
+      "tempC": 25
+    },
+    {
+      "timeSec": 82,
+      "depthM": 38.081,
+      "tempC": 25
+    },
+    {
+      "timeSec": 83,
+      "depthM": 36.919,
+      "tempC": 25
+    },
+    {
+      "timeSec": 84,
+      "depthM": 35.676,
+      "tempC": 25
+    },
+    {
+      "timeSec": 85,
+      "depthM": 34.518,
+      "tempC": 25
+    },
+    {
+      "timeSec": 86,
+      "depthM": 33.212,
+      "tempC": 25
+    },
+    {
+      "timeSec": 87,
+      "depthM": 32.03,
+      "tempC": 25
+    },
+    {
+      "timeSec": 88,
+      "depthM": 30.943,
+      "tempC": 25
+    },
+    {
+      "timeSec": 89,
+      "depthM": 29.666,
+      "tempC": 25
+    },
+    {
+      "timeSec": 90,
+      "depthM": 28.567,
+      "tempC": 25
+    },
+    {
+      "timeSec": 91,
+      "depthM": 27.47,
+      "tempC": 25
+    },
+    {
+      "timeSec": 92,
+      "depthM": 26.378,
+      "tempC": 24
+    },
+    {
+      "timeSec": 93,
+      "depthM": 25.337,
+      "tempC": 24
+    },
+    {
+      "timeSec": 94,
+      "depthM": 24.411,
+      "tempC": 24
+    },
+    {
+      "timeSec": 95,
+      "depthM": 23.454,
+      "tempC": 24
+    },
+    {
+      "timeSec": 96,
+      "depthM": 22.494,
+      "tempC": 24
+    },
+    {
+      "timeSec": 97,
+      "depthM": 21.481,
+      "tempC": 24
+    },
+    {
+      "timeSec": 98,
+      "depthM": 20.578,
+      "tempC": 24
+    },
+    {
+      "timeSec": 99,
+      "depthM": 19.702,
+      "tempC": 24
+    },
+    {
+      "timeSec": 100,
+      "depthM": 18.75,
+      "tempC": 24
+    },
+    {
+      "timeSec": 101,
+      "depthM": 17.815,
+      "tempC": 24
+    },
+    {
+      "timeSec": 102,
+      "depthM": 16.922,
+      "tempC": 24
+    },
+    {
+      "timeSec": 103,
+      "depthM": 15.915,
+      "tempC": 24
+    },
+    {
+      "timeSec": 104,
+      "depthM": 14.939,
+      "tempC": 24
+    },
+    {
+      "timeSec": 105,
+      "depthM": 13.992,
+      "tempC": 24
+    },
+    {
+      "timeSec": 106,
+      "depthM": 12.927,
+      "tempC": 24
+    },
+    {
+      "timeSec": 107,
+      "depthM": 11.82,
+      "tempC": 24
+    },
+    {
+      "timeSec": 108,
+      "depthM": 10.76,
+      "tempC": 24
+    },
+    {
+      "timeSec": 109,
+      "depthM": 9.614,
+      "tempC": 24
+    },
+    {
+      "timeSec": 110,
+      "depthM": 8.556,
+      "tempC": 24
+    },
+    {
+      "timeSec": 111,
+      "depthM": 7.352,
+      "tempC": 24
+    },
+    {
+      "timeSec": 112,
+      "depthM": 6.245,
+      "tempC": 24
+    },
+    {
+      "timeSec": 113,
+      "depthM": 6.122,
+      "tempC": 24
+    },
+    {
+      "timeSec": 114,
+      "depthM": 4.932,
+      "tempC": 24
+    },
+    {
+      "timeSec": 115,
+      "depthM": 3.816,
+      "tempC": 24
+    },
+    {
+      "timeSec": 116,
+      "depthM": 2.986,
+      "tempC": 24
+    },
+    {
+      "timeSec": 117,
+      "depthM": 1.903,
+      "tempC": 24
+    },
+    {
+      "timeSec": 118,
+      "depthM": 0.367,
+      "tempC": 24
+    }
+  ],
+  "note": "Full deepest apnea segment — every sample for chart markers."
+}

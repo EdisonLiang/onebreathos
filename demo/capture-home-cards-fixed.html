@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · 总看板卡片修复</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #9a9386;
+    display: grid;
+    place-items: center;
+  }
+  .shell {
+    width: min(1180px, 96vw);
+    height: min(720px, 92vh);
+    display: grid;
+    grid-template-columns: 210px 1fr;
+    border: 1px solid #1c2420;
+    box-shadow: 10px 10px 0 rgb(28 36 32 / 18%);
+    overflow: hidden;
+    background: #f7f4ee;
+  }
+  .side { overflow: auto; border-right: 1px solid rgb(28 36 32 / 18%); }
+  .main { overflow: auto; position: relative; }
+  .fake-ico {
+    width: 12px; height: 12px; border: 1.5px solid currentColor;
+    border-radius: 2px; display: inline-block; opacity: 0.7;
+  }
+  .badge {
+    position: absolute; top: 12px; right: 14px; z-index: 5;
+    padding: 6px 9px; border: 1px solid #1c2420; background: #efe8da;
+    font: 650 11px/1.2 "PingFang SC", sans-serif;
+  }
+</style>
+</head>
+<body class="fo-theme-enabled" data-fo-desk="stack">
+  <div class="shell">
+    <div class="side fo-os-root fo-native-sidebar">
+      <aside class="fo-sidebar">
+        <div class="fo-brand-block"><div class="fo-brand-mark">一息·OS</div></div>
+        <div class="fo-side-body">
+          <h3 class="fo-nav-heading">总览与日常</h3>
+          <div class="fo-room-nav">
+            <button class="fo-room-btn is-active" type="button" data-fo-room-nav="home">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">总看板</span></span>
+            </button>
+            <button class="fo-room-btn" type="button">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">今日训练台</span></span>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div class="main fo-os-root fo-native-main">
+      <div class="badge">v0.5.31 · 首页卡片修复</div>
+      <div class="fo-main">
+        <div class="fo-page" data-fo-room="home">
+          <header class="fo-page-header">
+            <div class="fo-page-header-copy">
+              <div class="fo-eyebrow">总看板</div>
+              <h1 class="fo-page-title">训练空间地图</h1>
+              <p class="fo-lede fo-page-lede">当前项目「AIDA3」· 下一组与能力画像并排。</p>
+            </div>
+            <div class="fo-page-header-meta">
+              <div class="fo-page-stat"><strong class="fo-page-stat-val">3</strong><small class="fo-page-stat-lbl">课次</small></div>
+              <div class="fo-page-stat"><strong class="fo-page-stat-val">86%</strong><small class="fo-page-stat-lbl">能力</small></div>
+            </div>
+          </header>
+          <div class="fo-page-body">
+            <div class="fo-page-hero" data-fo-home-hero="1">
+              <div class="fo-home-cta" data-fo-hover-demo="cta">
+                <div class="fo-eyebrow">下一组</div>
+                <strong>蹼频与踝柔</strong>
+                <p>技巧点 · 匀速蹼 · 膝微屈发力在髋</p>
+                <button class="fo-btn fo-btn-primary" type="button">进入专注舱</button>
+              </div>
+              <div
+                class="fo-capability-card"
+                role="button"
+                tabindex="0"
+                data-fo-ability-entry="home"
+                data-fo-hover-demo="ability"
+              >
+                <h3>能力画像</h3>
+                <p>目标行为：下潜前三口主动开放</p>
+                <p class="fo-muted">画像完整度 86% · 50-能力画像.md</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    document.documentElement.dataset.ready = '1'
+  </script>
+</body>
+</html>

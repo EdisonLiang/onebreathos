@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · 水波纹动态效果</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #c8c0b0;
+    display: grid; place-items: center;
+  }
+  .shell {
+    width: min(920px, 96vw); height: min(620px, 90vh);
+    display: grid; grid-template-columns: 260px 1fr;
+    border: 1px solid #1c2420;
+    box-shadow: 8px 8px 0 rgb(40 36 28 / 18%);
+    overflow: hidden; background: #f7f4ee;
+    position: relative;
+  }
+  .side { background: #f3eee4; border-right: 1px solid #1c2420; overflow: auto; }
+  .main {
+    position: relative; overflow: hidden;
+    background: var(--fo-paper, #f7f4ee);
+  }
+  .fo-os-root {
+    --fo-flow-canvas-line: rgb(28 36 32 / 12%);
+    --fo-flow-canvas-ripple: rgb(28 36 32 / 16%);
+    --fo-flow-canvas-ring: rgb(47 110 130 / 26%);
+    height: 100%;
+  }
+  .fo-flow-paper-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 0;
+  }
+  .content {
+    position: relative; z-index: 1;
+    padding: 28px 32px;
+  }
+  .chip {
+    display: inline-block; margin: 0 0 12px; padding: 8px 10px;
+    border: 1px solid #1c2420; background: #fff9ef; font-size: 12px;
+  }
+  .fake-ico {
+    width: 12px; height: 12px; border: 1.5px solid currentColor;
+    border-radius: 2px; display: inline-block; opacity: 0.7;
+  }
+</style>
+</head>
+<body class="fo-theme-enabled" data-fo-desk="stack">
+  <div class="shell">
+    <div class="side">
+      <div class="fo-os-root fo-native-sidebar">
+        <aside class="fo-sidebar">
+          <div class="fo-brand-block"><div class="fo-brand-mark">一息·OS</div></div>
+          <div class="fo-side-tabs">
+            <button class="fo-side-tab is-active" type="button">总览</button>
+            <button class="fo-side-tab" type="button">当前项目</button>
+            <button class="fo-side-tab" type="button">全部文件</button>
+          </div>
+          <div class="fo-side-body">
+            <h3 class="fo-nav-heading">总览与日常</h3>
+            <div class="fo-room-nav">
+              <button class="fo-room-btn is-active" type="button">
+                <span class="fo-room-icon"><span class="fake-ico"></span></span>
+                <span class="fo-room-text"><span class="fo-room-label">总主页</span></span>
+              </button>
+              <button class="fo-room-btn" type="button">
+                <span class="fo-room-icon"><span class="fake-ico"></span></span>
+                <span class="fo-room-text"><span class="fo-room-label">今日训练台</span></span>
+              </button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+    <div class="main fo-os-root" id="desk" data-fo-desk="stack">
+      <div class="content">
+        <div class="chip">动态效果 = 水波纹 · 无尘点 / 无漂浮标签</div>
+        <h2 style="margin:0 0 8px;font:700 22px/1.2 'Songti SC',serif;">水波纹 DeskPaper</h2>
+        <p style="margin:0;color:#6a736c;font-size:14px;max-width:36em;">
+          指针涟漪扩张成柔和圆环，纸面横线随水波轻弯。外观「动态效果」开关；「背景横线」仍独立。
+        </p>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { createFoDeskPaper } from '/paper.mjs'
+    const desk = document.getElementById('desk')
+    const handle = createFoDeskPaper(desk, desk)
+    handle.setEnabled(true)
+    // Let a couple frames draw seeded ripples
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        document.documentElement.dataset.foShotReady = '1'
+        document.documentElement.dataset.foHasRipple =
+          desk.querySelector('canvas.fo-flow-paper-canvas') ? '1' : '0'
+      })
+    })
+  </script>
+</body>
+</html>

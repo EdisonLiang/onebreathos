@@ -1,0 +1,487 @@
+export const FO_SCHEMA = 'freediving-os-v1'
+
+export type Room =
+  | 'home'
+  | 'desk'
+  | 'cabin'
+  | 'pool'
+  | 'review'
+  | 'logs'
+  | 'board'
+  | 'resources'
+  | 'bookshelf'
+  | 'notebook'
+  | 'planet'
+  | 'ability'
+
+/** 语宙 binder tabs: 总览 / 当前项目 / 全部文件 */
+export type SidebarTab = 'overview' | 'current' | 'files'
+
+export const PROJECT_TYPES = [
+  'AIDA2',
+  'AIDA3',
+  'AIDA4',
+  'Dry Session',
+  'Deep Session',
+  'Confined Water Session',
+] as const
+export type ProjectType = (typeof PROJECT_TYPES)[number]
+
+export const PROJECT_START_FLOWS = ['课程', '专项训练', '长期训练'] as const
+export type ProjectStartFlow = (typeof PROJECT_START_FLOWS)[number]
+
+export type AbilityPointKind = 'skill' | 'assess'
+export type CardKind = 'set' | 'skill' | 'assess'
+/** 运动神经 motor vs 自主神经 autonomic — plan / log / review dual track */
+export type NervousTrack = 'motor' | 'ans'
+
+export type FoProject = {
+  id: string
+  title: string
+  project_type: ProjectType
+  start_flow: ProjectStartFlow
+  status: 'active' | 'archived'
+  createdAt: number
+  path: string
+  folder: string
+}
+
+export type FoSetCard = {
+  index: string
+  title: string
+  detail: string
+  duration: string
+  modality: string
+  location: 'land' | 'water'
+  target: string
+  safety: string
+  card_kind?: CardKind
+  ability_point_id?: string
+  skill?: string
+  /** Dual track: motor skill vs autonomic state */
+  track?: NervousTrack
+}
+
+export type FoSession = {
+  id: string
+  title: string
+  date: string
+  protocol: string
+  status: 'planned' | 'active' | 'done'
+  project_id: string
+  max_depth?: number
+  scene_goal?: string
+  /** Day plan — motor (动作) goal */
+  motor_goal?: string
+  /** Day plan — autonomic (状态) goal */
+  ans_goal?: string
+  /** Log — perceived exertion 1–10 */
+  rpe?: number
+  /** Log — calm / state 1–5 */
+  calm?: number
+  sets: FoSetCard[]
+  path: string
+  current_set_index: number
+}
+
+export type FoFeeling = {
+  id: string
+  text: string
+  status: '记下' | '在想' | '用上' | '放一放'
+  hatched: boolean
+  project_id: string | null
+  session_id: string | null
+  is_global: boolean
+  /** Default ans; hatch may attach as skill (motor) or state (ans) */
+  track?: NervousTrack
+  /** Free-text category (inspiration-pool style) · 类型 */
+  category?: string
+  /** Trigger source · 触发源 (阅读 / 生活 / …) */
+  source?: string
+  /** Source detail · 来源详情 */
+  source_ref?: string
+  /** Optional remind date YYYY-MM-DD · 提示日期 */
+  remind_at?: string
+  /** Longer supplement body · 补充 */
+  body?: string
+  createdAt: number
+  path: string
+}
+
+export type FoCapability = {
+  external_goal: string
+  weakness: string
+  fear: string
+  false_belief: string
+  bad_strategy: string
+  target_behavior: string
+  strength: string
+  completeness: number
+  path: string
+}
+
+/** 语宙 themeDesk — 叠纸 / 浮岛 / 中缝 / 关闭 */
+export type ThemeDesk = 'stack' | 'island' | 'seam' | 'off'
+
+/** Visual skin — warm paper default, optional parchment epic. */
+export type ThemeSkin = 'default' | 'parchment'
+
+/** Dive profile chart engine — Chart.js is the product default. */
+export type DiveProfileEngine = 'chartjs'
+
+/**
+ * Local profile + 语宙-mirrored settings chrome.
+ * Writing-domain keys mapped to Freediving (日志 / 专注舱).
+ */
+export type PluginData = {
+  version: 4
+  displayName: string
+  theme: 'day' | 'night'
+  locale: 'zh' | 'en'
+  activeProjectId: string | null
+  activeSessionId: string | null
+  sidebarCollapsed: boolean
+  sidebarTab: SidebarTab
+  room: Room
+  /** 语宙: openHomeOnStartup */
+  openHomeOnStartup: boolean
+  /** 语宙: openBinderOnStartup → open sidebar leaf */
+  openBinderOnStartup: boolean
+  /** 语宙: nativeExplorerEnabled */
+  nativeExplorerEnabled: boolean
+  /** 语宙: themeDensity */
+  themeDensity: 'comfortable' | 'compact'
+  /** 语宙: themeEnabled — 一息全局主题 */
+  themeEnabled: boolean
+  /** Appearance skin: 默认 warm paper | 羊皮纸 parchment epic */
+  themeSkin: ThemeSkin
+  /** 语宙: themeDesk — 叠纸 / 浮岛 / 中缝 / 关闭 */
+  themeDesk: ThemeDesk
+  /** 语宙: paperLines — 背景横线 */
+  paperLines: boolean
+  /** 语宙: motionEffects — 动态效果 */
+  motionEffects: boolean
+  /** 语宙: coverEnabled — Markdown 封面 */
+  coverEnabled: boolean
+  /** 语宙: immersiveWritingEnabled → 专注舱 */
+  immersiveCabinEnabled: boolean
+  /** 语宙: aiEnabled */
+  aiEnabled: boolean
+  /** MCP servers configured in 一息·OS settings (persisted). */
+  mcpServers: McpServerConfig[]
+  /** 语宙: updateNotify */
+  updateNotify: boolean
+  /** Optional remote update feed JSON URL */
+  updateFeedUrl: string
+  /** Last detected newer release (更新 tab banner) */
+  updateAvailable: { version: string; notes: string; checkedOn: string } | null
+  settingsPage: SettingsPageId
+  /** Dive depth/time profile renderer (persisted preference). */
+  diveProfileEngine: DiveProfileEngine
+}
+
+/** MCP server transport — stdio (command) or remote URL (sse/http). */
+export type McpTransport = 'stdio' | 'sse' | 'http'
+
+export type McpServerConfig = {
+  id: string
+  name: string
+  enabled: boolean
+  transport: McpTransport
+  /** Remote endpoint when transport is sse | http */
+  url: string
+  /** Executable when transport is stdio */
+  command: string
+  /** argv for stdio */
+  args: string[]
+  /** Extra HTTP/SSE request headers (e.g. Authorization). Never log values. */
+  headers: Record<string, string>
+}
+
+/** 语宙 PluginSettingTab pages — 写作→日志; no 校对. + MCP */
+export type SettingsPageId =
+  | 'general'
+  | 'appearance'
+  | 'journal'
+  | 'ai'
+  | 'mcp'
+  | 'license'
+  | 'updates'
+
+export const SETTINGS_PAGES: { id: SettingsPageId; label: string }[] = [
+  { id: 'general', label: '常规' },
+  { id: 'appearance', label: '外观' },
+  { id: 'journal', label: '日志' },
+  { id: 'ai', label: 'AI' },
+  { id: 'mcp', label: 'MCP' },
+  { id: 'license', label: '授权' },
+  { id: 'updates', label: '更新' },
+]
+
+export function newMcpServerId(): string {
+  return `mcp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
+}
+
+export function emptyMcpServer(): McpServerConfig {
+  return {
+    id: newMcpServerId(),
+    name: '',
+    enabled: true,
+    transport: 'stdio',
+    url: '',
+    command: '',
+    args: [],
+    headers: {},
+  }
+}
+
+/** Serialize headers for settings textarea (one `Name: value` per line). */
+export function mcpHeadersToText(headers: Record<string, string>): string {
+  return Object.entries(headers || {})
+    .filter(([k]) => k.trim())
+    .map(([k, v]) => `${k}: ${v}`)
+    .join('\n')
+}
+
+/** Parse `Name: value` lines into a header map. */
+export function mcpHeadersFromText(raw: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const line of (raw || '').split(/\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith('#')) continue
+    const idx = trimmed.indexOf(':')
+    if (idx <= 0) continue
+    const key = trimmed.slice(0, idx).trim()
+    const val = trimmed.slice(idx + 1).trim()
+    if (key) out[key] = val
+  }
+  return out
+}
+
+function asMcpHeaders(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof k === 'string' && k.trim() && typeof v === 'string') {
+      out[k.trim()] = v
+    }
+  }
+  return out
+}
+
+/** Sidebar label under「一息第三方插件」— mirrors 语宙「语宙writing」. */
+export const SETTINGS_NAV_LABEL = '一息freediving'
+export const SETTINGS_NAV_GROUP = '一息第三方插件'
+
+/** Where a room appears in the binder: 总览 / 当前训练项目 / both. */
+export type RoomNav = 'overview' | 'current' | 'both'
+
+export const ROOM_DEFS: {
+  id: Room
+  section: 'daily' | 'tools'
+  /** Sidebar / home placement */
+  nav: RoomNav
+  /** Kept for older call sites that meant「当前项目工具」 */
+  current?: boolean
+  label: string
+  hint: string
+}[] = [
+  { id: 'home', section: 'daily', nav: 'overview', label: '总看板', hint: '训练周期 · 地图' },
+  { id: 'board', section: 'daily', nav: 'overview', current: true, label: '周期白板', hint: '全项目负荷' },
+  { id: 'desk', section: 'daily', nav: 'current', current: true, label: '今日训练台', hint: '计划 · 课卡' },
+  { id: 'cabin', section: 'daily', nav: 'current', current: true, label: '专注舱', hint: '执行 · 计时' },
+  { id: 'pool', section: 'daily', nav: 'both', current: true, label: '感觉池', hint: '收件 · 水灵' },
+  // 深度仪 / 能力画像 under 总览「总览与日常」(not 周期工具); ability also current nav/tools
+  { id: 'planet', section: 'daily', nav: 'overview', label: '深度仪', hint: '轨迹 · 水灵' },
+  { id: 'ability', section: 'daily', nav: 'both', current: true, label: '能力画像', hint: '技巧 · 考核 · 进度' },
+  { id: 'review', section: 'daily', nav: 'current', current: true, label: '训练复盘', hint: '日 / 周 / 月 · 潜水日志' },
+  // `logs` room removed from sidebar — dive logs nest under 训练复盘 (review tab).
+  { id: 'bookshelf', section: 'tools', nav: 'overview', label: '本地书架', hint: '阅读 · 笔记' },
+  { id: 'notebook', section: 'tools', nav: 'overview', label: '笔记本', hint: '笔记 · 分类 · 检索' },
+  { id: 'resources', section: 'tools', nav: 'overview', label: '锦囊', hint: '词典 · 随波' },
+]
+
+export function roomInNav(
+  room: (typeof ROOM_DEFS)[number],
+  tab: 'overview' | 'current',
+): boolean {
+  if (tab === 'overview') return room.nav === 'overview' || room.nav === 'both'
+  return room.nav === 'current' || room.nav === 'both'
+}
+
+export function defaultPluginData(): PluginData {
+  return {
+    version: 4,
+    displayName: 'Edison',
+    theme: 'day',
+    locale: 'zh',
+    activeProjectId: null,
+    activeSessionId: null,
+    sidebarCollapsed: false,
+    sidebarTab: 'overview',
+    room: 'home',
+    openHomeOnStartup: true,
+    openBinderOnStartup: true,
+    nativeExplorerEnabled: true,
+    themeDensity: 'comfortable',
+    themeEnabled: true,
+    themeSkin: 'default',
+    themeDesk: 'stack',
+    paperLines: true,
+    motionEffects: true,
+    coverEnabled: true,
+    immersiveCabinEnabled: true,
+    aiEnabled: false,
+    mcpServers: [],
+    updateNotify: true,
+    updateFeedUrl: '',
+    updateAvailable: null,
+    settingsPage: 'general',
+    diveProfileEngine: 'chartjs',
+  }
+}
+
+function asMcpServers(raw: unknown): McpServerConfig[] {
+  if (!Array.isArray(raw)) return []
+  const out: McpServerConfig[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const r = item as Record<string, unknown>
+    const transport: McpTransport =
+      r.transport === 'sse' || r.transport === 'http' || r.transport === 'stdio'
+        ? r.transport
+        : 'stdio'
+    const args = Array.isArray(r.args)
+      ? r.args.filter((a): a is string => typeof a === 'string')
+      : typeof r.args === 'string'
+        ? r.args
+            .split(/\s+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : []
+    out.push({
+      id:
+        typeof r.id === 'string' && r.id
+          ? r.id
+          : newMcpServerId(),
+      name: typeof r.name === 'string' ? r.name.trim() : '',
+      enabled: typeof r.enabled === 'boolean' ? r.enabled : true,
+      transport,
+      url: typeof r.url === 'string' ? r.url.trim() : '',
+      command: typeof r.command === 'string' ? r.command.trim() : '',
+      args,
+      headers: asMcpHeaders(r.headers),
+    })
+  }
+  return out
+}
+
+function asSidebarTab(v: unknown): SidebarTab {
+  if (v === 'current' || v === 'files') return v
+  return 'overview'
+}
+
+function asSettingsPage(v: unknown): SettingsPageId {
+  const ids: SettingsPageId[] = [
+    'general',
+    'appearance',
+    'journal',
+    'ai',
+    'mcp',
+    'license',
+    'updates',
+  ]
+  if (ids.includes(v as SettingsPageId)) return v as SettingsPageId
+  // migrate old pages
+  if (v === 'training' || v === 'writing') return 'journal'
+  if (v === 'data' || v === 'about') return 'general'
+  return 'general'
+}
+
+/** Migrate older plugin data shapes → single-user v4 + 语宙 settings keys. */
+export function migratePluginData(raw: unknown): PluginData {
+  const base = defaultPluginData()
+  if (!raw || typeof raw !== 'object') return base
+  const r = raw as Record<string, unknown>
+  return {
+    ...base,
+    displayName:
+      typeof r.displayName === 'string' && r.displayName.trim()
+        ? r.displayName.trim()
+        : base.displayName,
+    theme: r.theme === 'night' ? 'night' : 'day',
+    locale: r.locale === 'en' ? 'en' : 'zh',
+    activeProjectId:
+      typeof r.activeProjectId === 'string' ? r.activeProjectId : null,
+    activeSessionId:
+      typeof r.activeSessionId === 'string' ? r.activeSessionId : null,
+    sidebarCollapsed: !!r.sidebarCollapsed,
+    sidebarTab: asSidebarTab(r.sidebarTab),
+    room: (() => {
+      // Legacy standalone 潜水日志 room → 训练复盘
+      if (r.room === 'logs') return 'review'
+      return (ROOM_DEFS.some((d) => d.id === r.room) ? r.room : 'home') as Room
+    })(),
+    openHomeOnStartup:
+      typeof r.openHomeOnStartup === 'boolean'
+        ? r.openHomeOnStartup
+        : base.openHomeOnStartup,
+    openBinderOnStartup:
+      typeof r.openBinderOnStartup === 'boolean'
+        ? r.openBinderOnStartup
+        : base.openBinderOnStartup,
+    nativeExplorerEnabled:
+      typeof r.nativeExplorerEnabled === 'boolean'
+        ? r.nativeExplorerEnabled
+        : base.nativeExplorerEnabled,
+    themeDensity: r.themeDensity === 'compact' ? 'compact' : 'comfortable',
+    themeEnabled:
+      typeof r.themeEnabled === 'boolean' ? r.themeEnabled : base.themeEnabled,
+    themeSkin: r.themeSkin === 'parchment' ? 'parchment' : 'default',
+    themeDesk: (
+      ['stack', 'island', 'seam', 'off'] as ThemeDesk[]
+    ).includes(r.themeDesk as ThemeDesk)
+      ? (r.themeDesk as ThemeDesk)
+      : base.themeDesk,
+    paperLines:
+      typeof r.paperLines === 'boolean' ? r.paperLines : base.paperLines,
+    motionEffects:
+      typeof r.motionEffects === 'boolean'
+        ? r.motionEffects
+        : base.motionEffects,
+    coverEnabled:
+      typeof r.coverEnabled === 'boolean' ? r.coverEnabled : base.coverEnabled,
+    immersiveCabinEnabled:
+      typeof r.immersiveCabinEnabled === 'boolean'
+        ? r.immersiveCabinEnabled
+        : base.immersiveCabinEnabled,
+    aiEnabled: typeof r.aiEnabled === 'boolean' ? r.aiEnabled : base.aiEnabled,
+    mcpServers: asMcpServers(r.mcpServers),
+    updateNotify:
+      typeof r.updateNotify === 'boolean' ? r.updateNotify : base.updateNotify,
+    updateFeedUrl:
+      typeof r.updateFeedUrl === 'string' ? r.updateFeedUrl : base.updateFeedUrl,
+    updateAvailable: (() => {
+      const u = r.updateAvailable as PluginData['updateAvailable']
+      if (
+        u &&
+        typeof u === 'object' &&
+        typeof u.version === 'string' &&
+        u.version
+      ) {
+        return {
+          version: u.version,
+          notes: typeof u.notes === 'string' ? u.notes : '',
+          checkedOn:
+            typeof u.checkedOn === 'string'
+              ? u.checkedOn
+              : new Date().toISOString().slice(0, 10),
+        }
+      }
+      return null
+    })(),
+    settingsPage: asSettingsPage(r.settingsPage),
+    diveProfileEngine: 'chartjs',
+    version: 4,
+  }
+}

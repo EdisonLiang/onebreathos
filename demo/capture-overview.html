@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息 · 语宙 chrome overview</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: #d9d2c4; }
+  .frame { height: 100vh; display: flex; flex-direction: column; }
+  .titlebar {
+    height: 36px; background: #cfc6b4; border-bottom: 1px solid #bdb49f;
+    display: flex; align-items: center; padding: 0 12px; gap: 8px;
+    font: 12px/1 "Songti SC", serif; color: #4a534c;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #b0a792; }
+  .view-wrap { flex: 1; min-height: 0; }
+  .fo-os-root { height: 100%; }
+  .fake-ico {
+    width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 2px;
+    display: inline-block; opacity: 0.7;
+  }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <div class="titlebar">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span>一息obsidian — 语宙侧栏 · 单用户</span>
+    </div>
+    <div class="view-wrap">
+      <div class="fo-os-root">
+        <div class="fo-shell">
+          <aside class="fo-sidebar">
+            <div class="fo-side-strip">
+              <div class="fo-side-strip-left">
+                <button class="fo-icon-btn is-active" type="button"><span class="fake-ico"></span></button>
+                <button class="fo-icon-btn" type="button"><span class="fake-ico"></span></button>
+                <button class="fo-icon-btn" type="button"><span class="fake-ico"></span></button>
+              </div>
+              <button class="fo-icon-btn" type="button"><span class="fake-ico"></span></button>
+            </div>
+            <div class="fo-brand-block">
+              <div class="fo-brand-mark">一息</div>
+              <div class="fo-brand-sub">Freediving OS</div>
+            </div>
+            <div class="fo-side-tabs">
+              <button class="fo-side-tab is-active">总览</button>
+              <button class="fo-side-tab">当前训练项目</button>
+            </div>
+            <div class="fo-side-body">
+              <div class="fo-overview-head"><h3>全部训练项目</h3><button class="fo-btn fo-btn-ghost">切换</button></div>
+              <div class="fo-project-card is-active">
+                <div class="fo-project-thumb">A3</div>
+                <div><div class="fo-project-title">AIDA3 示范课</div><div class="fo-project-meta">AIDA3 · 课程</div></div>
+              </div>
+              <h3 class="fo-nav-heading">日常</h3>
+              <div class="fo-room-nav">
+                <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">总主页</span><span class="fo-room-hint">地图 · 下一组</span></div></button>
+                <button class="fo-room-btn is-active" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">今日训练台</span><span class="fo-room-hint">计划 · 课卡</span></div></button>
+                <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">专注舱</span><span class="fo-room-hint">执行 · 计时</span></div></button>
+                <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">感觉池</span><span class="fo-room-hint">收件 · 水灵</span></div></button>
+              </div>
+              <h3 class="fo-nav-heading">工具</h3>
+              <div class="fo-room-nav">
+                <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">周期白板</span><span class="fo-room-hint">负荷 · 连线</span></div></button>
+                <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">资源馆</span><span class="fo-room-hint">词典 · 锦囊</span></div></button>
+                <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">深度仪</span><span class="fo-room-hint">轨迹 · 成就</span></div></button>
+              </div>
+            </div>
+            <div class="fo-side-foot">
+              <button class="fo-foot-action" type="button">+ 新建项目</button>
+              <div class="fo-user-row">
+                <div class="fo-avatar">ED</div>
+                <div class="fo-user-name">Edison</div>
+                <button class="fo-icon-btn" type="button"><span class="fake-ico"></span></button>
+              </div>
+            </div>
+          </aside>
+          <main class="fo-main">
+            <div class="fo-eyebrow">今日训练台</div>
+            <div class="fo-desk-head">
+              <h1>CO₂ 表课</h1>
+              <div class="fo-desk-actions">
+                <button class="fo-btn fo-btn-ghost">课卡模版</button>
+                <button class="fo-btn fo-btn-primary">打开笔记</button>
+              </div>
+            </div>
+            <div class="fo-scene">场景：表潜节奏稳住，末组不硬顶 · ≤30m</div>
+            <div class="fo-desk-grid">
+              <div class="fo-set-card is-current">
+                <div class="fo-set-top"><span class="fo-set-idx">01</span><span class="fo-mod">warmup</span><span class="fo-loc">陆地</span></div>
+                <div class="fo-set-title">陆地呼吸准备</div>
+                <div class="fo-set-detail">肩落 · 腹起伏</div>
+                <div class="fo-timer-hint">倒计时可挂 · 陆地 / STA</div>
+              </div>
+              <div class="fo-set-card">
+                <div class="fo-set-top"><span class="fo-set-idx">02</span><span class="fo-mod">DYN</span><span class="fo-loc">水中</span></div>
+                <div class="fo-set-title">CO₂ 表潜</div>
+                <div class="fo-set-detail">固定休息，缩短水中时间</div>
+                <div class="fo-timer-hint">水下课卡对照 · 不叠计时器</div>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · 深度剖面图</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #9a9386;
+    display: grid;
+    place-items: center;
+  }
+  .shell {
+    width: min(1100px, 96vw);
+    height: min(720px, 92vh);
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    border: 1px solid #1c2420;
+    box-shadow: 10px 10px 0 rgb(28 36 32 / 18%);
+    overflow: hidden;
+    background: #f7f4ee;
+  }
+  .side { overflow: auto; border-right: 1px solid rgb(28 36 32 / 18%); }
+  .main { overflow: auto; position: relative; }
+  .fake-ico {
+    width: 12px; height: 12px; border: 1.5px solid currentColor;
+    border-radius: 2px; display: inline-block; opacity: 0.7;
+  }
+  .badge {
+    position: absolute; top: 12px; right: 14px; z-index: 5;
+    padding: 6px 9px; border: 1px solid #1c2420; background: #efe8da;
+    font: 650 11px/1.2 "PingFang SC", sans-serif; color: #1c2420;
+  }
+</style>
+</head>
+<body class="fo-theme-enabled" data-fo-desk="stack">
+  <div class="shell">
+    <div class="side fo-os-root fo-native-sidebar">
+      <aside class="fo-sidebar">
+        <div class="fo-brand-block"><div class="fo-brand-mark">一息·OS</div></div>
+        <div class="fo-side-tabs">
+          <button class="fo-side-tab is-active" type="button">总览</button>
+          <button class="fo-side-tab" type="button">当前项目</button>
+        </div>
+        <div class="fo-side-body">
+          <h3 class="fo-nav-heading">总览与日常</h3>
+          <div class="fo-room-nav">
+            <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><span class="fo-room-text"><span class="fo-room-label">总看板</span></span></button>
+            <button class="fo-room-btn is-active" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><span class="fo-room-text"><span class="fo-room-label">潜水日志</span></span></button>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div class="main fo-os-root fo-native-main">
+      <div class="badge">v0.5.18 · 深度剖面</div>
+      <div class="fo-main">
+        <div class="fo-page" data-fo-room="logs">
+          <header class="fo-page-header">
+            <div class="fo-page-header-copy">
+              <div class="fo-eyebrow">潜次详情</div>
+              <h1 class="fo-page-title">#4214 · 56.0m · 2025-04-26</h1>
+              <p class="fo-lede fo-page-lede">UDDF · Teric · 关键采样 = 时间 × 深度</p>
+            </div>
+            <div class="fo-page-header-meta">
+              <div class="fo-page-stat"><strong class="fo-page-stat-val">56.0m</strong><small class="fo-page-stat-lbl">最大深度</small></div>
+              <div class="fo-page-stat"><strong class="fo-page-stat-val">2:16</strong><small class="fo-page-stat-lbl">时长</small></div>
+            </div>
+          </header>
+          <div class="fo-page-body">
+            <div class="fo-dive-samples" id="chart-host">
+              <div class="fo-review-panel-title">深度剖面</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // Realistic key-sample profile (Teric-like apnea shape)
+    const samples = [
+      { timeSec: 0, depthM: 3.8 },
+      { timeSec: 12, depthM: 11.4 },
+      { timeSec: 24, depthM: 22.1 },
+      { timeSec: 36, depthM: 34.5 },
+      { timeSec: 48, depthM: 45.2 },
+      { timeSec: 60, depthM: 52.8 },
+      { timeSec: 68, depthM: 56.0 },
+      { timeSec: 76, depthM: 54.1 },
+      { timeSec: 88, depthM: 42.0 },
+      { timeSec: 100, depthM: 28.4 },
+      { timeSec: 112, depthM: 14.2 },
+      { timeSec: 124, depthM: 5.1 },
+      { timeSec: 136, depthM: 0.2 },
+    ];
+    const sorted = samples;
+    const maxT = Math.max(...sorted.map((s) => s.timeSec), 1);
+    const maxD = Math.max(...sorted.map((s) => s.depthM), 0.1);
+    const W = 640, H = 280;
+    const pad = { l: 48, r: 16, t: 16, b: 36 };
+    const innerW = W - pad.l - pad.r;
+    const innerH = H - pad.t - pad.b;
+    const xOf = (t) => pad.l + (t / maxT) * innerW;
+    const yOf = (d) => pad.t + (d / maxD) * innerH;
+    const pts = sorted.map((s) => ({ x: xOf(s.timeSec), y: yOf(s.depthM) }));
+    const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+    const area = `M${pts[0].x.toFixed(1)} ${pad.t} ` + pts.map((p) => `L${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') + ` L${pts[pts.length - 1].x.toFixed(1)} ${pad.t} Z`;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'fo-dive-profile';
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('class', 'fo-dive-profile-svg');
+    svg.setAttribute('role', 'img');
+    const add = (name, attrs, text) => {
+      const n = document.createElementNS(svgNS, name);
+      Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+      if (text != null) n.textContent = text;
+      svg.appendChild(n);
+      return n;
+    };
+    add('rect', { x: pad.l, y: pad.t, width: innerW, height: innerH, class: 'fo-dive-profile-frame' });
+    for (let i = 0; i <= 4; i++) {
+      const d = (maxD * i) / 4;
+      const y = yOf(d);
+      add('line', { x1: pad.l, y1: y, x2: pad.l + innerW, y2: y, class: 'fo-dive-profile-grid' });
+      add('text', { x: pad.l - 8, y: y + 3, class: 'fo-dive-profile-axis', 'text-anchor': 'end' }, d.toFixed(i === 0 || i === 4 ? 0 : 1));
+      const tm = (maxT * i) / 4;
+      const x = xOf(tm);
+      add('line', { x1: x, y1: pad.t, x2: x, y2: pad.t + innerH, class: 'fo-dive-profile-grid' });
+      add('text', { x, y: H - 10, class: 'fo-dive-profile-axis', 'text-anchor': 'middle' }, String(Math.round(tm)));
+    }
+    add('path', { d: area, class: 'fo-dive-profile-area' });
+    add('path', { d: line, class: 'fo-dive-profile-line', fill: 'none' });
+    pts.forEach((p) => add('circle', { cx: p.x, cy: p.y, r: 2.5, class: 'fo-dive-profile-dot' }));
+    add('text', { x: pad.l + innerW / 2, y: H - 2, class: 'fo-dive-profile-axis-title', 'text-anchor': 'middle' }, '时间 (s)');
+    add('text', { x: 14, y: pad.t + innerH / 2, class: 'fo-dive-profile-axis-title', 'text-anchor': 'middle', transform: `rotate(-90 14 ${pad.t + innerH / 2})` }, '深度 (m)');
+    wrap.appendChild(svg);
+    document.getElementById('chart-host').appendChild(wrap);
+  </script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · 卡片悬停浮动</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #9a9386;
+    display: grid;
+    place-items: center;
+  }
+  .shell {
+    width: min(1220px, 97vw);
+    height: min(840px, 95vh);
+    display: grid;
+    grid-template-columns: 210px 1fr;
+    border: 1px solid #1c2420;
+    box-shadow: 10px 10px 0 rgb(28 36 32 / 18%);
+    overflow: hidden;
+    background: #f7f4ee;
+  }
+  .side { overflow: auto; border-right: 1px solid rgb(28 36 32 / 18%); }
+  .main { overflow: auto; position: relative; }
+  .fake-ico {
+    width: 12px; height: 12px; border: 1.5px solid currentColor;
+    border-radius: 2px; display: inline-block; opacity: 0.7;
+  }
+  .badge {
+    position: absolute; top: 12px; right: 14px; z-index: 5;
+    padding: 6px 9px; border: 1px solid #1c2420; background: #efe8da;
+    font: 650 11px/1.2 "PingFang SC", sans-serif; color: #1c2420;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+    margin-top: 0.35rem;
+  }
+  .hint {
+    margin: 0.35rem 0 0.85rem;
+    color: var(--fo-muted);
+    font-size: 0.82rem;
+  }
+</style>
+</head>
+<body class="fo-theme-enabled" data-fo-desk="stack">
+  <div class="shell">
+    <div class="side fo-os-root fo-native-sidebar">
+      <aside class="fo-sidebar">
+        <div class="fo-brand-block"><div class="fo-brand-mark">一息·OS</div></div>
+        <div class="fo-side-body">
+          <h3 class="fo-nav-heading">总览与日常</h3>
+          <div class="fo-room-nav">
+            <button class="fo-room-btn is-active" type="button">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">今日训练台</span></span>
+            </button>
+            <button class="fo-room-btn" type="button">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">感觉池</span></span>
+            </button>
+            <button class="fo-room-btn" type="button">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">训练复盘</span></span>
+            </button>
+            <button class="fo-room-btn" type="button">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">周期白板</span></span>
+            </button>
+            <button class="fo-room-btn" type="button">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">资源馆</span></span>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div class="main fo-os-root fo-native-main">
+      <div class="badge">v0.5.29 · 卡片悬停浮动</div>
+      <div class="fo-main">
+        <div class="fo-page" data-fo-room="desk">
+          <header class="fo-page-header">
+            <div class="fo-page-header-copy">
+              <div class="fo-eyebrow">页面卡片</div>
+              <h1 class="fo-page-title">悬停抬升 · 硬阴影浮动</h1>
+              <p class="fo-lede fo-page-lede">训练台 / 感觉池 / 白板 / 资源 / 复盘卡片统一：上移 2px + 加深偏移阴影。</p>
+            </div>
+            <div class="fo-page-header-meta">
+              <div class="fo-page-stat"><strong class="fo-page-stat-val">6</strong><small class="fo-page-stat-lbl">示范卡</small></div>
+            </div>
+          </header>
+          <div class="fo-page-body">
+            <p class="hint">指针移到卡片上：西北抬升 + 阴影变大（硬边偏移）。</p>
+            <div class="grid">
+              <div class="fo-set-card fo-set-card--skill" data-fo-hover-demo="desk">
+                <div class="fo-set-top">
+                  <span class="fo-set-idx">01</span>
+                  <span class="fo-track-pill fo-track--motor">动作</span>
+                </div>
+                <div class="fo-set-title">训练台 · 课卡</div>
+                <div class="fo-set-detail">fo-set-card · desk</div>
+              </div>
+
+              <div class="fo-feeling-card" data-fo-hover-demo="feeling">
+                <p class="fo-feeling-card-text">感觉池水灵卡 · 肩先沉</p>
+                <div class="fo-feeling-card-meta">fo-feeling-card · pool</div>
+              </div>
+
+              <div class="fo-cycle-card load-mid" data-fo-hover-demo="board">
+                <div class="fo-cycle-card-top">
+                  <span class="kind">BOARD</span>
+                  <span class="load-pill load-mid">中</span>
+                </div>
+                <h3>周期白板课次</h3>
+                <p>fo-cycle-card · board</p>
+              </div>
+
+              <button class="fo-resource-card" type="button" data-fo-hover-demo="resources">
+                <strong>资源馆词条</strong>
+                <span style="color:var(--fo-muted);font-size:0.78rem">fo-resource-card</span>
+              </button>
+
+              <div class="fo-review-panel" data-fo-hover-demo="review">
+                <div class="fo-review-panel-title">训练复盘面板</div>
+                <div class="fo-review-row">
+                  <span class="fo-review-row-period">本周</span>
+                  <span class="fo-review-row-title">动作更稳 · 状态更省</span>
+                </div>
+              </div>
+
+              <div class="fo-home-tile" data-fo-hover-demo="home" role="button" tabindex="0">
+                <div class="fo-home-tile-label">总看板入口</div>
+                <div class="fo-home-tile-hint">fo-home-tile · overview</div>
+              </div>
+            </div>
+
+            <div class="fo-dual-panel" style="margin-top:0.85rem" data-fo-hover-demo="dual">
+              <div class="fo-dual-panel-title">双轨日目标面板</div>
+              <div class="fo-dual-goal-row">
+                <div class="fo-dual-goal fo-track--motor">
+                  <div class="fo-dual-goal-label">动作目标</div>
+                  <div class="fo-dual-goal-val">蹼频匀 · 转身不甩</div>
+                </div>
+                <div class="fo-dual-goal fo-track--ans">
+                  <div class="fo-dual-goal-label">状态目标</div>
+                  <div class="fo-dual-goal-val">肩先沉 · 冲动来了先打招呼</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    document.documentElement.dataset.ready = '1'
+  </script>
+</body>
+</html>

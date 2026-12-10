@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · Chart.js 深度剖面</title>
+<link rel="stylesheet" href="/styles.css" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #9a9386;
+    display: grid;
+    place-items: center;
+  }
+  .shell {
+    width: min(1100px, 96vw);
+    height: min(720px, 92vh);
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    border: 1px solid #1c2420;
+    box-shadow: 10px 10px 0 rgb(28 36 32 / 18%);
+    overflow: hidden;
+    background: #f7f4ee;
+  }
+  .side { overflow: auto; border-right: 1px solid rgb(28 36 32 / 18%); }
+  .main { overflow: auto; position: relative; }
+  .fake-ico {
+    width: 12px; height: 12px; border: 1.5px solid currentColor;
+    border-radius: 2px; display: inline-block; opacity: 0.7;
+  }
+  .badge {
+    position: absolute; top: 12px; right: 14px; z-index: 5;
+    padding: 6px 9px; border: 1px solid #1c2420; background: #efe8da;
+    font: 650 11px/1.2 "PingFang SC", sans-serif; color: #1c2420;
+  }
+</style>
+</head>
+<body class="fo-theme-enabled" data-fo-desk="stack">
+  <div class="shell">
+    <div class="side fo-os-root fo-native-sidebar">
+      <aside class="fo-sidebar">
+        <div class="fo-brand-block"><div class="fo-brand-mark">一息·OS</div></div>
+        <div class="fo-side-tabs">
+          <button class="fo-side-tab is-active" type="button">总览</button>
+          <button class="fo-side-tab" type="button">当前项目</button>
+        </div>
+        <div class="fo-side-body">
+          <h3 class="fo-nav-heading">总览与日常</h3>
+          <div class="fo-room-nav">
+            <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><span class="fo-room-text"><span class="fo-room-label">总看板</span></span></button>
+            <button class="fo-room-btn is-active" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><span class="fo-room-text"><span class="fo-room-label">潜水日志</span></span></button>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div class="main fo-os-root fo-native-main">
+      <div class="badge">v0.5.20 · Chart.js</div>
+      <div class="fo-main">
+        <div class="fo-page" data-fo-room="logs">
+          <header class="fo-page-header">
+            <div class="fo-page-header-copy">
+              <div class="fo-eyebrow">潜次详情</div>
+              <h1 class="fo-page-title" id="title">南宁市 闭气</h1>
+              <p class="fo-lede fo-page-lede">FIT · Chart.js · 全采样点 · hover 时间/深度</p>
+            </div>
+            <div class="fo-page-header-meta">
+              <div class="fo-page-stat"><strong class="fo-page-stat-val" id="stat-depth">—</strong><small class="fo-page-stat-lbl">最大深度</small></div>
+              <div class="fo-page-stat"><strong class="fo-page-stat-val" id="stat-dur">—</strong><small class="fo-page-stat-lbl">时长</small></div>
+            </div>
+          </header>
+          <div class="fo-page-body">
+            <div class="fo-dive-samples" id="chart-host">
+              <div class="fo-review-panel-title">深度剖面</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const PAPER = '#f7f4ee', INK = '#1c2420', MUTED = '#5c6b64', ACCENT = '#c0392b', AREA = 'rgba(192,57,43,0.14)';
+    async function boot() {
+      const meta = await fetch('./nanning-biqi-samples.json').then((r) => r.json());
+      const samples = meta.diveSamples || meta.keySamples || [];
+      const maxM = Number(meta.maxDepthM).toFixed(1);
+      const bottom = Math.round(meta.durationSec);
+      const mm = String(Math.floor(bottom / 60));
+      const ss = String(bottom % 60).padStart(2, '0');
+      document.getElementById('title').textContent = `南宁市 闭气 · ${maxM}m`;
+      document.getElementById('stat-depth').textContent = `${maxM}m`;
+      document.getElementById('stat-dur').textContent = `${mm}:${ss}`;
+
+      const host = document.getElementById('chart-host');
+      const wrap = document.createElement('div');
+      wrap.className = 'fo-dive-profile fo-dive-profile-chartjs';
+      wrap.dataset.foProfileEngine = 'chartjs';
+      const canvas = document.createElement('canvas');
+      canvas.className = 'fo-dive-profile-canvas';
+      wrap.appendChild(canvas);
+      host.appendChild(wrap);
+
+      const dense = samples.length > 60;
+      const pointR = dense ? 2 : 2.5;
+      // eslint-disable-next-line no-undef
+      const chart = new Chart(canvas, {
+        type: 'line',
+        data: {
+          datasets: [{
+            data: samples.map((s) => ({ x: s.timeSec, y: s.depthM })),
+            borderColor: ACCENT,
+            backgroundColor: AREA,
+            fill: 'origin',
+            tension: 0.05,
+            pointRadius: pointR,
+            pointHoverRadius: pointR + 1.5,
+            pointBackgroundColor: ACCENT,
+            pointBorderColor: PAPER,
+            pointBorderWidth: 1,
+            borderWidth: 2,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          interaction: { mode: 'nearest', intersect: false, axis: 'x' },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              enabled: true,
+              backgroundColor: PAPER,
+              titleColor: INK,
+              bodyColor: INK,
+              borderColor: INK,
+              borderWidth: 1,
+              displayColors: false,
+              callbacks: {
+                title(items) {
+                  const x = items[0]?.parsed?.x;
+                  return x == null ? '深度剖面' : `时间 (s): ${Math.round(x)}`;
+                },
+                label(item) {
+                  const y = item.parsed.y;
+                  return y == null ? '' : `深度 (m): ${Number(y).toFixed(1)}`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              type: 'linear',
+              title: { display: true, text: '时间 (s)', color: MUTED, font: { size: 11, weight: '650' } },
+              ticks: { color: MUTED, font: { size: 11 } },
+              grid: { color: 'rgba(28,36,32,0.12)' },
+              border: { color: 'rgba(28,36,32,0.18)' },
+            },
+            y: {
+              type: 'linear',
+              reverse: true,
+              min: 0,
+              title: { display: true, text: '深度 (m)', color: MUTED, font: { size: 11, weight: '650' } },
+              ticks: { color: MUTED, font: { size: 11 } },
+              grid: { color: 'rgba(28,36,32,0.12)' },
+              border: { color: 'rgba(28,36,32,0.18)' },
+            },
+          },
+          layout: { padding: 8 },
+        },
+      });
+
+      // Hover a mid-dive point so proof shows tooltip
+      const idx = Math.min(samples.length - 1, Math.floor(samples.length * 0.55));
+      chart.setActiveElements([{ datasetIndex: 0, index: idx }]);
+      chart.tooltip.setActiveElements([{ datasetIndex: 0, index: idx }], { x: 0, y: 0 });
+      chart.update();
+
+      window.__chart = chart;
+      window.__meta = { ...meta, n: samples.length, engine: 'chartjs' };
+      document.documentElement.dataset.ready = '1';
+    }
+    boot().catch((e) => {
+      console.error(e);
+      document.documentElement.dataset.ready = 'err';
+    });
+  </script>
+</body>
+</html>

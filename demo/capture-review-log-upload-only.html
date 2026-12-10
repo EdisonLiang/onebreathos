@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · 复盘内上传日志</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #9a9386;
+    display: grid;
+    place-items: center;
+  }
+  .shell {
+    width: min(1180px, 96vw);
+    height: min(740px, 94vh);
+    display: grid;
+    grid-template-columns: 228px 1fr;
+    border: 1px solid #1c2420;
+    box-shadow: 10px 10px 0 rgb(28 36 32 / 18%);
+    overflow: hidden;
+    background: #f7f4ee;
+  }
+  .side { overflow: auto; border-right: 1px solid rgb(28 36 32 / 18%); }
+  .main { overflow: auto; position: relative; }
+  .fake-ico {
+    width: 12px; height: 12px; border: 1.5px solid currentColor;
+    border-radius: 2px; display: inline-block; opacity: 0.7;
+  }
+  .badge {
+    position: absolute; top: 12px; right: 14px; z-index: 5;
+    padding: 6px 9px; border: 1px solid #1c2420; background: #efe8da;
+    font: 650 11px/1.2 "PingFang SC", sans-serif;
+  }
+  .note {
+    margin: 0.75rem 1.1rem 0;
+    padding: 0.55rem 0.75rem;
+    border: 1px dashed rgb(28 36 32 / 28%);
+    background: rgb(255 252 245 / 80%);
+    font: 500 12px/1.45 "PingFang SC", "Helvetica Neue", sans-serif;
+    color: rgb(28 36 32 / 72%);
+  }
+</style>
+</head>
+<body class="fo-theme-enabled" data-fo-desk="stack">
+  <div class="shell">
+    <div class="side fo-os-root fo-native-sidebar">
+      <aside class="fo-sidebar">
+        <div class="fo-brand-block"><div class="fo-brand-mark">一息·OS</div></div>
+        <div class="fo-side-tabs">
+          <button class="fo-side-tab is-active" type="button">总览</button>
+          <button class="fo-side-tab" type="button">当前项目</button>
+          <button class="fo-side-tab" type="button">全部文件</button>
+        </div>
+        <div class="fo-side-body">
+          <div class="fo-project-card is-active">
+            <div class="fo-project-thumb">A3</div>
+            <div class="fo-project-profile">
+              <div class="fo-project-title-row"><div class="fo-project-title">AIDA3 进修课</div></div>
+              <div class="fo-project-meta">2 课 · AIDA3</div>
+            </div>
+            <button class="fo-project-switch" type="button">切换</button>
+          </div>
+          <h3 class="fo-nav-heading">总览与日常</h3>
+          <div class="fo-room-nav">
+            <button class="fo-room-btn" type="button" data-fo-room-nav="home">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">总看板</span></span>
+            </button>
+            <button class="fo-room-btn" type="button" data-fo-room-nav="board">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">周期白板</span></span>
+            </button>
+            <button class="fo-room-btn" type="button" data-fo-room-nav="desk">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">今日训练台</span></span>
+            </button>
+            <button class="fo-room-btn is-active" type="button" data-fo-room-nav="review">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text">
+                <span class="fo-room-label">训练复盘</span>
+                <span class="fo-room-hint">日 / 周 / 月 · 潜水日志</span>
+              </span>
+            </button>
+          </div>
+          <h3 class="fo-nav-heading">周期工具</h3>
+          <div class="fo-room-nav">
+            <button class="fo-room-btn" type="button" data-fo-room-nav="resources">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">资源馆</span></span>
+            </button>
+            <button class="fo-room-btn" type="button" data-fo-room-nav="ability">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">能力画像</span></span>
+            </button>
+          </div>
+        </div>
+        <div class="fo-side-foot">
+          <div class="fo-foot-actions">
+            <button class="fo-foot-action" type="button">+ 新建项目</button>
+            <!-- no sidebar 导入 — upload only in review dive logs -->
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div class="main fo-os-root fo-native-main">
+      <div class="badge">v0.5.35 · Upload only in 复盘</div>
+      <div class="fo-main">
+        <div class="fo-page" data-fo-room="review">
+          <header class="fo-page-header">
+            <div class="fo-page-header-copy">
+              <div class="fo-eyebrow">训练复盘 · 潜水日志</div>
+              <h1 class="fo-page-title">潜水日志</h1>
+              <p class="fo-lede fo-page-lede">仅在此上传 Shearwater / Garmin 的 .fit 与 .uddf · 写入 90-潜水日志。列表 · 剖面 · 删除也在本页。</p>
+            </div>
+            <div class="fo-page-header-meta">
+              <div class="fo-page-stat"><strong class="fo-page-stat-val">2</strong><small class="fo-page-stat-lbl">已导入潜次</small></div>
+              <div class="fo-page-stat"><strong class="fo-page-stat-val">19.6m</strong><small class="fo-page-stat-lbl">最大深度</small></div>
+            </div>
+            <div class="fo-page-actions">
+              <button class="fo-btn fo-btn-primary" type="button" data-fo-dive-import="1" title="仅在训练复盘 · 潜水日志上传">导入 .fit / .uddf</button>
+            </div>
+          </header>
+          <p class="note">Upload only here · Desk / home / settings / sidebar have no .fit/.uddf upload. EN: Training review → Dive logs.</p>
+          <div class="fo-page-body">
+            <div class="fo-review-tabs" role="tablist" aria-label="训练复盘">
+              <button class="fo-review-tab" type="button" role="tab" aria-selected="false" data-fo-review-tab="reviews">复盘</button>
+              <button class="fo-review-tab is-active" type="button" role="tab" aria-selected="true" data-fo-review-tab="dives">潜水日志</button>
+            </div>
+            <div class="fo-dive-list">
+              <div class="fo-dive-row" role="button" tabindex="0">
+                <span class="fo-dive-row-src">FIT</span>
+                <button class="fo-dive-row-main" type="button">
+                  <div class="fo-dive-row-title">南宁市 闭气 · 19.6m</div>
+                  <div class="fo-dive-row-meta">2026-12-02 · 19.6 m · 2:55 · 1 Hz</div>
+                </button>
+                <button class="fo-btn fo-btn-ghost fo-dive-row-delete" type="button">删除日志</button>
+              </div>
+              <div class="fo-dive-row" role="button" tabindex="0">
+                <span class="fo-dive-row-src">UDDF</span>
+                <button class="fo-dive-row-main" type="button">
+                  <div class="fo-dive-row-title">#4214 · 56.0m · 2025-04-26</div>
+                  <div class="fo-dive-row-meta">2025-04-26 · 56.0 m · 2:16 · Teric</div>
+                </button>
+                <button class="fo-btn fo-btn-ghost fo-dive-row-delete" type="button">删除日志</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    document.documentElement.dataset.ready = '1'
+  </script>
+</body>
+</html>

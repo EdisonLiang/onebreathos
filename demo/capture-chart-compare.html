@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · dive profile chart compare</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root {
+    --paper: #f7f4ee;
+    --paper-2: #efe8da;
+    --ink: #1c2420;
+    --muted: #5c6b64;
+    --accent: #c0392b;
+    --accent-soft: rgb(192 57 43 / 14%);
+    --line: rgb(28 36 32 / 18%);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #9a9386;
+    color: var(--ink);
+    padding: 18px;
+  }
+  .page {
+    max-width: 1280px;
+    margin: 0 auto;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    box-shadow: 10px 10px 0 rgb(28 36 32 / 18%);
+    padding: 18px 18px 22px;
+  }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: end;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .eyebrow {
+    font: 650 11px/1.2 sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 4px;
+  }
+  h1 {
+    margin: 0;
+    font: 700 22px/1.2 "PingFang SC", sans-serif;
+  }
+  .meta {
+    font: 500 12px/1.4 sans-serif;
+    color: var(--muted);
+    text-align: right;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .panel {
+    background: var(--paper-2);
+    border: 1px solid var(--ink);
+    padding: 12px 12px 10px;
+    min-height: 320px;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .panel-title h2 {
+    margin: 0;
+    font: 700 14px/1.2 "PingFang SC", sans-serif;
+  }
+  .panel-title span {
+    font: 600 11px/1 sans-serif;
+    color: var(--muted);
+  }
+  .chart-host {
+    flex: 1;
+    min-height: 260px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    position: relative;
+  }
+  .chart-host canvas,
+  .chart-host .tv-lightweight-charts {
+    display: block;
+  }
+  /* custom SVG styles (mirror plugin warm paper) */
+  .fo-dive-profile-svg { display: block; width: 100%; height: auto; }
+  .fo-dive-profile-frame { fill: var(--paper); stroke: rgb(28 36 32 / 18%); stroke-width: 1; }
+  .fo-dive-profile-grid { stroke: rgb(28 36 32 / 12%); stroke-width: 1; stroke-dasharray: 3 4; }
+  .fo-dive-profile-area { fill: var(--accent-soft); }
+  .fo-dive-profile-line { stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+  .fo-dive-profile-dot { fill: var(--accent); stroke: var(--paper); stroke-width: 1; }
+  .fo-dive-profile-point-label {
+    fill: var(--accent);
+    font-size: 7.5px;
+    font-weight: 650;
+    font-family: "PingFang SC", sans-serif;
+    paint-order: stroke;
+    stroke: var(--paper);
+    stroke-width: 2.5px;
+    stroke-linejoin: round;
+  }
+  .fo-dive-profile-axis { fill: var(--muted); font-size: 11px; font-family: "PingFang SC", sans-serif; }
+  .fo-dive-profile-axis-title { fill: rgb(28 36 32 / 62%); font-size: 11px; font-weight: 650; font-family: "PingFang SC", sans-serif; }
+  /* uPlot warm overrides */
+  .uplot, .u-wrap { background: transparent; }
+  .u-legend { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="page" id="collage">
+    <div class="head">
+      <div>
+        <p class="eyebrow">demo only · full dive-segment markers · real FIT</p>
+        <h1 id="page-title">深度剖面方案对比 · 南宁市 闭气</h1>
+      </div>
+      <div class="meta" id="page-meta">
+        全采样点标记 · X=时间(s) · Y=深度(m ↓)<br />
+        warm paper · accent #c0392b
+      </div>
+    </div>
+    <div class="grid">
+      <section class="panel" id="panel-custom" data-shot="fo-chart-custom-svg.png">
+        <div class="panel-title"><h2>1 · Custom SVG</h2><span id="span-custom">all points</span></div>
+        <div class="chart-host" id="host-custom"></div>
+      </section>
+      <section class="panel" id="panel-uplot" data-shot="fo-chart-uplot.png">
+        <div class="panel-title"><h2>2 · uPlot</h2><span id="span-uplot">all points</span></div>
+        <div class="chart-host" id="host-uplot"></div>
+      </section>
+      <section class="panel" id="panel-chartjs" data-shot="fo-chart-chartjs.png">
+        <div class="panel-title"><h2>3 · Chart.js</h2><span id="span-chartjs">all points</span></div>
+        <div class="chart-host" id="host-chartjs"><canvas id="canvas-chartjs"></canvas></div>
+      </section>
+      <section class="panel" id="panel-lwc" data-shot="fo-chart-lightweight.png">
+        <div class="panel-title"><h2>4 · lightweight-charts</h2><span id="span-lwc">all markers</span></div>
+        <div class="chart-host" id="host-lwc"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const PAPER = '#f7f4ee';
+    const INK = '#1c2420';
+    const MUTED = '#5c6b64';
+    const ACCENT = '#c0392b';
+    const AREA = 'rgba(192, 57, 43, 0.14)';
+    let samples = [];
+
+    function fmtDepth(d) {
+      return d >= 10 ? d.toFixed(0) : d.toFixed(1);
+    }
+
+    function renderCustomSvg(host) {
+      const sorted = samples;
+      const maxT = Math.max(...sorted.map((s) => s.timeSec), 1);
+      const maxD = Math.max(...sorted.map((s) => s.depthM), 0.1);
+      const W = 720, H = 320;
+      const pad = { l: 48, r: 16, t: 22, b: 40 };
+      const innerW = W - pad.l - pad.r;
+      const innerH = H - pad.t - pad.b;
+      const xOf = (t) => pad.l + (t / maxT) * innerW;
+      const yOf = (d) => pad.t + (d / maxD) * innerH;
+      const pts = sorted.map((s) => ({ x: xOf(s.timeSec), y: yOf(s.depthM), d: s.depthM }));
+      const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const area = `M${pts[0].x.toFixed(1)} ${pad.t} ` + pts.map((p) => `L${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') + ` L${pts[pts.length - 1].x.toFixed(1)} ${pad.t} Z`;
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      svg.setAttribute('class', 'fo-dive-profile-svg');
+      const add = (name, attrs, text) => {
+        const n = document.createElementNS(svgNS, name);
+        Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+        if (text != null) n.textContent = text;
+        svg.appendChild(n);
+        return n;
+      };
+      add('rect', { x: pad.l, y: pad.t, width: innerW, height: innerH, class: 'fo-dive-profile-frame' });
+      for (let i = 0; i <= 4; i++) {
+        const d = (maxD * i) / 4;
+        const y = yOf(d);
+        add('line', { x1: pad.l, y1: y, x2: pad.l + innerW, y2: y, class: 'fo-dive-profile-grid' });
+        add('text', { x: pad.l - 8, y: y + 3, class: 'fo-dive-profile-axis', 'text-anchor': 'end' }, d.toFixed(i === 0 || i === 4 ? 0 : 1));
+        const tm = (maxT * i) / 4;
+        const x = xOf(tm);
+        add('line', { x1: x, y1: pad.t, x2: x, y2: pad.t + innerH, class: 'fo-dive-profile-grid' });
+        add('text', { x, y: H - 12, class: 'fo-dive-profile-axis', 'text-anchor': 'middle' }, String(Math.round(tm)));
+      }
+      add('path', { d: area, class: 'fo-dive-profile-area' });
+      add('path', { d: line, class: 'fo-dive-profile-line' });
+      let maxIdx = 0;
+      pts.forEach((p, i) => { if (p.d > pts[maxIdx].d) maxIdx = i; });
+      pts.forEach((p, i) => {
+        add('circle', { cx: p.x, cy: p.y, r: i === maxIdx ? 3 : 1.7, class: 'fo-dive-profile-dot' });
+        const above = i % 2 === 0;
+        add('text', {
+          x: p.x,
+          y: above ? p.y - 6 : p.y + 10,
+          class: 'fo-dive-profile-point-label',
+          'text-anchor': 'middle',
+        }, fmtDepth(p.d));
+      });
+      add('text', { x: pad.l + innerW / 2, y: H - 2, class: 'fo-dive-profile-axis-title', 'text-anchor': 'middle' }, '时间 (s)');
+      add('text', { x: 14, y: pad.t + innerH / 2, class: 'fo-dive-profile-axis-title', 'text-anchor': 'middle', transform: `rotate(-90 14 ${pad.t + innerH / 2})` }, '深度 (m)');
+      host.appendChild(svg);
+      window.__customDots = pts.length;
+    }
+
+    function renderUplot(host) {
+      const xs = samples.map((s) => s.timeSec);
+      const ys = samples.map((s) => s.depthM);
+      const w = host.clientWidth || 560;
+      const h = host.clientHeight || 280;
+      // eslint-disable-next-line no-undef
+      const u = new uPlot({
+        width: w,
+        height: h,
+        cursor: { show: false },
+        legend: { show: false },
+        scales: {
+          x: { time: false },
+          y: { dir: -1, range: (self, dataMin, dataMax) => [0, Math.max(dataMax, 1) * 1.05] },
+        },
+        axes: [
+          {
+            stroke: MUTED,
+            grid: { stroke: 'rgba(28,36,32,0.12)', dash: [3, 4] },
+            ticks: { stroke: 'rgba(28,36,32,0.18)' },
+            font: '11px PingFang SC, sans-serif',
+            label: '时间 (s)',
+            labelFont: '650 11px PingFang SC, sans-serif',
+            labelGap: 6,
+          },
+          {
+            stroke: MUTED,
+            grid: { stroke: 'rgba(28,36,32,0.12)', dash: [3, 4] },
+            ticks: { stroke: 'rgba(28,36,32,0.18)' },
+            font: '11px PingFang SC, sans-serif',
+            label: '深度 (m)',
+            labelFont: '650 11px PingFang SC, sans-serif',
+            labelGap: 6,
+            size: 48,
+          },
+        ],
+        series: [
+          {},
+          {
+            stroke: ACCENT,
+            width: 2,
+            fill: AREA,
+            points: {
+              show: true,
+              size: 5,
+              width: 1,
+              fill: ACCENT,
+              stroke: PAPER,
+            },
+          },
+        ],
+        hooks: {
+          draw: [
+            (u) => {
+              const ctx = u.ctx;
+              const s = u.series[1];
+              ctx.save();
+              ctx.font = '650 8px PingFang SC, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillStyle = ACCENT;
+              ctx.strokeStyle = PAPER;
+              ctx.lineWidth = 3;
+              for (let i = 0; i < u.data[0].length; i++) {
+                const xVal = u.data[0][i];
+                const yVal = u.data[1][i];
+                if (xVal == null || yVal == null) continue;
+                const cx = Math.round(u.valToPos(xVal, 'x', true));
+                const cy = Math.round(u.valToPos(yVal, 'y', true));
+                const ty = i % 2 === 0 ? cy - 7 : cy + 10;
+                const txt = fmtDepth(yVal);
+                ctx.strokeText(txt, cx, ty);
+                ctx.fillText(txt, cx, ty);
+              }
+              ctx.restore();
+            },
+          ],
+        },
+      }, [xs, ys], host);
+      window.__uplot = u;
+      window.__uplotDots = xs.length;
+    }
+
+    function renderChartJs(host) {
+      const canvas = document.getElementById('canvas-chartjs');
+      const pointLabels = {
+        id: 'foPointLabels',
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart;
+          const meta = chart.getDatasetMeta(0);
+          ctx.save();
+          ctx.font = '650 8px PingFang SC, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = ACCENT;
+          ctx.strokeStyle = PAPER;
+          ctx.lineWidth = 3;
+          meta.data.forEach((el, i) => {
+            const v = samples[i]?.depthM;
+            if (v == null) return;
+            const { x, y } = el.getProps(['x', 'y'], true);
+            const ty = i % 2 === 0 ? y - 8 : y + 11;
+            const txt = fmtDepth(v);
+            ctx.strokeText(txt, x, ty);
+            ctx.fillText(txt, x, ty);
+          });
+          ctx.restore();
+        },
+      };
+      // eslint-disable-next-line no-undef
+      const chart = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: samples.map((s) => s.timeSec),
+          datasets: [{
+            label: 'depth',
+            data: samples.map((s) => s.depthM),
+            borderColor: ACCENT,
+            backgroundColor: AREA,
+            fill: true,
+            tension: 0.05,
+            pointRadius: 2.5,
+            pointHoverRadius: 2.5,
+            pointBackgroundColor: ACCENT,
+            pointBorderColor: PAPER,
+            pointBorderWidth: 1,
+            borderWidth: 2,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { enabled: false },
+          },
+          scales: {
+            x: {
+              title: { display: true, text: '时间 (s)', color: MUTED, font: { size: 11, weight: '650' } },
+              ticks: { color: MUTED, font: { size: 10 }, maxTicksLimit: 10 },
+              grid: { color: 'rgba(28,36,32,0.12)', borderDash: [3, 4] },
+              border: { color: 'rgba(28,36,32,0.18)' },
+            },
+            y: {
+              reverse: true,
+              min: 0,
+              title: { display: true, text: '深度 (m)', color: MUTED, font: { size: 11, weight: '650' } },
+              ticks: { color: MUTED, font: { size: 11 } },
+              grid: { color: 'rgba(28,36,32,0.12)', borderDash: [3, 4] },
+              border: { color: 'rgba(28,36,32,0.18)' },
+            },
+          },
+          layout: { padding: { top: 14, right: 8, bottom: 4, left: 4 } },
+        },
+        plugins: [pointLabels],
+      });
+      window.__chartjs = chart;
+      window.__chartjsDots = samples.length;
+    }
+
+    function renderLightweight(host) {
+      // eslint-disable-next-line no-undef
+      const chart = LightweightCharts.createChart(host, {
+        width: host.clientWidth || 560,
+        height: host.clientHeight || 280,
+        layout: {
+          background: { color: PAPER },
+          textColor: MUTED,
+          fontSize: 11,
+          fontFamily: 'PingFang SC, Helvetica Neue, sans-serif',
+        },
+        grid: {
+          vertLines: { color: 'rgba(28,36,32,0.12)', style: 3 },
+          horzLines: { color: 'rgba(28,36,32,0.12)', style: 3 },
+        },
+        rightPriceScale: {
+          invertScale: true,
+          borderColor: 'rgba(28,36,32,0.18)',
+          scaleMargins: { top: 0.12, bottom: 0.1 },
+        },
+        localization: {
+          timeFormatter: (t) => String(t),
+          priceFormatter: (p) => p.toFixed(0),
+        },
+        timeScale: {
+          borderColor: 'rgba(28,36,32,0.18)',
+          timeVisible: true,
+          secondsVisible: true,
+          tickMarkFormatter: (time) => String(time),
+        },
+        handleScroll: false,
+        handleScale: false,
+      });
+      const series = chart.addAreaSeries({
+        lineColor: ACCENT,
+        topColor: 'rgba(192, 57, 43, 0.28)',
+        bottomColor: 'rgba(192, 57, 43, 0.04)',
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+      });
+      series.setData(samples.map((s) => ({
+        time: s.timeSec,
+        value: s.depthM,
+      })));
+      // Mark every sample; text on all (tiny) via marker labels
+      series.setMarkers(samples.map((s, i) => ({
+        time: s.timeSec,
+        position: i % 2 === 0 ? 'aboveBar' : 'belowBar',
+        color: ACCENT,
+        shape: 'circle',
+        text: fmtDepth(s.depthM),
+        size: 0.6,
+      })));
+      chart.timeScale().fitContent();
+      window.__lwc = chart;
+      window.__lwcDots = samples.length;
+    }
+
+    async function boot() {
+      const meta = await fetch('./nanning-biqi-samples.json').then((r) => r.json());
+      samples = meta.diveSamples || meta.keySamples || [];
+      const maxM = Number(meta.maxDepthM).toFixed(1);
+      const bottom = Math.round(meta.durationSec);
+      const mm = String(Math.floor(bottom / 60));
+      const ss = String(bottom % 60).padStart(2, '0');
+      const n = samples.length;
+      document.getElementById('page-title').textContent =
+        `深度剖面方案对比 · 南宁市 闭气 · ${maxM}m`;
+      document.getElementById('page-meta').innerHTML =
+        `FIT · garmin · raw ${meta.rawSampleCount} → dive ${n} pts (all marked) · bottom ${mm}:${ss}<br />` +
+        `X=时间(s) · Y=深度(m ↓) · warm paper · #c0392b`;
+      ['custom','uplot','chartjs','lwc'].forEach((id) => {
+        const el = document.getElementById(`span-${id}`);
+        if (el) el.textContent = `${n} pts · all marked`;
+      });
+      renderCustomSvg(document.getElementById('host-custom'));
+      renderUplot(document.getElementById('host-uplot'));
+      renderChartJs(document.getElementById('host-chartjs'));
+      renderLightweight(document.getElementById('host-lwc'));
+      window.__diveMeta = { ...meta, diveSampleCount: n, keySampleCount: n };
+      document.documentElement.dataset.ready = '1';
+    }
+    boot().catch((e) => {
+      console.error(e);
+      document.documentElement.dataset.ready = 'err';
+    });
+  </script>
+</body>
+</html>

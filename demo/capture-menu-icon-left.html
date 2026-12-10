@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息 · menu icon+label left</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  /* Simulate Obsidian app.css: buttons default to centered content */
+  button {
+    justify-content: center;
+  }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #c8c0b0;
+    display: grid; place-items: center;
+  }
+  .frame {
+    width: 300px; height: min(720px, 92vh);
+    background: #f3eee4; border: 1px solid #1c2420;
+    box-shadow: 8px 8px 0 rgb(40 36 28 / 18%);
+    overflow: hidden;
+  }
+  .frame .fo-os-root, .frame .fo-sidebar { height: 100%; }
+  .fake-ico {
+    width: 14px; height: 14px; border: 1.5px solid currentColor;
+    border-radius: 2px; display: inline-block; opacity: 0.75;
+  }
+</style>
+</head>
+<body class="fo-theme-enabled" data-fo-desk="stack">
+  <div class="frame" id="side"></div>
+  <script>
+    const ico = () => `<span class="fake-ico"></span>`
+    const rooms = (items, active) => items.map((label) => `
+      <button class="fo-room-btn${label === active ? ' is-active' : ''}" type="button">
+        <span class="fo-room-icon">${ico()}</span>
+        <span class="fo-room-text"><span class="fo-room-label">${label}</span></span>
+      </button>`).join('')
+    document.getElementById('side').innerHTML = `
+      <div class="fo-os-root fo-native-sidebar">
+        <aside class="fo-sidebar">
+          <div class="fo-brand-block"><div class="fo-brand-mark">一息</div></div>
+          <div class="fo-side-tabs">
+            <button class="fo-side-tab is-active" type="button">总览</button>
+            <button class="fo-side-tab" type="button">当前项目</button>
+            <button class="fo-side-tab" type="button">全部文件</button>
+          </div>
+          <div class="fo-side-body">
+            <div class="fo-project-card is-active">
+              <div class="fo-project-thumb">A3</div>
+              <div class="fo-project-profile">
+                <div class="fo-project-title-row"><div class="fo-project-title">AIDA3 进修课</div></div>
+                <div class="fo-project-meta">2 课 · AIDA3</div>
+              </div>
+              <button class="fo-project-switch" type="button">切换</button>
+            </div>
+            <h3 class="fo-nav-heading">总览与日常</h3>
+            <div class="fo-room-nav">
+              ${rooms(['总主页','今日训练台','专注舱','感觉池'], '总主页')}
+            </div>
+            <h3 class="fo-nav-heading">周期工具</h3>
+            <div class="fo-room-nav">
+              ${rooms(['周期白板','资源馆','深度仪'], '')}
+            </div>
+          </div>
+          <div class="fo-side-foot">
+            <div class="fo-foot-actions">
+              <button class="fo-foot-action" type="button">+ 新建项目</button>
+              <button class="fo-foot-action" type="button">导入</button>
+            </div>
+          </div>
+        </aside>
+      </div>`
+    document.documentElement.dataset.foShotReady = '1'
+  </script>
+</body>
+</html>

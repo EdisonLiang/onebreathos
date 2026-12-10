@@ -1,0 +1,507 @@
+import type { App, TFile } from 'obsidian'
+import { FOLDERS, newId, sanitizeFileName } from './paths'
+import { FO_SCHEMA, type FoFeeling, type FoSession } from './types'
+import { t } from './i18n'
+
+export type ReviewPeriod = 'daily' | 'weekly' | 'monthly'
+
+export type FoReview = {
+  id: string
+  period: ReviewPeriod
+  periodKey: string
+  date: string
+  title: string
+  projectId: string | null
+  sessionsDone: number
+  setsDone: number
+  feelingsLogged: number
+  path: string
+  createdAt: string
+}
+
+export type ReviewSections = {
+  progressed: string
+  keep: string
+  stop: string
+  improve: string
+  nextFocus: string
+}
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+export function localDateKey(d = new Date()): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** Monday-start local week → ISO-like year-Www. */
+export function reviewWeekMeta(dateKey: string): {
+  weekStart: string
+  isoYear: number
+  week: number
+  periodKey: string
+} {
+  const [y, m, d] = dateKey.split('-').map(Number)
+  const dt = new Date(y, m - 1, d)
+  const day = (dt.getDay() + 6) % 7 // Mon=0
+  const start = new Date(dt)
+  start.setDate(dt.getDate() - day)
+  const weekStart = localDateKey(start)
+  // ISO week: Thursday of this week decides year
+  const thu = new Date(start)
+  thu.setDate(start.getDate() + 3)
+  const isoYear = thu.getFullYear()
+  const jan4 = new Date(isoYear, 0, 4)
+  const jan4Day = (jan4.getDay() + 6) % 7
+  const week1Mon = new Date(jan4)
+  week1Mon.setDate(jan4.getDate() - jan4Day)
+  const week =
+    Math.floor((start.getTime() - week1Mon.getTime()) / (7 * 86400000)) + 1
+  return {
+    weekStart,
+    isoYear,
+    week,
+    periodKey: `${isoYear}-W${pad(week)}`,
+  }
+}
+
+export function periodDates(
+  period: ReviewPeriod,
+  dateKey: string,
+): string[] {
+  if (period === 'daily') return [dateKey]
+  if (period === 'weekly') {
+    const { weekStart } = reviewWeekMeta(dateKey)
+    const out: string[] = []
+    const [y, m, d] = weekStart.split('-').map(Number)
+    for (let i = 0; i < 7; i++) {
+      const cur = new Date(y, m - 1, d + i)
+      const key = localDateKey(cur)
+      if (key > dateKey) break
+      out.push(key)
+    }
+    return out
+  }
+  // monthly
+  const [y, m] = dateKey.split('-').map(Number)
+  const out: string[] = []
+  for (let day = 1; day <= 31; day++) {
+    const cur = new Date(y, m - 1, day)
+    if (cur.getMonth() !== m - 1) break
+    const key = localDateKey(cur)
+    if (key > dateKey) break
+    out.push(key)
+  }
+  return out
+}
+
+export function periodLabel(period: ReviewPeriod): string {
+  if (period === 'weekly') return t('review.periodWeekly')
+  if (period === 'monthly') return t('review.periodMonthly')
+  return t('review.periodDaily')
+}
+
+export function reviewTitle(period: ReviewPeriod, dateKey: string): string {
+  if (period === 'weekly') {
+    const { periodKey } = reviewWeekMeta(dateKey)
+    return `${periodLabel(period)} · ${periodKey}`
+  }
+  if (period === 'monthly') {
+    return `${periodLabel(period)} · ${dateKey.slice(0, 7)}`
+  }
+  return `${periodLabel(period)} · ${dateKey}`
+}
+
+export function reviewPeriodKey(
+  period: ReviewPeriod,
+  dateKey: string,
+): string {
+  if (period === 'weekly') return reviewWeekMeta(dateKey).periodKey
+  if (period === 'monthly') return dateKey.slice(0, 7)
+  return dateKey
+}
+
+export function reviewFolder(period: ReviewPeriod): string {
+  if (period === 'weekly') return FOLDERS.weeklyReviews
+  if (period === 'monthly') return FOLDERS.monthlyReviews
+  return FOLDERS.dailyReviews
+}
+
+export function reviewRelPath(
+  period: ReviewPeriod,
+  dateKey: string,
+): string {
+  const title = reviewTitle(period, dateKey)
+  const file = `${sanitizeFileName(title)}.md`
+  if (period === 'weekly') {
+    const { isoYear } = reviewWeekMeta(dateKey)
+    return `${FOLDERS.weeklyReviews}/${isoYear}/${file}`
+  }
+  if (period === 'monthly') {
+    return `${FOLDERS.monthlyReviews}/${dateKey.slice(0, 4)}/${file}`
+  }
+  return `${FOLDERS.dailyReviews}/${dateKey.slice(0, 4)}/${file}`
+}
+
+export type ReviewAutoStats = {
+  sessionsDone: number
+  setsDone: number
+  feelingsLogged: number
+}
+
+export function computeReviewStats(
+  period: ReviewPeriod,
+  dateKey: string,
+  sessions: FoSession[],
+  feelings: FoFeeling[],
+  projectId: string | null,
+): ReviewAutoStats {
+  const dates = new Set(periodDates(period, dateKey))
+  const sess = sessions.filter(
+    (s) =>
+      dates.has(s.date) &&
+      (!projectId || s.project_id === projectId),
+  )
+  const setsDone = sess.reduce((n, s) => n + (s.sets?.length || 0), 0)
+  const feelingsLogged = feelings.filter((f) => {
+    if (projectId && f.project_id && f.project_id !== projectId && !f.is_global)
+      return false
+    const day = new Date(f.createdAt)
+    const key = localDateKey(day)
+    return dates.has(key)
+  }).length
+  return {
+    sessionsDone: sess.length,
+    setsDone,
+    feelingsLogged,
+  }
+}
+
+function yamlEscape(value: string): string {
+  if (/[:#{}[\],&*?|>!%@`'"\\]/.test(value) || /^\s|\s$/.test(value)) {
+    return JSON.stringify(value)
+  }
+  return value
+}
+
+function statsHeading(period: ReviewPeriod): string {
+  if (period === 'weekly') return t('review.statsWeekly')
+  if (period === 'monthly') return t('review.statsMonthly')
+  return t('review.statsDaily')
+}
+
+function progressedHeading(period: ReviewPeriod): string {
+  if (period === 'weekly') return t('review.progressedWeekly')
+  if (period === 'monthly') return t('review.progressedMonthly')
+  return t('review.progressedDaily')
+}
+
+function nextHeading(period: ReviewPeriod): string {
+  if (period === 'weekly') return t('review.nextWeekly')
+  if (period === 'monthly') return t('review.nextMonthly')
+  return t('review.nextDaily')
+}
+
+export function reviewBodyTemplate(
+  period: ReviewPeriod,
+  stats: ReviewAutoStats,
+): string {
+  return [
+    `## ${statsHeading(period)}`,
+    '',
+    `- ${t('review.statSessions')}${stats.sessionsDone}`,
+    `- ${t('review.statSets')}${stats.setsDone}`,
+    `- ${t('review.statFeelings')}${stats.feelingsLogged}`,
+    '',
+    `## ${progressedHeading(period)}`,
+    '',
+    '',
+    `## ${t('review.keep')}`,
+    '',
+    '',
+    `## ${t('review.stop')}`,
+    '',
+    '',
+    `## ${t('review.improve')}`,
+    '',
+    '',
+    `## ${nextHeading(period)}`,
+    '',
+  ].join('\n')
+}
+
+export function buildReviewMarkdown(opts: {
+  id: string
+  period: ReviewPeriod
+  dateKey: string
+  projectId: string | null
+  stats: ReviewAutoStats
+  createdAt?: string
+}): string {
+  const periodKey = reviewPeriodKey(opts.period, opts.dateKey)
+  const title = reviewTitle(opts.period, opts.dateKey)
+  const created = opts.createdAt || new Date().toISOString()
+  return [
+    '---',
+    `fo_schema: ${FO_SCHEMA}`,
+    'fo_type: review',
+    `fo_id: ${opts.id}`,
+    `review_period: ${opts.period}`,
+    `review_period_key: ${yamlEscape(periodKey)}`,
+    `date: ${opts.dateKey}`,
+    `title: ${yamlEscape(title)}`,
+    opts.projectId ? `project_id: ${opts.projectId}` : 'project_id: null',
+    `sessions_done: ${opts.stats.sessionsDone}`,
+    `sets_done: ${opts.stats.setsDone}`,
+    `feelings_logged: ${opts.stats.feelingsLogged}`,
+    `created_at: ${yamlEscape(created)}`,
+    'tags:',
+    '  - fo/review',
+    `  - fo/review-${opts.period}`,
+    '---',
+    '',
+    `# ${title}`,
+    '',
+    reviewBodyTemplate(opts.period, opts.stats),
+  ].join('\n')
+}
+
+async function ensureFolder(app: App, path: string): Promise<void> {
+  const parts = path.split('/')
+  let cur = ''
+  for (const part of parts) {
+    cur = cur ? `${cur}/${part}` : part
+    if (!app.vault.getAbstractFileByPath(cur)) {
+      await app.vault.createFolder(cur)
+    }
+  }
+}
+
+export async function ensureReviewFolders(app: App): Promise<void> {
+  await ensureFolder(app, FOLDERS.reviews)
+  await ensureFolder(app, FOLDERS.dailyReviews)
+  await ensureFolder(app, FOLDERS.weeklyReviews)
+  await ensureFolder(app, FOLDERS.monthlyReviews)
+}
+
+function fm(file: TFile, app: App): Record<string, unknown> | undefined {
+  return app.metadataCache.getFileCache(file)?.frontmatter as
+    | Record<string, unknown>
+    | undefined
+}
+
+export function loadReviews(app: App): FoReview[] {
+  const out: FoReview[] = []
+  for (const file of app.vault.getMarkdownFiles()) {
+    if (!file.path.startsWith(`${FOLDERS.reviews}/`)) continue
+    const meta = fm(file, app)
+    if (!meta || meta.fo_type !== 'review') continue
+    const period = (
+      meta.review_period === 'weekly' || meta.review_period === 'monthly'
+        ? meta.review_period
+        : 'daily'
+    ) as ReviewPeriod
+    const date =
+      typeof meta.date === 'string' && meta.date
+        ? meta.date
+        : localDateKey()
+    out.push({
+      id: String(meta.fo_id || file.basename),
+      period,
+      periodKey: String(meta.review_period_key || date),
+      date,
+      title:
+        typeof meta.title === 'string' && meta.title
+          ? meta.title
+          : file.basename,
+      projectId:
+        typeof meta.project_id === 'string' ? meta.project_id : null,
+      sessionsDone: Number(meta.sessions_done) || 0,
+      setsDone: Number(meta.sets_done) || 0,
+      feelingsLogged: Number(meta.feelings_logged) || 0,
+      path: file.path,
+      createdAt:
+        typeof meta.created_at === 'string'
+          ? meta.created_at
+          : new Date(file.stat.ctime).toISOString(),
+    })
+  }
+  out.sort((a, b) => b.date.localeCompare(a.date) || b.path.localeCompare(a.path))
+  return out
+}
+
+export async function createOrOpenReview(
+  app: App,
+  opts: {
+    period?: ReviewPeriod
+    date?: string
+    projectId: string | null
+    sessions: FoSession[]
+    feelings: FoFeeling[]
+  },
+): Promise<{ review: FoReview; existing: boolean; file: TFile }> {
+  await ensureReviewFolders(app)
+  const period = opts.period || 'daily'
+  const dateKey = opts.date || localDateKey()
+  if (dateKey > localDateKey()) {
+    throw new Error(t('review.noFuture'))
+  }
+  const periodKey = reviewPeriodKey(period, dateKey)
+  const existing = loadReviews(app).find(
+    (r) =>
+      r.period === period &&
+      r.periodKey === periodKey &&
+      (!opts.projectId || !r.projectId || r.projectId === opts.projectId),
+  )
+  const stats = computeReviewStats(
+    period,
+    dateKey,
+    opts.sessions,
+    opts.feelings,
+    opts.projectId,
+  )
+  if (existing) {
+    const file = app.vault.getAbstractFileByPath(existing.path)
+    if (file && 'extension' in file) {
+      // refresh unconfirmed auto stats in frontmatter lightly via rewrite of stats lines only if needed — skip for existing
+      return { review: existing, existing: true, file: file as TFile }
+    }
+  }
+  const id = newId('review')
+  const path = reviewRelPath(period, dateKey)
+  const folder = path.split('/').slice(0, -1).join('/')
+  await ensureFolder(app, folder)
+  const content = buildReviewMarkdown({
+    id,
+    period,
+    dateKey,
+    projectId: opts.projectId,
+    stats,
+  })
+  const file = await app.vault.create(path, content)
+  const review: FoReview = {
+    id,
+    period,
+    periodKey,
+    date: dateKey,
+    title: reviewTitle(period, dateKey),
+    projectId: opts.projectId,
+    sessionsDone: stats.sessionsDone,
+    setsDone: stats.setsDone,
+    feelingsLogged: stats.feelingsLogged,
+    path,
+    createdAt: new Date().toISOString(),
+  }
+  return { review, existing: false, file }
+}
+
+/** Parse ## sections from review markdown body. */
+export function parseReviewSections(md: string): ReviewSections {
+  const empty: ReviewSections = {
+    progressed: '',
+    keep: '',
+    stop: '',
+    improve: '',
+    nextFocus: '',
+  }
+  const parts = md.split(/^## /m)
+  const pick = (needles: string[]): string => {
+    for (const part of parts) {
+      const line = part.split('\n')[0] || ''
+      if (needles.some((n) => line.includes(n))) {
+        return part
+          .split('\n')
+          .slice(1)
+          .join('\n')
+          .replace(/^\s+|\s+$/g, '')
+      }
+    }
+    return ''
+  }
+  return {
+    progressed: pick([
+      '今天练了什么',
+      '这一周练了什么',
+      '这一个月练了什么',
+      '今天推进了什么',
+      '这一周推进了什么',
+      '这一个月推进了什么',
+      'What you trained',
+      'What moved this week',
+      'What moved this month',
+    ]),
+    keep: pick(['保持', 'Keep']),
+    stop: pick(['停止', 'Stop']),
+    improve: pick(['改进', 'Improve']),
+    nextFocus: pick([
+      '明天最重要',
+      '下周最重要',
+      '下个月最重要',
+      'Most important tomorrow',
+      'Most important next week',
+      'Most important next month',
+    ]),
+  }
+}
+
+export async function writeReviewSections(
+  app: App,
+  file: TFile,
+  period: ReviewPeriod,
+  stats: ReviewAutoStats,
+  sections: ReviewSections,
+): Promise<void> {
+  const raw = await app.vault.read(file)
+  const fmEnd = raw.indexOf('\n---', 3)
+  const front = fmEnd >= 0 ? raw.slice(0, fmEnd + 4) : ''
+  const titleMatch = raw.match(/^# .+$/m)
+  const titleLine = titleMatch ? titleMatch[0] : `# ${reviewTitle(period, localDateKey())}`
+  const body = [
+    titleLine,
+    '',
+    `## ${statsHeading(period)}`,
+    '',
+    `- ${t('review.statSessions')}${stats.sessionsDone}`,
+    `- ${t('review.statSets')}${stats.setsDone}`,
+    `- ${t('review.statFeelings')}${stats.feelingsLogged}`,
+    '',
+    `## ${progressedHeading(period)}`,
+    '',
+    sections.progressed.trim(),
+    '',
+    `## ${t('review.keep')}`,
+    '',
+    sections.keep.trim(),
+    '',
+    `## ${t('review.stop')}`,
+    '',
+    sections.stop.trim(),
+    '',
+    `## ${t('review.improve')}`,
+    '',
+    sections.improve.trim(),
+    '',
+    `## ${nextHeading(period)}`,
+    '',
+    sections.nextFocus.trim(),
+    '',
+  ].join('\n')
+  await app.vault.modify(file, `${front}\n\n${body}`)
+}
+
+export function reviewStreakDays(reviews: FoReview[]): number {
+  const daily = new Set(
+    reviews.filter((r) => r.period === 'daily').map((r) => r.date),
+  )
+  let streak = 0
+  const cursor = new Date()
+  for (;;) {
+    const key = localDateKey(cursor)
+    if (!daily.has(key)) break
+    streak += 1
+    cursor.setDate(cursor.getDate() - 1)
+    if (streak > 400) break
+  }
+  return streak
+}

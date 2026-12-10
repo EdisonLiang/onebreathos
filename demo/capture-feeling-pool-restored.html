@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · 感觉池恢复</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #9a9386;
+    display: grid;
+    place-items: center;
+  }
+  .shell {
+    width: min(1200px, 97vw);
+    height: min(780px, 94vh);
+    display: grid;
+    grid-template-columns: 230px 1fr;
+    border: 1px solid #1c2420;
+    box-shadow: 10px 10px 0 rgb(28 36 32 / 18%);
+    overflow: hidden;
+    background: #f7f4ee;
+  }
+  .side { overflow: auto; border-right: 1px solid rgb(28 36 32 / 18%); }
+  .main { overflow: auto; position: relative; }
+  .fake-ico {
+    width: 12px; height: 12px; border: 1.5px solid currentColor;
+    border-radius: 2px; display: inline-block; opacity: 0.7;
+  }
+  .badge {
+    position: absolute; top: 12px; right: 14px; z-index: 5;
+    padding: 6px 9px; border: 1px solid #1c2420; background: #efe8da;
+    font: 650 11px/1.2 "PingFang SC", sans-serif; color: #1c2420;
+  }
+  .fo-page-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+</style>
+</head>
+<body class="fo-theme-enabled" data-fo-desk="stack">
+  <div class="shell">
+    <div class="side fo-os-root fo-native-sidebar">
+      <aside class="fo-sidebar">
+        <div class="fo-brand-block"><div class="fo-brand-mark">一息·OS</div></div>
+        <div class="fo-side-tabs">
+          <button class="fo-side-tab is-active" type="button">总览</button>
+          <button class="fo-side-tab" type="button">当前项目</button>
+          <button class="fo-side-tab" type="button">全部文件</button>
+        </div>
+        <div class="fo-side-body">
+          <h3 class="fo-nav-heading">总览与日常</h3>
+          <div class="fo-room-nav">
+            <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><span class="fo-room-text"><span class="fo-room-label">总看板</span></span></button>
+            <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><span class="fo-room-text"><span class="fo-room-label">今日训练台</span></span></button>
+            <button class="fo-room-btn is-active" type="button" data-fo-room-nav="pool"><span class="fo-room-icon"><span class="fake-ico"></span></span><span class="fo-room-text"><span class="fo-room-label">感觉池</span><span class="fo-room-hint">收件 · 水灵</span></span></button>
+            <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><span class="fo-room-text"><span class="fo-room-label">训练复盘</span></span></button>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div class="main fo-os-root fo-native-main">
+      <div class="badge">v0.5.25 · 感觉池恢复</div>
+      <div class="fo-main">
+        <div class="fo-page" data-fo-room="pool">
+          <header class="fo-page-header">
+            <div class="fo-page-header-copy">
+              <div class="fo-eyebrow">感觉池 · 水灵</div>
+              <h1 class="fo-page-title">碎片会孵化</h1>
+              <p class="fo-lede fo-page-lede">新感觉只进收件箱（记下）。用上 · 破壳须挂课次，或标成全局感觉。</p>
+            </div>
+            <div class="fo-page-header-meta">
+              <div class="fo-page-stat"><strong class="fo-page-stat-val">2</strong><small class="fo-page-stat-lbl">收件箱</small></div>
+              <div class="fo-page-stat"><strong class="fo-page-stat-val">1</strong><small class="fo-page-stat-lbl">已破壳</small></div>
+              <div class="fo-page-stat"><strong class="fo-page-stat-val">4</strong><small class="fo-page-stat-lbl">碎片</small></div>
+            </div>
+            <div class="fo-page-actions">
+              <div class="fo-feeling-form fo-pool-compose">
+                <input class="fo-field-input" type="text" placeholder="一条下水感觉… (进收件箱)" />
+                <button class="fo-btn fo-btn-primary" type="button">记下</button>
+              </div>
+            </div>
+          </header>
+          <div class="fo-page-body">
+            <div class="fo-pool-columns" data-fo-feeling-board="1">
+              <div class="fo-pool-col" aria-label="记下 · 收件箱">
+                <h3>记下 · 收件箱</h3>
+                <div class="fo-feeling-card">
+                  <p class="fo-feeling-card-text">下潜到 12m 时右耳偏紧，放慢下降就顺了</p>
+                  <div class="fo-feeling-moves">
+                    <button class="fo-feeling-move" type="button">在想</button>
+                    <button class="fo-feeling-move is-hatch" type="button" data-fo-feeling-move="hatch">用上 · 破壳</button>
+                    <button class="fo-feeling-move" type="button">放一放</button>
+                  </div>
+                </div>
+                <div class="fo-feeling-card">
+                  <p class="fo-feeling-card-text">水面准备时肩还是抬着——下次先沉一沉</p>
+                  <div class="fo-feeling-moves">
+                    <button class="fo-feeling-move" type="button">在想</button>
+                    <button class="fo-feeling-move is-hatch" type="button">用上 · 破壳</button>
+                    <button class="fo-feeling-move" type="button">放一放</button>
+                  </div>
+                </div>
+              </div>
+              <div class="fo-pool-col" aria-label="在想">
+                <h3>在想</h3>
+                <div class="fo-feeling-card">
+                  <p class="fo-feeling-card-text">踢腿太急，滑行段其实可以更长</p>
+                  <div class="fo-feeling-moves">
+                    <button class="fo-feeling-move" type="button">记下</button>
+                    <button class="fo-feeling-move is-hatch" type="button">用上 · 破壳</button>
+                    <button class="fo-feeling-move" type="button">放一放</button>
+                  </div>
+                </div>
+              </div>
+              <div class="fo-pool-col" aria-label="用上 · 水灵">
+                <h3>用上 · 水灵</h3>
+                <div class="fo-feeling-card is-hatched">
+                  <div class="fo-shui-ling" aria-hidden="true">
+                    <svg viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="9" ry="10" fill="none" stroke="#2a4a55" stroke-width="1.2"/><path d="M16 6c2.5 3 4 6.5 4 9.5S18.2 22 16 22s-4-3.5-4-6.5S13.5 9 16 6z" fill="#8b2e2e" opacity="0.85"/><circle cx="13.5" cy="16" r="1.1" fill="#f3f0e8"/><circle cx="18.5" cy="16" r="1.1" fill="#f3f0e8"/></svg>
+                  </div>
+                  <p class="fo-feeling-card-text">横膈膜软下来了</p>
+                  <div class="fo-feeling-card-meta">课次 sess-today</div>
+                  <div class="fo-feeling-moves">
+                    <button class="fo-feeling-move" type="button">记下</button>
+                    <button class="fo-feeling-move" type="button">在想</button>
+                    <button class="fo-feeling-move" type="button">放一放</button>
+                  </div>
+                </div>
+              </div>
+              <div class="fo-pool-col" aria-label="放一放">
+                <h3>放一放</h3>
+                <div class="fo-pool-empty">—</div>
+              </div>
+            </div>
+            <div class="fo-pool-footnote">
+              <div class="fo-pool-footnote-box">感觉写进课，才算用上——水灵破壳是仪式，不是积分。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const text = document.body.innerText
+    const probe = {
+      title: text.includes('碎片会孵化'),
+      board: !!document.querySelector('[data-fo-feeling-board="1"]'),
+      hatch: !!document.querySelector('[data-fo-feeling-move="hatch"]'),
+      cols: ['记下 · 收件箱', '在想', '用上 · 水灵', '放一放'].every((c) => text.includes(c)),
+      ritual: text.includes('水灵破壳是仪式'),
+      coldList: !document.querySelector('.fo-feeling-list'),
+      yuzhou: /语宙|Writing OS/i.test(text),
+      poolNav: !!document.querySelector('[data-fo-room-nav="pool"].is-active'),
+    }
+    document.documentElement.dataset.probe = JSON.stringify(probe)
+    document.documentElement.dataset.ready = '1'
+  </script>
+</body>
+</html>

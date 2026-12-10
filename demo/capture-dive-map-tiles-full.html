@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · 地图瓦片贴边</title>
+<link rel="stylesheet" href="/styles.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  /* Reproduce Obsidian / theme rule that breaks Leaflet */
+  img { max-width: 100%; height: auto; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #9a9386;
+    display: grid;
+    place-items: center;
+  }
+  .shell {
+    width: min(1100px, 96vw);
+    height: min(780px, 96vh);
+    display: grid;
+    place-items: center;
+    background: rgb(28 36 32 / 35%);
+  }
+  .badge {
+    position: absolute; top: 16px; right: 18px; z-index: 5;
+    padding: 6px 9px; border: 1px solid #1c2420; background: #efe8da;
+    font: 650 11px/1.2 "PingFang SC", sans-serif;
+  }
+  .modal.fo-dive-location-modal {
+    position: relative;
+    background: #f7f4ee;
+    border: 1px solid #1c2420;
+    box-shadow: 12px 12px 0 rgb(28 36 32 / 22%);
+    padding: 0;
+    width: min(760px, 96vw);
+  }
+</style>
+<style data-fo-leaflet-fix="1">
+.fo-dive-location-map .leaflet-container {
+  position:absolute!important; inset:0!important;
+  width:auto!important; height:auto!important;
+  margin:0!important; padding:0!important; border:none!important;
+}
+.leaflet-container img.leaflet-tile,
+.leaflet-container .leaflet-tile,
+.leaflet-tile-pane img {
+  max-width:none!important; max-height:none!important;
+  width:256px!important; height:256px!important;
+  min-width:256px!important; min-height:256px!important;
+  padding:0!important; margin:0!important; border:none!important;
+}
+</style>
+</head>
+<body class="fo-theme-enabled">
+  <div class="badge">v0.5.47 · Edge fill</div>
+  <div class="shell">
+    <div class="modal fo-dive-location-modal">
+      <div class="modal-content fo-simple-modal">
+        <h2>地图选点 · 左右贴边</h2>
+        <p class="fo-lede">瓦片须铺满容器，左侧/右侧不得留白条。</p>
+        <p class="fo-lede" style="font:500 12px/1.4 Helvetica Neue,sans-serif;color:rgb(28 36 32 / 62%)">
+          Edge-to-edge tiles · no left/right blank column · keep max-width:none fix.
+        </p>
+        <div class="fo-dive-location-pick" data-fo-map-pick="1">已选：11.58000, 122.93000</div>
+        <div class="fo-dive-location-map" id="map" data-fo-dive-map="1"></div>
+        <div class="fo-modal-actions">
+          <button class="fo-btn fo-btn-ghost" type="button">取消</button>
+          <button class="fo-btn fo-btn-primary" type="button">用此点拉取天气</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const mapEl = document.getElementById('map')
+    mapEl.style.minHeight = '320px'
+    mapEl.style.width = '100%'
+    mapEl.style.height = '440px'
+    mapEl.style.padding = '0'
+    const waitBox = () => new Promise((resolve) => {
+      let n = 0
+      const tick = () => {
+        if ((mapEl.clientWidth >= 64 && mapEl.clientHeight >= 64) || n > 40) resolve()
+        else { n++; requestAnimationFrame(tick) }
+      }
+      tick()
+    })
+    const edgeProbe = () => {
+      const mr = mapEl.getBoundingClientRect()
+      const tiles = [...mapEl.querySelectorAll('img.leaflet-tile')].filter((img) => {
+        const r = img.getBoundingClientRect()
+        return r.width > 180 && r.height > 180
+      })
+      if (!tiles.length) {
+        document.documentElement.dataset.edgeOk = '0'
+        return false
+      }
+      let minL = Infinity, maxR = -Infinity, minT = Infinity, maxB = -Infinity
+      for (const img of tiles) {
+        const r = img.getBoundingClientRect()
+        minL = Math.min(minL, r.left)
+        maxR = Math.max(maxR, r.right)
+        minT = Math.min(minT, r.top)
+        maxB = Math.max(maxB, r.bottom)
+      }
+      const leftGap = minL - mr.left
+      const rightGap = mr.right - maxR
+      const topGap = minT - mr.top
+      const botGap = mr.bottom - maxB
+      // Tiles may overhang (negative gap); blank column = positive gap > ~6px
+      const ok =
+        leftGap < 6 && rightGap < 6 && topGap < 6 && botGap < 6 && tiles.length >= 4
+      document.documentElement.dataset.leftGap = String(Math.round(leftGap * 10) / 10)
+      document.documentElement.dataset.rightGap = String(Math.round(rightGap * 10) / 10)
+      document.documentElement.dataset.tileCount = String(tiles.length)
+      document.documentElement.dataset.edgeOk = ok ? '1' : '0'
+      const sample = tiles[0]
+      document.documentElement.dataset.maxW = sample
+        ? getComputedStyle(sample).maxWidth
+        : ''
+      return ok
+    }
+    ;(async () => {
+      await waitBox()
+      await new Promise((r) => requestAnimationFrame(() => r()))
+      const map = L.map(mapEl, {
+        center: [11.58, 122.93],
+        zoom: 10,
+        fadeAnimation: false,
+        zoomAnimation: false,
+        markerZoomAnimation: false,
+      })
+      const layer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        detectRetina: false,
+        keepBuffer: 2,
+        attribution: '&copy; OSM',
+      }).addTo(map)
+      L.marker([11.58, 122.93]).addTo(map)
+      const refresh = () => {
+        const host = map.getContainer()
+        host.style.position = 'absolute'
+        host.style.inset = '0'
+        host.style.width = 'auto'
+        host.style.height = 'auto'
+        map.invalidateSize({ animate: false, pan: false })
+        map.setView([11.58, 122.93], 10, { animate: false })
+        map.invalidateSize({ animate: false, pan: false })
+      }
+      ;[0, 32, 80, 160, 280, 480, 800, 1200].forEach((ms) => setTimeout(refresh, ms))
+      layer.on('load', () => { refresh(); edgeProbe() })
+      const finish = () => {
+        refresh()
+        edgeProbe()
+        document.documentElement.dataset.full =
+          document.documentElement.dataset.edgeOk === '1' &&
+          document.documentElement.dataset.maxW === 'none'
+            ? '1'
+            : '0'
+        document.documentElement.dataset.ready = '1'
+      }
+      setTimeout(finish, 900)
+      setTimeout(finish, 1600)
+      setTimeout(finish, 2400)
+    })()
+  </script>
+</body>
+</html>

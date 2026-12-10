@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · 地点输入 / 地图选点</title>
+<link rel="stylesheet" href="/styles.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #9a9386;
+    display: grid;
+    place-items: center;
+  }
+  .shell {
+    width: min(1100px, 96vw);
+    height: min(760px, 96vh);
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    border: 1px solid #1c2420;
+    box-shadow: 10px 10px 0 rgb(28 36 32 / 18%);
+    overflow: hidden;
+    background: #f7f4ee;
+  }
+  .side { overflow: auto; border-right: 1px solid rgb(28 36 32 / 18%); }
+  .main { overflow: auto; position: relative; }
+  .fake-ico {
+    width: 12px; height: 12px; border: 1.5px solid currentColor;
+    border-radius: 2px; display: inline-block; opacity: 0.7;
+  }
+  .badge {
+    position: absolute; top: 12px; right: 14px; z-index: 5;
+    padding: 6px 9px; border: 1px solid #1c2420; background: #efe8da;
+    font: 650 11px/1.2 "PingFang SC", sans-serif;
+  }
+  .en {
+    margin: 0.25rem 0 0.55rem;
+    font: 500 12px/1.4 "Helvetica Neue", sans-serif;
+    color: rgb(28 36 32 / 62%);
+  }
+  .map-demo {
+    height: 220px;
+    border: 1px solid #1c2420;
+    margin-top: 0.55rem;
+  }
+</style>
+</head>
+<body class="fo-theme-enabled" data-fo-desk="stack">
+  <div class="shell">
+    <div class="side fo-os-root fo-native-sidebar">
+      <aside class="fo-sidebar">
+        <div class="fo-brand-block"><div class="fo-brand-mark">一息·OS</div></div>
+        <div class="fo-side-body">
+          <h3 class="fo-nav-heading">本项目房间</h3>
+          <div class="fo-room-nav">
+            <button class="fo-room-btn is-active" type="button">
+              <span class="fo-room-icon"><span class="fake-ico"></span></span>
+              <span class="fo-room-text"><span class="fo-room-label">训练复盘</span></span>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div class="main fo-os-root fo-native-main">
+      <div class="badge">v0.5.44 · Location + map</div>
+      <div class="fo-main">
+        <div class="fo-page" data-fo-room="review">
+          <header class="fo-page-header">
+            <div class="fo-page-header-copy">
+              <div class="fo-eyebrow">训练复盘 · 潜水日志</div>
+              <h1 class="fo-page-title">潜次详情 · 输入地点</h1>
+              <p class="fo-lede fo-page-lede">无 GPS 时可填地名 / 坐标，或地图选点后拉取 Open-Meteo。</p>
+              <p class="en">Type place · or pick on map · GPS auto-fetch when present.</p>
+            </div>
+          </header>
+          <div class="fo-page-body">
+            <div class="fo-review-tabs" role="tablist">
+              <button class="fo-review-tab" type="button">复盘</button>
+              <button class="fo-review-tab is-active" type="button">潜水日志</button>
+            </div>
+
+            <div class="fo-dual-panel fo-dive-weather" data-fo-dive-weather="1">
+              <div class="fo-dive-weather-head">
+                <div class="fo-dual-panel-title">天气 · 海况</div>
+                <p class="fo-lede fo-dive-weather-lede">Open-Meteo · 按潜次时间与坐标 / 地点拉取气温、风力、天气码与浪况。</p>
+              </div>
+
+              <div class="fo-dive-location" data-fo-dive-location="1">
+                <div class="fo-dive-location-title">地点（天气用）</div>
+                <p class="fo-dive-location-hint">有 GPS 的 .fit/.uddf 会自动用坐标拉取。没有坐标时：在此输入地名或「纬度, 经度」，或点地图选点。</p>
+                <div class="fo-dive-location-row">
+                  <label class="fo-dive-location-label" for="fo-dive-location-input">地点</label>
+                  <input
+                    id="fo-dive-location-input"
+                    class="fo-field-input fo-dive-location-input"
+                    type="text"
+                    name="dive-location"
+                    data-fo-dive-location-input="1"
+                    placeholder="例如 北海银滩 或 21.45, 109.12"
+                    value="北海银滩"
+                  />
+                </div>
+                <div class="fo-dive-location-actions">
+                  <button class="fo-btn fo-btn-primary" type="button" data-fo-dive-location-save="1">保存地点并拉取天气</button>
+                  <button class="fo-btn fo-btn-ghost" type="button" data-fo-dive-location-map="1">地图选点</button>
+                </div>
+                <div class="map-demo" id="map" data-fo-dive-map="1" aria-label="地图选点预览"></div>
+                <div class="fo-dive-location-pick" data-fo-map-pick="1">已选：21.45000, 109.12000</div>
+              </div>
+
+              <div class="fo-dive-weather-actions">
+                <button class="fo-btn fo-btn-ghost" type="button">刷新天气海况</button>
+              </div>
+              <div class="fo-dive-weather-status">
+                <div class="fo-dive-weather-coords">坐标 / 地点: 21.4500, 109.1200 · 尚无 GPS · 请输入或地图选点</div>
+                <div class="fo-dive-weather-grid">
+                  <div class="fo-dive-weather-cell is-temp"><div class="fo-dive-weather-lbl">气温</div><div class="fo-dive-weather-val">28.4 °C</div></div>
+                  <div class="fo-dive-weather-cell is-wind"><div class="fo-dive-weather-lbl">风速</div><div class="fo-dive-weather-val">12.1 km/h</div></div>
+                  <div class="fo-dive-weather-cell is-code"><div class="fo-dive-weather-lbl">天气</div><div class="fo-dive-weather-val">少云 (2)</div></div>
+                  <div class="fo-dive-weather-cell is-wave"><div class="fo-dive-weather-lbl">浪高</div><div class="fo-dive-weather-val">0.42 m</div></div>
+                </div>
+                <div class="fo-dive-weather-meta">来源: Open-Meteo · map pick</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    ;(async () => {
+      try {
+        const map = L.map('map', { center: [21.45, 109.12], zoom: 10 })
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '&copy; OSM',
+        }).addTo(map)
+        L.marker([21.45, 109.12]).addTo(map)
+        setTimeout(() => map.invalidateSize(), 60)
+        document.documentElement.dataset.map = '1'
+      } catch (e) {
+        document.documentElement.dataset.map = '0'
+      }
+      document.documentElement.dataset.ready = '1'
+    })()
+  </script>
+</body>
+</html>

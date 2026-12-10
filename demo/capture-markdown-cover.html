@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息 · Markdown 封面</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; background: #9a9386; }
+  body {
+    display: grid; place-items: center;
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .frame {
+    width: min(1100px, 96vw);
+    height: min(700px, 92vh);
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 14px;
+  }
+  .panel {
+    background: #fff;
+    border: 1px solid #000;
+    box-shadow: 6px 6px 0 rgb(0 0 0 / 16%);
+    overflow: auto;
+  }
+  .panel-h {
+    padding: 12px 16px;
+    border-bottom: 1px solid rgb(0 0 0 / 18%);
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .settings { padding: 16px 18px 24px; }
+  .row {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 16px; padding: 14px 0;
+    border-bottom: 1px solid rgb(0 0 0 / 12%);
+  }
+  .row strong { display: block; font-size: 14px; font-weight: 650; }
+  .row span { display: block; font-size: 12px; color: rgb(0 0 0 / 62%); margin-top: 3px; }
+  .row.is-focus { background: rgb(142 43 63 / 8%); margin: 0 -10px; padding-inline: 10px; }
+  .toggle {
+    width: 40px; height: 22px; border-radius: 11px; background: #8e2b3f; flex-shrink: 0;
+    position: relative;
+  }
+  .toggle::after {
+    content: ""; position: absolute; top: 2px; right: 2px;
+    width: 18px; height: 18px; border-radius: 50%; background: #fff;
+  }
+  .select {
+    min-width: 120px; height: 32px; border: 1px solid #000; background: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 10px; font-size: 13px; box-shadow: 2px 2px 0 rgb(0 0 0 / 12%);
+  }
+  .note {
+    padding: 18px;
+  }
+  .markdown-preview-view.fo-has-note-cover .inline-title { display: none; }
+  .note-body {
+    color: #111;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <section class="panel">
+      <div class="panel-h">设置 · 一息freediving · 外观</div>
+      <div class="settings fo-plugin-settings-panel">
+        <h2 style="margin:0 0 6px;font-family:'Songti SC',serif;">一息 · Freediving OS</h2>
+        <nav class="fo-settings-pages" role="tablist">
+          <button class="fo-settings-page-tab" type="button" aria-selected="false">常规</button>
+          <button class="fo-settings-page-tab" type="button" aria-selected="true">外观</button>
+          <button class="fo-settings-page-tab" type="button" aria-selected="false">日志</button>
+          <button class="fo-settings-page-tab" type="button" aria-selected="false">AI</button>
+          <button class="fo-settings-page-tab" type="button" aria-selected="false">授权</button>
+          <button class="fo-settings-page-tab" type="button" aria-selected="false">更新</button>
+        </nav>
+        <div class="row">
+          <div><strong>一息全局主题</strong><span>将一息主题应用于 Obsidian</span></div>
+          <div class="toggle"></div>
+        </div>
+        <div class="row">
+          <div><strong>桌面样式</strong><span>侧栏纸面样式</span></div>
+          <div class="select"><span>叠纸</span><span>▾</span></div>
+        </div>
+        <div class="row">
+          <div><strong>背景横线</strong><span>训练台纸面横线</span></div>
+          <div class="toggle"></div>
+        </div>
+        <div class="row">
+          <div><strong>动态效果</strong><span>微动与过渡</span></div>
+          <div class="toggle"></div>
+        </div>
+        <div class="row is-focus">
+          <div><strong>Markdown 封面</strong><span>在笔记顶部显示 cover、封面或 banner 属性指定的图片。</span></div>
+          <div class="toggle" aria-label="on"></div>
+        </div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-h">笔记预览 · cover: assets/cover.jpg</div>
+      <div class="note markdown-preview-view fo-has-note-cover">
+        <div class="markdown-preview-sizer">
+          <section
+            class="fo-note-cover"
+            data-fo-managed="true"
+            aria-label="AIDA3 进修课封面"
+            style="--fo-cover-image: linear-gradient(135deg, #1a3a4a 0%, #8e2b3f 55%, #2a6f5b 100%); --fo-cover-position: center;"
+          >
+            <span class="fo-note-cover__kicker">一息 · FREEDIVING OS</span>
+            <h1 class="fo-note-cover__title">AIDA3 进修课</h1>
+            <p class="fo-note-cover__subtitle">表潜节奏稳住 · 末组不硬顶</p>
+          </section>
+          <div class="note-body">
+            <p>frontmatter 示例：</p>
+            <pre style="background:#f5f5f5;padding:10px;border:1px solid #000;font-size:12px;">---
+cover: assets/cover.jpg
+title: AIDA3 进修课
+subtitle: 表潜节奏稳住 · 末组不硬顶
+---</pre>
+            <p>开启「Markdown 封面」后，阅读视图顶部显示该图。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

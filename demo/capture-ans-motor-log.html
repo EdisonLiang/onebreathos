@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"/><link rel="stylesheet" href="/styles.css"/>
+<style>html,body{margin:0;height:100%}body{font-family:"PingFang SC",sans-serif;background:#9a9386;display:grid;place-items:center}
+.shell{width:min(1180px,96vw);height:min(800px,94vh);display:grid;grid-template-columns:210px 1fr;border:1px solid #1c2420;box-shadow:10px 10px 0 rgb(28 36 32 / 18%);overflow:hidden;background:#f7f4ee}
+.side{border-right:1px solid rgb(28 36 32 / 18%);overflow:auto}.main{overflow:auto;position:relative}
+.badge{position:absolute;top:12px;right:14px;z-index:5;padding:6px 9px;border:1px solid #1c2420;background:#efe8da;font:650 11px/1.2 sans-serif}
+.fake-ico{width:12px;height:12px;border:1.5px solid currentColor;display:inline-block}</style></head>
+<body class="fo-theme-enabled" data-fo-desk="stack"><div class="shell">
+<div class="side fo-os-root fo-native-sidebar"><aside class="fo-sidebar"><div class="fo-brand-block"><div class="fo-brand-mark">一息·OS</div></div>
+<div class="fo-side-body"><h3 class="fo-nav-heading">总览与日常</h3><div class="fo-room-nav">
+<button class="fo-room-btn is-active" type="button"><span class="fo-room-text"><span class="fo-room-label">今日训练台</span></span></button>
+<button class="fo-room-btn" type="button"><span class="fo-room-text"><span class="fo-room-label">周期白板</span></span></button>
+<button class="fo-room-btn" type="button"><span class="fo-room-text"><span class="fo-room-label">训练复盘</span></span></button>
+</div></div></aside></div>
+<div class="main fo-os-root fo-native-main"><div class="badge">v0.5.27 · 双轨日志</div><div class="fo-main"><div class="fo-page" data-fo-room="desk"><header class="fo-page-header"><div class="fo-page-header-copy">
+<div class="fo-eyebrow">今日训练台</div><h1 class="fo-page-title">AIDA3 · 今日课次</h1>
+<p class="fo-lede fo-page-lede">动作指标列 + 状态列（RPE / 冷静度）。</p></div></header>
+<div class="fo-page-body">
+<div class="fo-dual-panel" data-fo-dual-plan="1"><div class="fo-dual-panel-title">当日双轨目标</div>
+<div class="fo-dual-goal-row">
+<div class="fo-dual-goal fo-track--motor"><div class="fo-dual-goal-label">动作 / 运动神经目标</div><div class="fo-dual-goal-val">蹼频匀 · 转身不甩</div></div>
+<div class="fo-dual-goal fo-track--ans"><div class="fo-dual-goal-label">状态 / 自主神经目标</div><div class="fo-dual-goal-val">肩先沉 · 冲动来了先打招呼</div></div>
+</div></div>
+<div class="fo-dual-panel fo-dual-log" data-fo-dual-daylog="1"><div class="fo-dual-panel-title">日训练日志 · 双列</div>
+<div class="fo-dual-log-row">
+<div class="fo-dual-log-col fo-track--motor"><div class="fo-dual-goal-label">RPE（用力）</div><div class="fo-dual-metric" data-fo-rpe="6">6</div><div class="fo-dual-goal-val">动作笔记 · 蹼频匀</div></div>
+<div class="fo-dual-log-col fo-track--ans"><div class="fo-dual-goal-label">冷静度（1–5）</div><div class="fo-dual-metric" data-fo-calm="4">4</div><div class="fo-dual-goal-val">状态 / 体感 · 肩先沉</div></div>
+</div></div>
+<div class="fo-dual-set-cols" data-fo-dual-log="1">
+<div class="fo-dual-set-col fo-track--motor"><div class="fo-dual-col-title">动作 · 运动神经</div>
+<div class="fo-set-card"><div class="fo-set-top"><span class="fo-set-idx">01</span><span class="fo-track-pill fo-track--motor">动作</span><span class="fo-pill fo-pill--skill">技巧点</span></div><div class="fo-set-title">蹼频与踝柔</div></div></div>
+<div class="fo-dual-set-col fo-track--ans"><div class="fo-dual-col-title">状态 · 自主神经</div>
+<div class="fo-set-card"><div class="fo-set-top"><span class="fo-set-idx">02</span><span class="fo-track-pill fo-track--ans">状态</span><span class="fo-pill fo-pill--skill">技巧点</span></div><div class="fo-set-title">水面准备呼吸</div></div></div>
+</div></div></div></div></div>
+</div><script>document.documentElement.dataset.ready='1'</script></body></html>

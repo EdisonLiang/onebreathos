@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · 地图完整显示</title>
+<link rel="stylesheet" href="/styles.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #9a9386;
+    display: grid;
+    place-items: center;
+  }
+  .shell {
+    width: min(1100px, 96vw);
+    height: min(780px, 96vh);
+    display: grid;
+    place-items: center;
+    background: rgb(28 36 32 / 35%);
+  }
+  .badge {
+    position: absolute; top: 16px; right: 18px; z-index: 5;
+    padding: 6px 9px; border: 1px solid #1c2420; background: #efe8da;
+    font: 650 11px/1.2 "PingFang SC", sans-serif;
+  }
+  /* Simulate Obsidian modal chrome */
+  .modal.fo-dive-location-modal {
+    position: relative;
+    background: #f7f4ee;
+    border: 1px solid #1c2420;
+    box-shadow: 12px 12px 0 rgb(28 36 32 / 22%);
+    padding: 0;
+  }
+  .modal.fo-dive-location-modal .modal-content {
+    padding: 1rem 1.1rem 1.1rem;
+  }
+</style>
+</head>
+<body class="fo-theme-enabled">
+  <div class="badge">v0.5.45 · Map full</div>
+  <div class="shell">
+    <div class="modal fo-dive-location-modal">
+      <div class="modal-content fo-simple-modal">
+        <h2>地图选点</h2>
+        <p class="fo-lede">点击地图放置标记 · 确认后写入地点并拉取 Open-Meteo。地图应完整铺满容器（无裁切）。</p>
+        <p class="fo-lede" style="font:500 12px/1.4 Helvetica Neue,sans-serif;color:rgb(28 36 32 / 62%)">
+          Full map pane · Leaflet invalidateSize after open · no clip.
+        </p>
+        <div class="fo-dive-location-pick" data-fo-map-pick="1">已选：21.45000, 109.12000</div>
+        <div class="fo-dive-location-map" id="map" data-fo-dive-map="1"></div>
+        <div class="fo-modal-actions">
+          <button class="fo-btn fo-btn-ghost" type="button">取消</button>
+          <button class="fo-btn fo-btn-primary" type="button" data-fo-map-save="1">用此点拉取天气</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const mapEl = document.getElementById('map')
+    const map = L.map(mapEl, { center: [21.45, 109.12], zoom: 11 })
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OSM',
+    }).addTo(map)
+    L.marker([21.45, 109.12]).addTo(map)
+    const refresh = () => {
+      map.invalidateSize(false)
+      map.setView([21.45, 109.12], 11)
+    }
+    ;[0, 50, 120, 250, 500, 900].forEach((ms) => setTimeout(refresh, ms))
+    requestAnimationFrame(refresh)
+    new ResizeObserver(refresh).observe(mapEl)
+    const check = () => {
+      const leaf = mapEl.querySelector('.leaflet-container')
+      const h = leaf ? leaf.getBoundingClientRect().height : 0
+      const host = mapEl.getBoundingClientRect().height
+      document.documentElement.dataset.mapH = String(Math.round(h))
+      document.documentElement.dataset.hostH = String(Math.round(host))
+      document.documentElement.dataset.full =
+        h >= 280 && host >= 280 && Math.abs(h - host) < 4 ? '1' : '0'
+      if (document.documentElement.dataset.full === '1') {
+        document.documentElement.dataset.ready = '1'
+      }
+    }
+    setTimeout(check, 200)
+    setTimeout(check, 600)
+    setTimeout(() => {
+      check()
+      document.documentElement.dataset.ready = '1'
+    }, 1100)
+  </script>
+</body>
+</html>

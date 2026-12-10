@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>OneBreath·OS · no 语宙 copy</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #c8c0b0;
+    display: grid; place-items: center;
+  }
+  .frame {
+    width: min(720px, 94vw); height: min(640px, 90vh);
+    background: #f7f4ee; border: 1px solid #1c2420;
+    box-shadow: 8px 8px 0 rgb(40 36 28 / 18%);
+    overflow: auto; padding: 28px 32px 36px;
+    box-sizing: border-box;
+  }
+  .chip {
+    margin: 0 0 14px; padding: 10px 12px;
+    border: 1px solid #1c2420; background: #fff9ef; font-size: 13px;
+  }
+  .row {
+    display: flex; justify-content: space-between; gap: 16px;
+    padding: 12px 0; border-top: 1px solid #ddd5c4;
+  }
+  .row .name { font-weight: 650; }
+  .row .desc { font-size: 12px; color: #6a736c; margin-top: 3px; }
+</style>
+</head>
+<body class="fo-theme-enabled">
+  <div class="frame">
+    <div class="fo-plugin-settings-panel" id="panel" style="max-width:560px;text-align:left;"></div>
+  </div>
+  <script>
+    Promise.all([
+      fetch('/i18n-en.json').then(r => r.json()),
+      fetch('/i18n-zh.json').then(r => r.json()),
+    ]).then(([en, zh]) => {
+      const panel = document.getElementById('panel')
+      const banned = [/语宙/, /Writing OS/i, /writing os/i, /writing data/i, /immersive writing/i]
+      const scan = (obj, path = '') => {
+        const hits = []
+        if (typeof obj === 'string') {
+          for (const re of banned) {
+            if (re.test(obj)) hits.push({ path, text: obj, re: String(re) })
+          }
+          return hits
+        }
+        if (obj && typeof obj === 'object') {
+          for (const [k, v] of Object.entries(obj)) {
+            hits.push(...scan(v, path ? path + '.' + k : k))
+          }
+        }
+        return hits
+      }
+      const hits = [...scan(en, 'en'), ...scan(zh, 'zh')]
+      panel.innerHTML = `
+        <div class="chip" id="chip">
+          User-facing copy check · banned: 语宙 / Writing OS / writing os
+          <div style="margin-top:6px;font-weight:700;" id="status"></div>
+        </div>
+        <h2 style="margin:0 0 6px;font:700 18px/1.2 'Songti SC',serif;">${en.brandFull}</h2>
+        <p style="margin:0 0 14px;color:#6a736c;font-size:13px;" id="blurb">${en.settingsBlurb}</p>
+        <nav class="fo-settings-pages" role="tablist">
+          ${Object.values(en.settingsPages).map((label, i) =>
+            `<button class="fo-settings-page-tab" type="button" ${i===0?'aria-selected="true"':''}>${label}</button>`
+          ).join('')}
+        </nav>
+        <div class="fo-settings-page is-single">
+          <h3 style="margin:0 0 8px;">${en.general.startup}</h3>
+          <div class="row"><div><div class="name">${en.general.openHome}</div><div class="desc">${en.general.openHomeDesc}</div></div></div>
+          <div class="row"><div><div class="name">${en.general.openBinder}</div><div class="desc">${en.general.openBinderDesc}</div></div></div>
+          <div class="row"><div><div class="name">${en.general.rescan}</div><div class="desc">${en.general.rescanDesc}</div></div></div>
+          <h3 style="margin:16px 0 8px;">${en.journal.title}</h3>
+          <div class="row"><div><div class="name">${en.journal.cabin}</div><div class="desc">${en.journal.cabinDesc}</div></div></div>
+          <h3 style="margin:16px 0 8px;">${en.ai.title}</h3>
+          <div class="row"><div><div class="name">${en.ai.enable}</div><div class="desc">${en.ai.enableDesc}</div></div></div>
+          <h3 style="margin:16px 0 8px;">ZH blurb</h3>
+          <p style="margin:0;color:#6a736c;font-size:13px;" id="zh-blurb">${zh.settingsBlurb}</p>
+        </div>`
+      const st = document.getElementById('status')
+      if (hits.length) {
+        st.textContent = `FAIL · ${hits.length} hit(s)`
+        st.style.color = '#c0392b'
+        document.documentElement.dataset.foClean = '0'
+        document.documentElement.dataset.foHits = JSON.stringify(hits)
+      } else {
+        st.textContent = 'PASS · no 语宙 / Writing OS in EN+ZH packs'
+        st.style.color = '#1c2420'
+        document.documentElement.dataset.foClean = '1'
+      }
+      document.documentElement.dataset.foShotReady = '1'
+    })
+  </script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息 · Settings · 一息第三方插件</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; background: #9a9386; }
+  body {
+    display: grid; place-items: center;
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+  }
+  .modal.mod-settings {
+    width: min(980px, 94vw);
+    height: min(640px, 90vh);
+    display: grid;
+    grid-template-rows: 48px 1fr;
+    background: #fff;
+    border: 1px solid #000;
+    box-shadow: 8px 8px 0 rgb(0 0 0 / 18%);
+  }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; border-bottom: 1px solid rgb(0 0 0 / 18%);
+    font-weight: 700; font-size: 14px;
+  }
+  .close { width: 28px; height: 28px; border: 1px solid #000; background: #fff; }
+  .vertical-tabs-container {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    min-height: 0;
+  }
+  .vertical-tab-header {
+    border-right: 1px solid rgb(0 0 0 / 18%);
+    overflow: auto;
+    padding: 8px 0 12px;
+    display: flex;
+    flex-direction: column;
+  }
+  .vertical-tab-header-group { margin-bottom: 10px; }
+  .vertical-tab-header-group-title {
+    padding: 10px 16px 6px;
+    color: rgb(0 0 0 / 48%);
+    font: 700 10px/1.4 "PingFang SC", monospace;
+    letter-spacing: 0.12em;
+  }
+  .vertical-tab-nav-item {
+    margin: 1px 8px;
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    color: rgb(0 0 0 / 62%);
+    font-size: 13px;
+    display: flex; align-items: center;
+    cursor: default;
+  }
+  .vertical-tab-nav-item.is-active {
+    color: #fff;
+    font-weight: 700;
+    background: #000;
+    border-color: #000;
+    box-shadow: inset 3px 0 0 #8e2b3f;
+  }
+  .vertical-tab-content {
+    overflow: auto;
+    padding: 18px 24px 28px;
+  }
+  .spacer { flex: 1; }
+</style>
+</head>
+<body>
+  <div class="modal mod-settings" role="dialog" aria-label="设置">
+    <div class="modal-header">
+      <span>设置</span>
+      <button class="close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="vertical-tabs-container">
+      <nav class="vertical-tab-header" aria-label="设置分类">
+        <div class="vertical-tab-header-group">
+          <div class="vertical-tab-header-group-title">选项</div>
+          <div class="vertical-tab-nav-item">编辑器</div>
+          <div class="vertical-tab-nav-item">文件与链接</div>
+          <div class="vertical-tab-nav-item">外观</div>
+          <div class="vertical-tab-nav-item">快捷键</div>
+          <div class="vertical-tab-nav-item">关于</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="vertical-tab-header-group fo-settings-nav-group">
+          <div class="vertical-tab-header-group-title" data-fo-settings-group="1">一息第三方插件</div>
+          <div class="vertical-tab-nav-item fo-settings-nav-item is-active" data-fo-settings-nav="1">
+            <span class="vertical-tab-nav-item-title">一息freediving</span>
+          </div>
+        </div>
+      </nav>
+      <div class="vertical-tab-content">
+        <div class="fo-plugin-settings-panel">
+          <h2 style="margin:0 0 6px;font-family:'Songti SC',serif;">一息 · Freediving OS</h2>
+          <p class="setting-item-description" style="color:rgb(0 0 0 / 62%);margin:0 0 12px;font-size:13px;">
+            单用户训练空间 · 设置页签对齐语宙 Writing OS（写作→日志）。
+          </p>
+          <nav class="fo-settings-pages" role="tablist" aria-label="设置分类">
+            <button class="fo-settings-page-tab" type="button" role="tab" aria-selected="true">常规</button>
+            <button class="fo-settings-page-tab" type="button" role="tab" aria-selected="false">外观</button>
+            <button class="fo-settings-page-tab" type="button" role="tab" aria-selected="false">日志</button>
+            <button class="fo-settings-page-tab" type="button" role="tab" aria-selected="false">AI</button>
+            <button class="fo-settings-page-tab" type="button" role="tab" aria-selected="false">授权</button>
+            <button class="fo-settings-page-tab" type="button" role="tab" aria-selected="false">更新</button>
+          </nav>
+          <div class="fo-settings-page">
+            <h3>文件树</h3>
+            <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgb(0 0 0 / 12%);">
+              <div>
+                <div style="font-weight:650;">原生文件树</div>
+                <div style="font-size:12px;color:rgb(0 0 0 / 62%);">保留 Obsidian 核心「文件列表」</div>
+              </div>
+              <div style="width:40px;height:22px;border-radius:11px;background:#8e2b3f;"></div>
+            </div>
+            <h3>启动与数据</h3>
+            <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgb(0 0 0 / 12%);">
+              <div>
+                <div style="font-weight:650;">启动打开总主页</div>
+                <div style="font-size:12px;color:rgb(0 0 0 / 62%);">对应语宙「打开首页」</div>
+              </div>
+              <div style="width:40px;height:22px;border-radius:11px;background:#8e2b3f;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgb(0 0 0 / 12%);">
+              <div>
+                <div style="font-weight:650;">启动打开侧栏</div>
+                <div style="font-size:12px;color:rgb(0 0 0 / 62%);">对应语宙「打开侧栏 / binder」</div>
+              </div>
+              <div style="width:40px;height:22px;border-radius:11px;background:#8e2b3f;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

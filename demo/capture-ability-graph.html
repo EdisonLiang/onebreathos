@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"/>
+<title>一息·OS · 综合能力图谱</title>
+<link rel="stylesheet" href="/styles.css"/>
+<style>
+html,body{margin:0;height:100%}
+body{font-family:"PingFang SC","Helvetica Neue",sans-serif;background:#9a9386;display:grid;place-items:center}
+.shell{width:min(1180px,96vw);height:min(780px,94vh);display:grid;grid-template-columns:200px 1fr;border:1px solid #1c2420;box-shadow:10px 10px 0 rgb(28 36 32 / 18%);overflow:hidden;background:#f7f4ee}
+.side{overflow:auto;border-right:1px solid rgb(28 36 32 / 18%)}
+.main{overflow:auto;position:relative}
+.badge{position:absolute;top:12px;right:14px;z-index:5;padding:6px 9px;border:1px solid #1c2420;background:#efe8da;font:650 11px/1.2 "PingFang SC",sans-serif}
+.fake-ico{width:12px;height:12px;border:1.5px solid currentColor;border-radius:2px;display:inline-block;opacity:.7}
+</style></head>
+<body class="fo-theme-enabled" data-fo-desk="stack">
+<div class="shell">
+  <div class="side fo-os-root fo-native-sidebar"><aside class="fo-sidebar">
+    <div class="fo-brand-block"><div class="fo-brand-mark">一息·OS</div></div>
+    <div class="fo-side-body"><h3 class="fo-nav-heading">周期工具</h3>
+      <div class="fo-room-nav">
+        <button class="fo-room-btn is-active" type="button" data-fo-room-nav="ability">
+          <span class="fo-room-icon"><span class="fake-ico"></span></span>
+          <span class="fo-room-text"><span class="fo-room-label">能力画像</span></span>
+        </button>
+      </div>
+    </div>
+  </aside></div>
+  <div class="main fo-os-root fo-native-main">
+    <div class="badge">v0.5.32 · 综合能力图谱</div>
+    <div class="fo-main"><div class="fo-page" data-fo-room="ability">
+      <header class="fo-page-header">
+        <div class="fo-page-header-copy">
+          <div class="fo-eyebrow">能力画像</div>
+          <h1 class="fo-page-title">技巧 · 考核 · 双轨</h1>
+          <p class="fo-lede fo-page-lede">综合能力关系图谱 · 已练到的点点亮。</p>
+        </div>
+        <div class="fo-page-header-meta">
+          <div class="fo-page-stat"><strong class="fo-page-stat-val">7</strong><small class="fo-page-stat-lbl">已达成</small></div>
+          <div class="fo-page-stat"><strong class="fo-page-stat-val">9</strong><small class="fo-page-stat-lbl">点亮连线</small></div>
+        </div>
+      </header>
+      <div class="fo-page-body">
+        <div class="fo-dual-panel fo-ability-graph-panel" data-fo-ability-graph="1">
+          <div class="fo-dual-panel-title">综合能力 · 关系图谱</div>
+          <p class="fo-lede fo-ability-graph-lede">节点是技巧 / 考核点；连线是支撑 · 解锁 · 闸门关系。已练到的点会点亮，等级写在圆内。</p>
+          <div class="fo-ability-graph-meta">已达成 7 · 点亮连线 9</div>
+          <div class="fo-ability-graph-stage"><svg class="fo-ability-graph-svg" viewBox="0 0 640 360" role="img" aria-label="ability graph" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="640" height="360" fill="var(--fo-paper, #f7f4ee)" />
+    <text x="160" y="22" text-anchor="middle" class="fo-ag-axis" fill="#5c6b64" font-size="10" font-weight="700" letter-spacing="0.08em">运动神经 / 动作</text>
+    <text x="480" y="22" text-anchor="middle" class="fo-ag-axis" fill="#5c6b64" font-size="10" font-weight="700" letter-spacing="0.08em">自主神经 / 状态</text>
+    <line x1="320" y1="32" x2="320" y2="340" stroke="rgba(28,36,32,0.12)" stroke-dasharray="3 4" />
+    <g class="fo-ag-edges"><line class="fo-ag-edge is-active is-supports" x1="463.0" y1="80.0" x2="70.0" y2="80.0" /><line class="fo-ag-edge is-latent is-supports" x1="463.0" y1="80.0" x2="356.0" y2="280.0" /><line class="fo-ag-edge is-active is-unlocks" x1="70.0" y1="80.0" x2="284.0" y2="280.0" /><line class="fo-ag-edge is-active is-supports" x1="284.0" y1="80.0" x2="177.0" y2="80.0" /><line class="fo-ag-edge is-active is-unlocks" x1="284.0" y1="80.0" x2="70.0" y2="280.0" /><line class="fo-ag-edge is-active is-supports" x1="177.0" y1="80.0" x2="70.0" y2="280.0" /><line class="fo-ag-edge is-active is-supports" x1="463.0" y1="80.0" x2="570.0" y2="280.0" /><line class="fo-ag-edge is-latent is-gates" x1="356.0" y1="280.0" x2="570.0" y2="280.0" /><line class="fo-ag-edge is-active is-gates" x1="284.0" y1="280.0" x2="570.0" y2="280.0" /><line class="fo-ag-edge is-active is-gates" x1="70.0" y1="280.0" x2="570.0" y2="280.0" /><line class="fo-ag-edge is-active is-supports" x1="70.0" y1="80.0" x2="177.0" y2="80.0" /></g>
+    <g class="fo-ag-nodes">
+      <g class="fo-ag-node fo-track--motor is-attained" data-ability-id="ap-skill-eq" opacity="1">
+        <circle class="fo-ag-ring" cx="70" cy="80" r="25.4" fill="none" stroke="#2a4a55" stroke-opacity="0.35" stroke-width="1.2" />
+        <circle class="fo-ag-dot" cx="70" cy="80" r="20.4" fill="#2a4a55" stroke="#2a4a55" stroke-width="1.4" />
+        <text class="fo-ag-lv" x="70" y="84" text-anchor="middle" fill="#f7f4ee" font-size="10" font-weight="700">Lv 2</text>
+        <text class="fo-ag-label" x="70" y="114.4" text-anchor="middle" fill="#1c2420" font-size="11" font-weight="650">主动开放</text>
+      </g>
+      <g class="fo-ag-node fo-track--motor is-attained" data-ability-id="ap-skill-glide" opacity="1">
+        <circle class="fo-ag-ring" cx="177" cy="80" r="23.2" fill="none" stroke="#2a4a55" stroke-opacity="0.35" stroke-width="1.2" />
+        <circle class="fo-ag-dot" cx="177" cy="80" r="18.2" fill="#2a4a55" stroke="#2a4a55" stroke-width="1.4" />
+        <text class="fo-ag-lv" x="177" y="84" text-anchor="middle" fill="#f7f4ee" font-size="10" font-weight="700">Lv 1</text>
+        <text class="fo-ag-label" x="177" y="112.2" text-anchor="middle" fill="#1c2420" font-size="11" font-weight="650">滑行段放松</text>
+      </g>
+      <g class="fo-ag-node fo-track--motor is-attained" data-ability-id="ap-skill-fin" opacity="1">
+        <circle class="fo-ag-ring" cx="284" cy="80" r="25.4" fill="none" stroke="#2a4a55" stroke-opacity="0.35" stroke-width="1.2" />
+        <circle class="fo-ag-dot" cx="284" cy="80" r="20.4" fill="#2a4a55" stroke="#2a4a55" stroke-width="1.4" />
+        <text class="fo-ag-lv" x="284" y="84" text-anchor="middle" fill="#f7f4ee" font-size="10" font-weight="700">Lv 2</text>
+        <text class="fo-ag-label" x="284" y="114.4" text-anchor="middle" fill="#1c2420" font-size="11" font-weight="650">蹼频与踝柔</text>
+      </g>
+      <g class="fo-ag-node fo-track--ans is-attained" data-ability-id="ap-skill-breathe" opacity="1">
+        <circle class="fo-ag-ring" cx="463" cy="80" r="25.4" fill="none" stroke="var(--fo-accent, #c0392b)" stroke-opacity="0.35" stroke-width="1.2" />
+        <circle class="fo-ag-dot" cx="463" cy="80" r="20.4" fill="var(--fo-accent, #c0392b)" stroke="var(--fo-accent, #c0392b)" stroke-width="1.4" />
+        <text class="fo-ag-lv" x="463" y="84" text-anchor="middle" fill="#f7f4ee" font-size="10" font-weight="700">Lv 2</text>
+        <text class="fo-ag-label" x="463" y="114.4" text-anchor="middle" fill="#1c2420" font-size="11" font-weight="650">水面准备呼吸</text>
+      </g>
+      <g class="fo-ag-node fo-track--motor is-attained" data-ability-id="ap-assess-dyn" opacity="1">
+        <circle class="fo-ag-ring" cx="70" cy="280" r="23.2" fill="none" stroke="#2a4a55" stroke-opacity="0.35" stroke-width="1.2" />
+        <circle class="fo-ag-dot" cx="70" cy="280" r="18.2" fill="#2a4a55" stroke="#2a4a55" stroke-width="1.4" />
+        <text class="fo-ag-lv" x="70" y="284" text-anchor="middle" fill="#f7f4ee" font-size="10" font-weight="700">Lv 1</text>
+        <text class="fo-ag-label" x="70" y="312.2" text-anchor="middle" fill="#1c2420" font-size="11" font-weight="650">DYN 距离</text>
+      </g>
+      <g class="fo-ag-node fo-track--motor is-attained" data-ability-id="ap-assess-cwt" opacity="1">
+        <circle class="fo-ag-ring" cx="284" cy="280" r="23.2" fill="none" stroke="#2a4a55" stroke-opacity="0.35" stroke-width="1.2" />
+        <circle class="fo-ag-dot" cx="284" cy="280" r="18.2" fill="#2a4a55" stroke="#2a4a55" stroke-width="1.4" />
+        <text class="fo-ag-lv" x="284" y="284" text-anchor="middle" fill="#f7f4ee" font-size="10" font-weight="700">Lv 1</text>
+        <text class="fo-ag-label" x="284" y="312.2" text-anchor="middle" fill="#1c2420" font-size="11" font-weight="650">CWTB 深</text>
+      </g>
+      <g class="fo-ag-node fo-track--ans is-latent" data-ability-id="ap-assess-sta" opacity="0.55">
+        
+        <circle class="fo-ag-dot" cx="356" cy="280" r="16" fill="var(--fo-paper, #f7f4ee)" stroke="var(--fo-accent, #c0392b)" stroke-width="1.4" />
+        <text class="fo-ag-lv" x="356" y="284" text-anchor="middle" fill="var(--fo-accent, #c0392b)" font-size="10" font-weight="700">Lv 0</text>
+        <text class="fo-ag-label" x="356" y="310" text-anchor="middle" fill="#1c2420" font-size="11" font-weight="650">STA 对照</text>
+      </g>
+      <g class="fo-ag-node fo-track--ans is-attained" data-ability-id="ap-assess-exit" opacity="1">
+        <circle class="fo-ag-ring" cx="570" cy="280" r="23.2" fill="none" stroke="var(--fo-accent, #c0392b)" stroke-opacity="0.35" stroke-width="1.2" />
+        <circle class="fo-ag-dot" cx="570" cy="280" r="18.2" fill="var(--fo-accent, #c0392b)" stroke="var(--fo-accent, #c0392b)" stroke-width="1.4" />
+        <text class="fo-ag-lv" x="570" y="284" text-anchor="middle" fill="#f7f4ee" font-size="10" font-weight="700">Lv 1</text>
+        <text class="fo-ag-label" x="570" y="312.2" text-anchor="middle" fill="#1c2420" font-size="11" font-weight="650">离水状态口述</text>
+      </g></g>
+  </svg></div>
+          <div class="fo-ability-graph-legend">
+            <span class="fo-ag-leg fo-track--motor">动作</span>
+            <span class="fo-ag-leg fo-track--ans">状态</span>
+            <span class="fo-ag-leg is-attained">已练到</span>
+            <span class="fo-ag-leg is-latent">尚未练</span>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</div>
+<script>
+const text=document.body.innerText;
+const probe={
+  versionBadge:!!document.querySelector('.badge')?.textContent.includes('0.5.32'),
+  panel:!!document.querySelector('[data-fo-ability-graph]'),
+  svg:!!document.querySelector('.fo-ability-graph-svg'),
+  nodes:document.querySelectorAll('.fo-ag-node').length,
+  attained:document.querySelectorAll('.fo-ag-node.is-attained').length,
+  edges:document.querySelectorAll('.fo-ag-edge').length,
+  activeEdges:document.querySelectorAll('.fo-ag-edge.is-active').length,
+  motorAns:text.includes('运动神经')&&text.includes('自主神经'),
+  title:text.includes('综合能力 · 关系图谱'),
+  yuzhou:/语宙|Writing OS/i.test(text),
+};
+document.documentElement.dataset.probe=JSON.stringify(probe);
+document.documentElement.dataset.ready='1';
+</script>
+</body></html>

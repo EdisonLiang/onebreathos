@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息 · native Obsidian left sidebar</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: #c8c0b0; font-family: "Songti SC", serif; }
+  .obsidian-frame {
+    height: 100vh;
+    display: grid;
+    grid-template-rows: 36px 1fr;
+  }
+  .titlebar {
+    background: #bdb49f;
+    border-bottom: 1px solid #a89f8a;
+    display: flex; align-items: center; padding: 0 12px; gap: 8px;
+    font-size: 12px; color: #4a534c;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #9a917d; }
+  /* Mimic Obsidian workspace: ribbon | left dock | main */
+  .workspace {
+    display: grid;
+    grid-template-columns: 44px 268px 1fr;
+    min-height: 0;
+    height: 100%;
+  }
+  .ribbon {
+    background: #ebe4d6;
+    border-right: 1px solid #d5cdb8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 10px;
+    gap: 10px;
+  }
+  .ribbon-btn {
+    width: 28px; height: 28px; border-radius: 6px;
+    border: 1px solid #d5cdb8; background: #fff;
+  }
+  .ribbon-btn.active { outline: 2px solid #c0392b; outline-offset: 1px; }
+  .left-dock {
+    background: #f3eee4;
+    border-right: 1px solid #d5cdb8;
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .dock-tab {
+    font-size: 11px; color: #6a736c; padding: 6px 10px;
+    border-bottom: 1px solid #ddd5c4;
+    background: #efe8da;
+  }
+  .dock-tab strong { color: #1c2420; }
+  .dock-body { flex: 1; min-height: 0; overflow: hidden; }
+  .dock-body .fo-os-root,
+  .dock-body .fo-native-sidebar,
+  .dock-body .fo-sidebar { height: 100%; }
+  .center {
+    background: #f7f4ee;
+    min-width: 0;
+    overflow: auto;
+  }
+  .fake-ico {
+    width: 14px; height: 14px; border: 1.5px solid currentColor;
+    border-radius: 2px; display: inline-block; opacity: 0.7;
+  }
+  .badge {
+    position: absolute; top: 48px; left: 52px;
+    font-size: 10px; background: #1c2420; color: #f7f4ee;
+    padding: 3px 8px; border-radius: 3px; z-index: 5;
+  }
+</style>
+</head>
+<body>
+  <div class="obsidian-frame">
+    <div class="titlebar">
+      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span>一息obsidian — WorkspaceLeaf left dock · freediving-os-sidebar</span>
+    </div>
+    <div class="workspace" style="position:relative">
+      <div class="badge">native left sidebar</div>
+      <aside class="ribbon" aria-label="ribbon">
+        <div class="ribbon-btn active" title="一息"></div>
+        <div class="ribbon-btn"></div>
+        <div class="ribbon-btn"></div>
+      </aside>
+      <aside class="left-dock" data-type="freediving-os-sidebar">
+        <div class="dock-tab">Left sidebar · <strong>一息</strong> <code style="font-size:10px">freediving-os-sidebar</code></div>
+        <div class="dock-body">
+          <div class="fo-os-root fo-native-sidebar">
+            <div class="fo-sidebar">
+              <div class="fo-side-strip">
+                <div class="fo-side-strip-left">
+                  <button class="fo-icon-btn is-active" type="button"><span class="fake-ico"></span></button>
+                  <button class="fo-icon-btn" type="button"><span class="fake-ico"></span></button>
+                  <button class="fo-icon-btn" type="button"><span class="fake-ico"></span></button>
+                </div>
+                <button class="fo-icon-btn" type="button"><span class="fake-ico"></span></button>
+              </div>
+              <div class="fo-brand-block">
+                <div class="fo-brand-mark">一息</div>
+                <div class="fo-brand-sub">Freediving OS</div>
+              </div>
+              <div class="fo-side-tabs">
+                <button class="fo-side-tab is-active">总览</button>
+                <button class="fo-side-tab">当前训练项目</button>
+              </div>
+              <div class="fo-side-body">
+                <div class="fo-overview-head"><h3>全部训练项目</h3><button class="fo-btn fo-btn-ghost">切换</button></div>
+                <div class="fo-project-card is-active">
+                  <div class="fo-project-thumb">A3</div>
+                  <div><div class="fo-project-title">AIDA3 示范课</div><div class="fo-project-meta">AIDA3 · 课程</div></div>
+                </div>
+                <h3 class="fo-nav-heading">日常</h3>
+                <div class="fo-room-nav">
+                  <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">总主页</span><span class="fo-room-hint">地图 · 下一组</span></div></button>
+                  <button class="fo-room-btn is-active" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">今日训练台</span><span class="fo-room-hint">计划 · 课卡</span></div></button>
+                  <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">专注舱</span><span class="fo-room-hint">执行 · 计时</span></div></button>
+                  <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">感觉池</span><span class="fo-room-hint">收件 · 水灵</span></div></button>
+                </div>
+                <h3 class="fo-nav-heading">工具</h3>
+                <div class="fo-room-nav">
+                  <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">周期白板</span><span class="fo-room-hint">负荷 · 连线</span></div></button>
+                  <button class="fo-room-btn" type="button"><span class="fo-room-icon"><span class="fake-ico"></span></span><div class="fo-room-text"><span class="fo-room-label">资源馆</span><span class="fo-room-hint">词典 · 锦囊</span></div></button>
+                </div>
+              </div>
+              <div class="fo-side-foot">
+                <button class="fo-foot-action" type="button">+ 新建项目</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <main class="center">
+        <div class="fo-os-root fo-native-main">
+          <div class="fo-main">
+            <div class="fo-eyebrow">今日训练台 · main pane <code style="font-size:11px">freediving-os-main</code></div>
+            <div class="fo-desk-head">
+              <h1>CO₂ 表课</h1>
+              <div class="fo-desk-actions">
+                <button class="fo-btn fo-btn-ghost">课卡模版</button>
+                <button class="fo-btn fo-btn-primary">打开笔记</button>
+              </div>
+            </div>
+            <div class="fo-scene">场景：表潜节奏稳住，末组不硬顶 · ≤30m</div>
+            <div class="fo-desk-grid">
+              <div class="fo-set-card is-current">
+                <div class="fo-set-top"><span class="fo-set-idx">01</span><span class="fo-mod">warmup</span><span class="fo-loc">陆地</span></div>
+                <div class="fo-set-title">陆地呼吸准备</div>
+                <div class="fo-set-detail">肩落 · 腹起伏</div>
+              </div>
+              <div class="fo-set-card">
+                <div class="fo-set-top"><span class="fo-set-idx">02</span><span class="fo-mod">DYN</span><span class="fo-loc">水中</span></div>
+                <div class="fo-set-title">CO₂ 表潜</div>
+                <div class="fo-set-detail">固定休息，缩短水中时间</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

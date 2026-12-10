@@ -1,0 +1,1090 @@
+import type { App, TFile } from 'obsidian'
+import {
+  SEED_ABILITY_POINTS,
+  SEED_TEMPLATE_CARD_IDS,
+  cardFromAbility,
+  findSeedAbility,
+  kindLabel,
+  type AbilityPoint,
+  type LessonTemplate,
+  type TemplateCard,
+} from './abilityPoints'
+import { CAPABILITY_PATH, FOLDERS, newId, sanitizeFileName } from './paths'
+import {
+  FO_SCHEMA,
+  type FoCapability,
+  type FoFeeling,
+  type FoProject,
+  type FoSession,
+  type FoSetCard,
+  type ProjectStartFlow,
+  type ProjectType,
+} from './types'
+
+async function ensureFolder(app: App, path: string): Promise<void> {
+  const parts = path.split('/')
+  let cur = ''
+  for (const part of parts) {
+    cur = cur ? `${cur}/${part}` : part
+    if (!app.vault.getAbstractFileByPath(cur)) {
+      await app.vault.createFolder(cur)
+    }
+  }
+}
+
+export async function ensureVaultLayout(app: App): Promise<void> {
+  for (const path of Object.values(FOLDERS)) {
+    await ensureFolder(app, path)
+  }
+}
+
+function yamlEscape(value: string): string {
+  if (/[:#{}[\],&*?|>!%@`'"\\]/.test(value) || /^\s|\s$/.test(value)) {
+    return JSON.stringify(value)
+  }
+  return value
+}
+
+function fm(file: TFile, app: App): Record<string, unknown> | undefined {
+  return app.metadataCache.getFileCache(file)?.frontmatter as
+    | Record<string, unknown>
+    | undefined
+}
+
+/* ---------- ability / templates (课卡) ---------- */
+
+function abilityNoteContent(ap: AbilityPoint): string {
+  return [
+    '---',
+    `fo_schema: ${FO_SCHEMA}`,
+    'fo_type: ability_point',
+    `ability_point_id: ${ap.id}`,
+    `kind: ${ap.kind}`,
+    `title: ${yamlEscape(ap.title)}`,
+    `modality: ${ap.modality}`,
+    `location: ${ap.location}`,
+    `target: ${yamlEscape(ap.target)}`,
+    `safety: ${yamlEscape(ap.safety)}`,
+    `duration: ${yamlEscape(ap.duration)}`,
+    'tags:',
+    '  - fo/ability',
+    `  - fo/${kindLabel(ap.kind)}`,
+    '---',
+    '',
+    `# ${ap.title}`,
+    '',
+    `> ${kindLabel(ap.kind)} · ${ap.modality}`,
+    '',
+    ap.detail,
+    '',
+  ].join('\n')
+}
+
+export async function seedAbilityNotes(app: App): Promise<void> {
+  await ensureVaultLayout(app)
+  for (const ap of SEED_ABILITY_POINTS) {
+    const folder = ap.kind === 'skill' ? FOLDERS.skill : FOLDERS.assess
+    const path = `${folder}/${sanitizeFileName(ap.title)}.md`
+    if (!app.vault.getAbstractFileByPath(path)) {
+      await app.vault.create(path, abilityNoteContent(ap))
+    }
+  }
+}
+
+function templateContent(
+  id: string,
+  title: string,
+  blurb: string,
+  createdAt: number,
+  cards: TemplateCard[],
+): string {
+  const cardLines = cards
+    .map((c) =>
+      [
+        `  - ability_point_id: ${c.abilityPointId}`,
+        `    kind: ${c.kind}`,
+        `    title: ${yamlEscape(c.title)}`,
+        `    modality: ${c.modality}`,
+        `    location: ${c.location}`,
+        `    target: ${yamlEscape(c.target)}`,
+        `    safety: ${yamlEscape(c.safety)}`,
+        `    duration: ${yamlEscape(c.duration)}`,
+        `    detail: ${yamlEscape(c.detail)}`,
+      ].join('\n'),
+    )
+    .join('\n')
+  const skillN = cards.filter((c) => c.kind === 'skill').length
+  const assessN = cards.filter((c) => c.kind === 'assess').length
+  const body = cards
+    .map((c, i) => {
+      const idx = String(i + 1).padStart(2, '0')
+      return `### ${idx} · ${kindLabel(c.kind)} · ${c.title}\n\n${c.detail}\n`
+    })
+    .join('\n')
+  return [
+    '---',
+    `fo_schema: ${FO_SCHEMA}`,
+    'fo_type: lesson_card_template',
+    `template_id: ${id}`,
+    `title: ${yamlEscape(title)}`,
+    `blurb: ${yamlEscape(blurb)}`,
+    `created_at: ${createdAt}`,
+    `skill_count: ${skillN}`,
+    `assess_count: ${assessN}`,
+    'tags:',
+    '  - fo/课卡模版',
+    'cards:',
+    cardLines,
+    '---',
+    '',
+    `# ${title}`,
+    '',
+    `> ${blurb}`,
+    '',
+    '## 能力卡',
+    '',
+    body,
+  ].join('\n')
+}
+
+export async function seedDefaultTemplate(app: App): Promise<void> {
+  await ensureVaultLayout(app)
+  const path = `${FOLDERS.templates}/均衡闸门日.md`
+  if (app.vault.getAbstractFileByPath(path)) return
+  const cards = SEED_TEMPLATE_CARD_IDS.map((id) =>
+    cardFromAbility(findSeedAbility(id)!),
+  )
+  await app.vault.create(
+    path,
+    templateContent(
+      'custom-eq-gate',
+      '均衡闸门日',
+      '技巧点练开放与滑行，考核点用深度闸门收束。',
+      0,
+      cards,
+    ),
+  )
+}
+
+export function loadAbilityLibrary(app: App): AbilityPoint[] {
+  const out: AbilityPoint[] = []
+  for (const file of app.vault.getMarkdownFiles()) {
+    if (
+      !file.path.startsWith(FOLDERS.skill) &&
+      !file.path.startsWith(FOLDERS.assess)
+    )
+      continue
+    const meta = fm(file, app)
+    if (!meta || meta.fo_type !== 'ability_point') continue
+    const kind = meta.kind === 'assess' ? 'assess' : 'skill'
+    const id = String(meta.ability_point_id ?? file.basename)
+    const seed = findSeedAbility(id)
+    out.push({
+      id,
+      kind,
+      title: String(meta.title ?? file.basename),
+      detail: seed?.detail ?? '',
+      modality: String(meta.modality ?? seed?.modality ?? ''),
+      location: meta.location === 'land' ? 'land' : 'water',
+      target: String(meta.target ?? seed?.target ?? ''),
+      safety: String(meta.safety ?? seed?.safety ?? ''),
+      duration: String(meta.duration ?? seed?.duration ?? ''),
+    })
+  }
+  return out.length ? out : [...SEED_ABILITY_POINTS]
+}
+
+function parseCards(raw: unknown): TemplateCard[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .map((item): TemplateCard | null => {
+      if (!item || typeof item !== 'object') return null
+      const c = item as Record<string, unknown>
+      const abilityPointId = String(c.ability_point_id ?? '')
+      const seed = findSeedAbility(abilityPointId)
+      const kind = c.kind === 'assess' ? 'assess' : 'skill'
+      return {
+        id: abilityPointId || seed?.id || newId('ap'),
+        abilityPointId,
+        kind,
+        title: String(c.title ?? seed?.title ?? ''),
+        detail: String(c.detail ?? seed?.detail ?? ''),
+        modality: String(c.modality ?? seed?.modality ?? ''),
+        location: c.location === 'land' ? 'land' : 'water',
+        target: String(c.target ?? seed?.target ?? ''),
+        safety: String(c.safety ?? seed?.safety ?? ''),
+        duration: String(c.duration ?? seed?.duration ?? ''),
+      }
+    })
+    .filter((c): c is TemplateCard => !!c)
+}
+
+export function loadTemplates(app: App): LessonTemplate[] {
+  const list: LessonTemplate[] = []
+  for (const file of app.vault.getMarkdownFiles()) {
+    if (!file.path.startsWith(FOLDERS.templates)) continue
+    const meta = fm(file, app)
+    if (!meta || meta.fo_type !== 'lesson_card_template') continue
+    list.push({
+      id: String(meta.template_id ?? file.basename),
+      title: String(meta.title ?? file.basename),
+      blurb: String(meta.blurb ?? ''),
+      createdAt: Number(meta.created_at ?? 0),
+      path: file.path,
+      cards: parseCards(meta.cards),
+    })
+  }
+  return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+}
+
+export async function createTemplateNote(
+  app: App,
+  input: { title: string; blurb?: string; cards: TemplateCard[] },
+): Promise<TFile> {
+  await ensureVaultLayout(app)
+  const title = input.title.trim() || '未命名课卡模版'
+  const blurb =
+    input.blurb?.trim() ||
+    `${input.cards.filter((c) => c.kind === 'skill').length} 技巧点 · ${
+      input.cards.filter((c) => c.kind === 'assess').length
+    } 考核点`
+  const id = newId('custom')
+  let path = `${FOLDERS.templates}/${sanitizeFileName(title)}.md`
+  if (app.vault.getAbstractFileByPath(path)) {
+    path = `${FOLDERS.templates}/${sanitizeFileName(title)}-${id.slice(-5)}.md`
+  }
+  return app.vault.create(
+    path,
+    templateContent(id, title, blurb, Date.now(), input.cards),
+  )
+}
+
+/* ---------- projects / sessions (single-user) ---------- */
+
+function projectNoteContent(p: {
+  id: string
+  title: string
+  project_type: ProjectType
+  start_flow: ProjectStartFlow
+  createdAt: number
+}): string {
+  return [
+    '---',
+    `fo_schema: ${FO_SCHEMA}`,
+    'fo_type: project',
+    `project_id: ${p.id}`,
+    `title: ${yamlEscape(p.title)}`,
+    `project_type: ${yamlEscape(p.project_type)}`,
+    `start_flow: ${yamlEscape(p.start_flow)}`,
+    'status: active',
+    `created_at: ${p.createdAt}`,
+    'tags:',
+    '  - fo/project',
+    '---',
+    '',
+    `# ${p.title}`,
+    '',
+    `> ${p.project_type} · ${p.start_flow}`,
+    '',
+    '## 课次',
+    '',
+    '见同文件夹下 `课次/`。',
+    '',
+  ].join('\n')
+}
+
+function sessionNoteContent(s: {
+  id: string
+  title: string
+  date: string
+  protocol: string
+  project_id: string
+  max_depth?: number
+  scene_goal?: string
+  motor_goal?: string
+  ans_goal?: string
+  rpe?: number
+  calm?: number
+  sets: FoSetCard[]
+  status?: string
+}): string {
+  const setsYaml = s.sets
+    .map((c) =>
+      [
+        `  - index: ${c.index}`,
+        `    title: ${yamlEscape(c.title)}`,
+        `    modality: ${c.modality}`,
+        `    location: ${c.location}`,
+        `    duration: ${yamlEscape(c.duration)}`,
+        `    target: ${yamlEscape(c.target)}`,
+        `    safety: ${yamlEscape(c.safety)}`,
+        `    detail: ${yamlEscape(c.detail)}`,
+        c.card_kind ? `    card_kind: ${c.card_kind}` : null,
+        c.ability_point_id
+          ? `    ability_point_id: ${c.ability_point_id}`
+          : null,
+        c.skill ? `    skill: ${yamlEscape(c.skill)}` : null,
+        c.track ? `    track: ${c.track}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    )
+    .join('\n')
+
+  const setsBody = s.sets
+    .map((c) => {
+      const kind =
+        c.card_kind === 'skill'
+          ? '技巧点'
+          : c.card_kind === 'assess'
+            ? '考核点'
+            : c.modality
+      return [
+        `### ${c.index} · ${kind} · ${c.title}`,
+        '',
+        `- **地点** ${c.location === 'land' ? '陆地' : '水中'} · **时长** ${c.duration}`,
+        `- **目标** ${c.target}`,
+        `- **安全** ${c.safety}`,
+        '',
+        c.detail,
+        '',
+        '- [ ] 完成',
+        '',
+      ].join('\n')
+    })
+    .join('\n')
+
+  return [
+    '---',
+    `fo_schema: ${FO_SCHEMA}`,
+    'fo_type: session',
+    `session_id: ${s.id}`,
+    `project_id: ${s.project_id}`,
+    `title: ${yamlEscape(s.title)}`,
+    `date: ${s.date}`,
+    `protocol: ${yamlEscape(s.protocol)}`,
+    `status: ${s.status ?? 'active'}`,
+    s.max_depth != null ? `max_depth: ${s.max_depth}` : null,
+    s.scene_goal ? `scene_goal: ${yamlEscape(s.scene_goal)}` : null,
+    s.motor_goal ? `motor_goal: ${yamlEscape(s.motor_goal)}` : null,
+    s.ans_goal ? `ans_goal: ${yamlEscape(s.ans_goal)}` : null,
+    s.rpe != null ? `rpe: ${s.rpe}` : null,
+    s.calm != null ? `calm: ${s.calm}` : null,
+    'current_set_index: 0',
+    'tags:',
+    '  - fo/session',
+    'sets:',
+    setsYaml || '  []',
+    '---',
+    '',
+    `# ${s.title}`,
+    '',
+    `> ${s.date} · ${s.protocol}${s.max_depth != null ? ` · ≤${s.max_depth}m` : ''}`,
+    '',
+    s.scene_goal ? `**场景目标** ${s.scene_goal}\n` : '',
+    s.motor_goal || s.ans_goal
+      ? [
+          '## 双轨目标',
+          '',
+          s.motor_goal ? `- **动作 / 运动神经** ${s.motor_goal}` : null,
+          s.ans_goal ? `- **状态 / 自主神经** ${s.ans_goal}` : null,
+          '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : '',
+    '## 组次卡',
+    '',
+    setsBody || '_尚无组次 — 可用课卡模版套用_',
+    '',
+  ]
+    .filter((line) => line !== null)
+    .join('\n')
+}
+
+function parseSets(raw: unknown): FoSetCard[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map((item, i) => {
+    const c = (item && typeof item === 'object' ? item : {}) as Record<
+      string,
+      unknown
+    >
+    return {
+      index: String(c.index ?? String(i + 1).padStart(2, '0')),
+      title: String(c.title ?? ''),
+      detail: String(c.detail ?? ''),
+      duration: String(c.duration ?? ''),
+      modality: String(c.modality ?? ''),
+      location: c.location === 'land' ? 'land' : 'water',
+      target: String(c.target ?? ''),
+      safety: String(c.safety ?? ''),
+      card_kind: c.card_kind as FoSetCard['card_kind'],
+      ability_point_id: c.ability_point_id
+        ? String(c.ability_point_id)
+        : undefined,
+      skill: c.skill ? String(c.skill) : undefined,
+      track:
+        c.track === 'motor' || c.track === 'ans'
+          ? c.track
+          : undefined,
+    }
+  })
+}
+
+export function loadProjects(app: App): FoProject[] {
+  const list: FoProject[] = []
+  for (const file of app.vault.getMarkdownFiles()) {
+    if (!file.path.startsWith(FOLDERS.projects)) continue
+    if (!file.path.endsWith('/项目.md') && file.basename !== '项目') continue
+    const meta = fm(file, app)
+    if (!meta || meta.fo_type !== 'project') continue
+    const folder = file.path.replace(/\/项目\.md$/, '')
+    list.push({
+      id: String(meta.project_id ?? folder),
+      title: String(meta.title ?? folder.split('/').pop()),
+      project_type: String(meta.project_type ?? 'AIDA3') as ProjectType,
+      start_flow: String(meta.start_flow ?? '课程') as ProjectStartFlow,
+      status: meta.status === 'archived' ? 'archived' : 'active',
+      createdAt: Number(meta.created_at ?? 0),
+      path: file.path,
+      folder,
+    })
+  }
+  return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+}
+
+export function loadSessions(app: App, project?: FoProject | null): FoSession[] {
+  const list: FoSession[] = []
+  for (const file of app.vault.getMarkdownFiles()) {
+    const meta = fm(file, app)
+    if (!meta || meta.fo_type !== 'session') continue
+    const projectId = String(meta.project_id ?? '')
+    if (project && projectId !== project.id) continue
+    list.push({
+      id: String(meta.session_id ?? file.basename),
+      title: String(meta.title ?? file.basename),
+      date: String(meta.date ?? ''),
+      protocol: String(meta.protocol ?? ''),
+      status:
+        meta.status === 'done'
+          ? 'done'
+          : meta.status === 'planned'
+            ? 'planned'
+            : 'active',
+      project_id: projectId,
+      max_depth:
+        meta.max_depth != null ? Number(meta.max_depth) : undefined,
+      scene_goal: meta.scene_goal ? String(meta.scene_goal) : undefined,
+      motor_goal: meta.motor_goal ? String(meta.motor_goal) : undefined,
+      ans_goal: meta.ans_goal ? String(meta.ans_goal) : undefined,
+      rpe: meta.rpe != null ? Number(meta.rpe) : undefined,
+      calm: meta.calm != null ? Number(meta.calm) : undefined,
+      sets: parseSets(meta.sets),
+      path: file.path,
+      current_set_index: Number(meta.current_set_index ?? 0),
+    })
+  }
+  return list.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+}
+
+export async function createProjectNote(
+  app: App,
+  input: {
+    title: string
+    project_type: ProjectType
+    start_flow: ProjectStartFlow
+  },
+): Promise<FoProject> {
+  await ensureVaultLayout(app)
+  const title = input.title.trim() || '未命名项目'
+  const id = newId('proj')
+  let folder = `${FOLDERS.projects}/${sanitizeFileName(title)}`
+  if (app.vault.getAbstractFileByPath(folder)) {
+    folder = `${folder}-${id.slice(-4)}`
+  }
+  await ensureFolder(app, `${folder}/课次`)
+  const createdAt = Date.now()
+  const path = `${folder}/项目.md`
+  await app.vault.create(
+    path,
+    projectNoteContent({
+      id,
+      title,
+      project_type: input.project_type,
+      start_flow: input.start_flow,
+      createdAt,
+    }),
+  )
+  return {
+    id,
+    title,
+    project_type: input.project_type,
+    start_flow: input.start_flow,
+    status: 'active',
+    createdAt,
+    path,
+    folder,
+  }
+}
+
+export async function createSessionNote(
+  app: App,
+  project: FoProject,
+  input: {
+    title: string
+    protocol?: string
+    sets?: FoSetCard[]
+    scene_goal?: string
+    max_depth?: number
+  },
+): Promise<TFile> {
+  await ensureFolder(app, `${project.folder}/课次`)
+  const date = new Date().toISOString().slice(0, 10)
+  const id = newId('sess')
+  const title = input.title.trim() || `课次 ${date}`
+  let path = `${project.folder}/课次/${sanitizeFileName(title)}.md`
+  if (app.vault.getAbstractFileByPath(path)) {
+    path = `${project.folder}/课次/${sanitizeFileName(title)}-${id.slice(-4)}.md`
+  }
+  return app.vault.create(
+    path,
+    sessionNoteContent({
+      id,
+      title,
+      date,
+      protocol: input.protocol ?? 'blank',
+      project_id: project.id,
+      sets: input.sets ?? [],
+      scene_goal: input.scene_goal,
+      max_depth: input.max_depth,
+    }),
+  )
+}
+
+export async function writeSessionFromTemplate(
+  app: App,
+  project: FoProject,
+  template: LessonTemplate,
+  existing?: FoSession | null,
+): Promise<TFile> {
+  const sets: FoSetCard[] = template.cards.map((c, i) => ({
+    index: String(i + 1).padStart(2, '0'),
+    title: c.title,
+    detail: c.detail + (c.state_criterion ? `\n状态标准：${c.state_criterion}` : ''),
+    duration: c.duration,
+    modality: c.modality,
+    location: c.location,
+    target: c.target,
+    safety: c.safety,
+    card_kind: c.kind,
+    ability_point_id: c.abilityPointId,
+    skill: kindLabel(c.kind),
+    track: c.track,
+  }))
+  const skillN = template.cards.filter((c) => c.kind === 'skill').length
+  const assessN = template.cards.filter((c) => c.kind === 'assess').length
+  const motorN = sets.filter((s) => s.track === 'motor').length
+  const ansN = sets.filter((s) => s.track === 'ans').length
+  const payload = {
+    id: existing?.id ?? newId('sess'),
+    title: existing?.title ?? template.title,
+    date: existing?.date ?? new Date().toISOString().slice(0, 10),
+    protocol: template.id,
+    project_id: project.id,
+    scene_goal:
+      template.blurb || `自定课卡：${skillN} 技巧点 · ${assessN} 考核点`,
+    motor_goal: `动作轨 ${motorN} 卡 · 技巧点稳住`,
+    ans_goal: `状态轨 ${ansN || 1} 卡 · 放松与冲动共处`,
+    sets,
+    status: 'active' as const,
+  }
+  if (existing) {
+    const file = app.vault.getAbstractFileByPath(existing.path)
+    if (file && 'extension' in file) {
+      await app.vault.modify(file as TFile, sessionNoteContent(payload))
+      return file as TFile
+    }
+  }
+  return createSessionNote(app, project, {
+    title: payload.title,
+    protocol: payload.protocol,
+    sets,
+    scene_goal: payload.scene_goal,
+  })
+}
+
+export function loadFeelings(app: App): FoFeeling[] {
+  const list: FoFeeling[] = []
+  for (const file of app.vault.getMarkdownFiles()) {
+    if (!file.path.startsWith(FOLDERS.feelings)) continue
+    const meta = fm(file, app)
+    if (!meta || meta.fo_type !== 'feeling') continue
+    list.push({
+      id: String(meta.feeling_id ?? file.basename),
+      text: String(meta.text ?? file.basename),
+      status: (meta.status as FoFeeling['status']) || '记下',
+      hatched: !!meta.hatched,
+      project_id: meta.project_id ? String(meta.project_id) : null,
+      session_id: meta.session_id ? String(meta.session_id) : null,
+      is_global: !!meta.is_global,
+      track:
+        meta.track === 'motor' || meta.track === 'ans'
+          ? meta.track
+          : 'ans',
+      category: meta.category ? String(meta.category) : '',
+      source: meta.source ? String(meta.source) : '',
+      source_ref: meta.source_ref ? String(meta.source_ref) : '',
+      remind_at: meta.remind_at ? String(meta.remind_at) : '',
+      body: meta.body ? String(meta.body) : '',
+      createdAt: Number(meta.created_at ?? 0),
+      path: file.path,
+    })
+  }
+  return list.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+export async function createFeelingNote(
+  app: App,
+  input: {
+    text: string
+    project_id: string | null
+    track?: 'motor' | 'ans'
+    category?: string
+    /** 补充 */
+    body?: string
+    /** 触发源 */
+    source?: string
+    /** 来源详情 */
+    source_ref?: string
+    /** 提示日期 YYYY-MM-DD */
+    remind_at?: string
+  },
+): Promise<TFile> {
+  await ensureVaultLayout(app)
+  const id = newId('feel')
+  const text = input.text.trim() || '新感觉'
+  const track = input.track === 'motor' ? 'motor' : 'ans'
+  const category = (input.category || '').trim() || '未分类'
+  const body = (input.body || '').trim()
+  const source = (input.source || '').trim()
+  const sourceRef = (input.source_ref || '').trim()
+  const remindAt = (input.remind_at || '').trim()
+  const path = `${FOLDERS.feelings}/${sanitizeFileName(text).slice(0, 40)}-${id.slice(-4)}.md`
+  const content = [
+    '---',
+    `fo_schema: ${FO_SCHEMA}`,
+    'fo_type: feeling',
+    `feeling_id: ${id}`,
+    `text: ${yamlEscape(text)}`,
+    'status: 记下',
+    'hatched: false',
+    `track: ${track}`,
+    `category: ${yamlEscape(category)}`,
+    `source: ${yamlEscape(source)}`,
+    `source_ref: ${yamlEscape(sourceRef)}`,
+    `remind_at: ${yamlEscape(remindAt)}`,
+    `body: ${yamlEscape(body)}`,
+    `project_id: ${input.project_id ?? ''}`,
+    'session_id: ""',
+    'is_global: false',
+    `created_at: ${Date.now()}`,
+    'tags:',
+    '  - fo/feeling',
+    track === 'ans' ? '  - fo/ans' : '  - fo/motor',
+    '---',
+    '',
+    `# ${text}`,
+    '',
+    body ? `${body}\n` : '',
+    track === 'ans'
+      ? '收件箱 · 待孵化水灵（自主神经 / 状态）。'
+      : '收件箱 · 待挂技巧（运动神经 / 动作）。',
+    '',
+    source || sourceRef
+      ? `> ${[source, sourceRef].filter(Boolean).join(' · ')}\n`
+      : '',
+  ].join('\n')
+  return app.vault.create(path, content)
+}
+
+export async function loadCapability(app: App): Promise<FoCapability> {
+  const file = app.vault.getAbstractFileByPath(CAPABILITY_PATH)
+  const empty: FoCapability = {
+    external_goal: '',
+    weakness: '',
+    fear: '',
+    false_belief: '',
+    bad_strategy: '',
+    target_behavior: '',
+    strength: '',
+    completeness: 0,
+    path: CAPABILITY_PATH,
+  }
+  if (!file || !('extension' in file)) return empty
+  const meta = fm(file as TFile, app) ?? {}
+  const fields = [
+    'external_goal',
+    'weakness',
+    'fear',
+    'false_belief',
+    'bad_strategy',
+    'target_behavior',
+    'strength',
+  ] as const
+  const filled = fields.filter((k) => String(meta[k] ?? '').trim()).length
+  return {
+    external_goal: String(meta.external_goal ?? ''),
+    weakness: String(meta.weakness ?? ''),
+    fear: String(meta.fear ?? ''),
+    false_belief: String(meta.false_belief ?? ''),
+    bad_strategy: String(meta.bad_strategy ?? ''),
+    target_behavior: String(meta.target_behavior ?? ''),
+    strength: String(meta.strength ?? ''),
+    completeness: Math.round((filled / fields.length) * 100),
+    path: CAPABILITY_PATH,
+  }
+}
+
+export async function seedCapability(app: App): Promise<void> {
+  if (app.vault.getAbstractFileByPath(CAPABILITY_PATH)) return
+  const content = [
+    '---',
+    `fo_schema: ${FO_SCHEMA}`,
+    'fo_type: capability',
+    'template_id: capability-core',
+    'external_goal: 干净完成一次课程深度闸门',
+    'weakness: 深度区均衡犹豫',
+    'fear: 耳压刺痛',
+    'false_belief: 必须吸满才敢下',
+    'bad_strategy: 用蛮力顶压',
+    'target_behavior: 下潜前三口主动开放',
+    'strength: 水面准备沉稳',
+    'tags:',
+    '  - fo/capability',
+    '---',
+    '',
+    '# 能力画像',
+    '',
+    '个人 OS 单页 · 目标行为会钉进专注舱要点。',
+    '',
+  ].join('\n')
+  await app.vault.create(CAPABILITY_PATH, content)
+}
+
+export async function seedResources(app: App): Promise<void> {
+  await ensureFolder(app, FOLDERS.resources)
+  const dict = `${FOLDERS.resources}/词典.md`
+  const tips = `${FOLDERS.resources}/锦囊.md`
+  if (!app.vault.getAbstractFileByPath(dict)) {
+    await app.vault.create(
+      dict,
+      `---\nfo_schema: ${FO_SCHEMA}\nfo_type: resource\nkind: dictionary\ntags:\n  - fo/resource\n---\n\n# 词典\n\n- **EQ** 均衡\n- **STA** 静态闭气\n- **DYN** 动态水平\n- **CWTB** 恒重双蹼\n`,
+    )
+  }
+  if (!app.vault.getAbstractFileByPath(tips)) {
+    await app.vault.create(
+      tips,
+      `---\nfo_schema: ${FO_SCHEMA}\nfo_type: resource\nkind: tip\ntags:\n  - fo/resource\n---\n\n# 锦囊\n\n- 刺痛即停升，不开蛮力。\n- 水中组看课卡目标，不叠陆地计时器。\n- 离水三十秒口述：气 · 耳 · 腿 · 情绪。\n`,
+    )
+  }
+}
+
+/** Seed local bookshelf notes under 65-书架 (overview 本地书架). */
+export async function seedBookshelf(app: App): Promise<void> {
+  await ensureFolder(app, FOLDERS.bookshelf)
+  const seeds: { file: string; title: string; body: string }[] = [
+    {
+      file: '呼吸与放松摘录.md',
+      title: '呼吸与放松摘录',
+      body: '慢呼 · 肩落 · 入水前三息。\n\n> 本册为本地书架种子，可改写或追加笔记。\n',
+    },
+    {
+      file: '均衡手记.md',
+      title: '均衡手记',
+      body: '提前均衡 · 刺痛即停升 · 不开蛮力。\n\n记录你用过的手法与深度节奏。\n',
+    },
+    {
+      file: '安全与救援要点.md',
+      title: '安全与救援要点',
+      body: 'buddy 视线 · 黑视信号 · 离水口述：气 · 耳 · 腿 · 情绪。\n',
+    },
+  ]
+  for (const s of seeds) {
+    const path = `${FOLDERS.bookshelf}/${s.file}`
+    if (app.vault.getAbstractFileByPath(path)) continue
+    await app.vault.create(
+      path,
+      [
+        '---',
+        `fo_schema: ${FO_SCHEMA}`,
+        'fo_type: bookshelf',
+        `title: ${yamlEscape(s.title)}`,
+        'tags:',
+        '  - fo/bookshelf',
+        '---',
+        '',
+        `# ${s.title}`,
+        '',
+        s.body,
+      ].join('\n'),
+    )
+  }
+}
+
+export type FoBookshelfNote = {
+  path: string
+  title: string
+  basename: string
+  sourceFormat: string | null
+  sourceFile: string | null
+  importedAt: string | null
+  coverFile: string | null
+  lastReadAt: string | null
+  lastChapter: string | null
+  progress: number | null
+  annotationCount: number
+  /** Annotations with reader 想法 / kind=note */
+  thoughtCount: number
+}
+
+/** Markdown notes on the local bookshelf (direct children of 65-书架). */
+export function loadBookshelfNotes(app: App): FoBookshelfNote[] {
+  const prefix = `${FOLDERS.bookshelf}/`
+  const out: FoBookshelfNote[] = []
+  for (const file of app.vault.getMarkdownFiles()) {
+    if (!file.path.startsWith(prefix)) continue
+    if (file.path.slice(prefix.length).includes('/')) continue
+    const meta = fm(file, app)
+    const title =
+      (typeof meta?.title === 'string' && meta.title) ||
+      file.basename
+    const progress = Number(meta?.reading_progress)
+    const anns = meta?.fo_annotations
+    let annotationCount = 0
+    let thoughtCount = 0
+    if (Array.isArray(anns)) {
+      annotationCount = anns.length
+      for (const row of anns) {
+        if (!row || typeof row !== 'object') continue
+        const r = row as Record<string, unknown>
+        const thought = typeof r.note === 'string' ? r.note.trim() : ''
+        if (r.kind === 'note' || thought) thoughtCount += 1
+      }
+    }
+    out.push({
+      path: file.path,
+      title,
+      basename: file.basename,
+      sourceFormat:
+        typeof meta?.source_format === 'string' ? meta.source_format : null,
+      sourceFile:
+        typeof meta?.source_file === 'string' ? meta.source_file : null,
+      importedAt:
+        typeof meta?.imported_at === 'string' ? meta.imported_at : null,
+      coverFile:
+        typeof meta?.cover_file === 'string' ? meta.cover_file : null,
+      lastReadAt:
+        typeof meta?.last_read_at === 'string' ? meta.last_read_at : null,
+      lastChapter:
+        typeof meta?.last_chapter === 'string' ? meta.last_chapter : null,
+      progress: Number.isFinite(progress) ? progress : null,
+      annotationCount,
+      thoughtCount,
+    })
+  }
+  out.sort((a, b) => {
+    // Prefer annotated / thought-rich books for notebook aggregation
+    if (a.thoughtCount !== b.thoughtCount) return b.thoughtCount - a.thoughtCount
+    if (a.annotationCount !== b.annotationCount) {
+      return b.annotationCount - a.annotationCount
+    }
+    const ar = a.lastReadAt ? Date.parse(a.lastReadAt) : 0
+    const br = b.lastReadAt ? Date.parse(b.lastReadAt) : 0
+    if (ar !== br) return br - ar
+    const ai = a.importedAt ? Date.parse(a.importedAt) : 0
+    const bi = b.importedAt ? Date.parse(b.importedAt) : 0
+    if (ai !== bi) return bi - ai
+    return a.title.localeCompare(b.title, 'zh')
+  })
+  return out
+}
+
+/** Most recently read shelf note (for 继续阅读). */
+export function lastReadBookshelfNote(
+  notes: FoBookshelfNote[],
+): FoBookshelfNote | null {
+  const withRead = notes.filter((n) => n.lastReadAt)
+  if (!withRead.length) return null
+  return (
+    withRead.slice().sort((a, b) => {
+      return Date.parse(b.lastReadAt!) - Date.parse(a.lastReadAt!)
+    })[0] ?? null
+  )
+}
+
+export async function seedDemoProject(app: App): Promise<void> {
+  const existing = loadProjects(app)
+  if (existing.length) return
+  const project = await createProjectNote(app, {
+    title: 'AIDA3 示范课',
+    project_type: 'AIDA3',
+    start_flow: '课程',
+  })
+  await createSessionNote(app, project, {
+    title: 'CO₂ 表课',
+    protocol: 'aida-3',
+    max_depth: 30,
+    scene_goal: '表潜节奏稳住，末组不硬顶',
+    sets: [
+      {
+        index: '01',
+        title: '陆地呼吸准备',
+        detail: '肩落 · 腹起伏',
+        duration: '5 min',
+        modality: 'warmup',
+        location: 'land',
+        target: '放松入水',
+        safety: '头晕即坐起',
+        card_kind: 'set',
+      },
+      {
+        index: '02',
+        title: 'CO₂ 表潜',
+        detail: '固定休息，缩短水中时间',
+        duration: '6 趟',
+        modality: 'DYN',
+        location: 'water',
+        target: '节奏稳定',
+        safety: '折返不憋冲',
+        card_kind: 'set',
+      },
+    ],
+  })
+  await createSessionNote(app, project, {
+    title: 'DYN 续航课',
+    protocol: 'aida-2',
+    max_depth: 20,
+    scene_goal: '滑行占比抬升',
+    sets: [
+      {
+        index: '01',
+        title: '蹼频与踝柔',
+        detail: '发力在髋',
+        duration: '3 趟',
+        modality: 'DYN',
+        location: 'water',
+        target: '匀速蹼',
+        safety: '踝不适即停',
+        card_kind: 'skill',
+        ability_point_id: 'ap-skill-fin',
+        skill: '技巧点',
+      },
+    ],
+  })
+  await createFeelingNote(app, {
+    text: '末组横膈膜紧，休息再加一趟',
+    project_id: project.id,
+  })
+}
+
+export const FEELING_COLUMNS: FoFeeling['status'][] = [
+  '记下',
+  '在想',
+  '用上',
+  '放一放',
+]
+
+export function feelingColumnLabel(status: FoFeeling['status']): string {
+  if (status === '记下') return '记下 · 收件箱'
+  if (status === '用上') return '用上 · 水灵'
+  return status
+}
+
+export type FeelingHatchOpts = {
+  session_id?: string | null
+  is_global?: boolean
+  track?: 'motor' | 'ans'
+}
+
+export function canHatchFeeling(
+  feeling: FoFeeling,
+  opts: FeelingHatchOpts,
+): { ok: true } | { ok: false; reason: string } {
+  if (!feeling.text.trim()) {
+    return { ok: false, reason: '感觉正文为空，无法破壳' }
+  }
+  const sessionId = opts.session_id ?? feeling.session_id
+  const isGlobal = opts.is_global ?? feeling.is_global
+  if (!sessionId && !isGlobal) {
+    return {
+      ok: false,
+      reason: '破壳需关联课次，或勾选「全局感觉」',
+    }
+  }
+  return { ok: true }
+}
+
+async function patchFeelingFrontmatter(
+  app: App,
+  feeling: FoFeeling,
+  patch: Partial<{
+    status: FoFeeling['status']
+    hatched: boolean
+    session_id: string | null
+    is_global: boolean
+    track: 'motor' | 'ans'
+  }>,
+): Promise<boolean> {
+  const file = app.vault.getAbstractFileByPath(feeling.path)
+  if (!file || !('extension' in file)) return false
+  await app.fileManager.processFrontMatter(file as TFile, (fm) => {
+    if (patch.status != null) fm.status = patch.status
+    if (patch.hatched != null) fm.hatched = patch.hatched
+    if (patch.session_id !== undefined) fm.session_id = patch.session_id ?? ''
+    if (patch.is_global != null) fm.is_global = patch.is_global
+    if (patch.track != null) fm.track = patch.track
+  })
+  return true
+}
+
+/** Move between 记下 / 在想 / 放一放 (no hatch gate). */
+export async function moveFeelingNote(
+  app: App,
+  feeling: FoFeeling,
+  status: FoFeeling['status'],
+): Promise<boolean> {
+  if (status === '用上') return false
+  return patchFeelingFrontmatter(app, feeling, { status })
+}
+
+/** 用上 · 破壳 — requires session link or 全局感觉. */
+export async function hatchFeelingNote(
+  app: App,
+  feeling: FoFeeling,
+  opts: FeelingHatchOpts,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const check = canHatchFeeling(feeling, opts)
+  if (!check.ok) return check
+  const session_id = opts.is_global
+    ? null
+    : (opts.session_id ?? feeling.session_id ?? null)
+  const is_global = Boolean(opts.is_global ?? feeling.is_global)
+  const track = opts.track === 'motor' ? 'motor' : opts.track === 'ans' ? 'ans' : feeling.track || 'ans'
+  const ok = await patchFeelingFrontmatter(app, feeling, {
+    status: '用上',
+    hatched: true,
+    session_id,
+    is_global,
+    track,
+  })
+  if (!ok) return { ok: false, reason: '找不到感觉笔记' }
+  return { ok: true }
+}
+
+export function feelingsForProject(
+  feelings: FoFeeling[],
+  projectId: string | null,
+): FoFeeling[] {
+  if (!projectId) return feelings
+  return feelings.filter((f) => !f.project_id || f.project_id === projectId)
+}

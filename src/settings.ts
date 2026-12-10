@@ -1,0 +1,575 @@
+import { Notice, PluginSettingTab, Setting, getLanguage } from 'obsidian'
+import type FreedivingOsPlugin from './main'
+import {
+  getFoLocale,
+  settingsPageLabel,
+  syncLocaleFromObsidian,
+  t,
+} from './i18n'
+import { renderMcpServersPanel } from './mcpSettingsUi'
+import {
+  SETTINGS_PAGES,
+  type SettingsPageId,
+} from './types'
+
+/**
+ * Patch Obsidian Settings left nav so community-plugin group for this plugin
+ * reads「一息第三方插件」/「一息freediving」— mirrors 语宙「语宙第三方插件」/「语宙writing」.
+ */
+export function installSettingsNavChrome(plugin: FreedivingOsPlugin): void {
+  const setting = (plugin.app as unknown as {
+    setting?: {
+      open?: (...a: unknown[]) => unknown
+      openTabById?: (id: string) => unknown
+    }
+  }).setting
+  if (!setting?.open) return
+
+  const patch = () => {
+    const modal =
+      document.querySelector('.modal.mod-settings') ||
+      document.querySelector('.vertical-tabs-container')
+    if (!modal) return
+
+    const navItems = Array.from(
+      modal.querySelectorAll('.vertical-tab-nav-item'),
+    ) as HTMLElement[]
+
+    let ourItem: HTMLElement | null = null
+    for (const item of navItems) {
+      const text = (item.textContent || '').replace(/\s+/g, ' ').trim()
+      if (
+        text.includes('一息freediving') ||
+        text.includes('一息·OS') ||
+        text.includes('OneBreathfreediving') ||
+        text.includes('OneBreath·OS') ||
+        text.includes('Freediving OS') ||
+        text.includes('一息 · Freediving') ||
+        text.includes('OneBreath · Freediving') ||
+        text === t('settingsNav.label') ||
+        item.getAttribute('data-fo-settings-nav') === '1'
+      ) {
+        ourItem = item
+        // Force short label like 语宙writing
+        const titleEl =
+          item.querySelector('.vertical-tab-nav-item-title') || item
+        const navLabel = t('settingsNav.label')
+        if (titleEl.textContent !== navLabel) {
+          titleEl.textContent = navLabel
+        }
+        item.setAttribute('data-fo-settings-nav', '1')
+        item.classList.add('fo-settings-nav-item')
+        break
+      }
+    }
+    if (!ourItem) return
+
+    const group = ourItem.closest(
+      '.vertical-tab-header-group',
+    ) as HTMLElement | null
+    if (group) {
+      group.classList.add('fo-settings-nav-group')
+      const title = group.querySelector(
+        '.vertical-tab-header-group-title',
+      ) as HTMLElement | null
+      const groupLabel = t('settingsNav.group')
+      if (title && title.textContent !== groupLabel) {
+        title.textContent = groupLabel
+        title.setAttribute('data-fo-settings-group', '1')
+      }
+      // Move group to bottom of header (语宙 bottom section)
+      const header = group.parentElement
+      if (header && header.lastElementChild !== group) {
+        header.appendChild(group)
+      }
+    }
+  }
+
+  const origOpen = setting.open.bind(setting)
+  setting.open = (...args: unknown[]) => {
+    const result = origOpen(...args)
+    requestAnimationFrame(patch)
+    window.setTimeout(patch, 40)
+    window.setTimeout(patch, 160)
+    window.setTimeout(patch, 400)
+    return result
+  }
+
+  // Also patch when our tab is opened
+  const origTab = setting.openTabById?.bind(setting)
+  if (origTab) {
+    setting.openTabById = (id: string) => {
+      const result = origTab(id)
+      requestAnimationFrame(patch)
+      window.setTimeout(patch, 40)
+      return result
+    }
+  }
+
+  plugin.register(() => {
+    // best-effort restore — Obsidian owns setting.open
+  })
+}
+
+export class FreedivingSettingTab extends PluginSettingTab {
+  plugin: FreedivingOsPlugin
+  private unsubUpdates: (() => void) | null = null
+
+  constructor(plugin: FreedivingOsPlugin) {
+    super(plugin.app, plugin)
+    this.plugin = plugin
+    // Sidebar short name — Obsidian reads SettingTab.name for plugin tabs
+    ;(this as unknown as { name: string }).name = t('settingsNav.label')
+  }
+
+  display(): void {
+    syncLocaleFromObsidian()
+    const { containerEl } = this
+    this.unsubUpdates?.()
+    this.unsubUpdates = null
+    containerEl.empty()
+    containerEl.addClass('fo-plugin-settings-panel')
+
+    containerEl.createEl('h2', { text: t('brandFull') })
+    containerEl.createEl('p', {
+      cls: 'setting-item-description',
+      text: t('settingsBlurb'),
+    })
+
+    const nav = containerEl.createEl('nav', {
+      cls: 'fo-settings-pages',
+      attr: { role: 'tablist', 'aria-label': t('appearance.language') },
+    })
+
+    const panels = containerEl.createDiv({ cls: 'fo-settings-panels' })
+    const page = this.plugin.data.settingsPage
+
+    for (const p of SETTINGS_PAGES) {
+      const tab = nav.createEl('button', {
+        cls: 'fo-settings-page-tab',
+        text: settingsPageLabel(p.id),
+        attr: {
+          type: 'button',
+          role: 'tab',
+          'data-page': p.id,
+          'aria-selected': String(p.id === page),
+          tabindex: p.id === page ? '0' : '-1',
+        },
+      })
+      tab.addEventListener('click', async () => {
+        this.plugin.data.settingsPage = p.id
+        await this.plugin.saveSettings()
+        this.display()
+      })
+    }
+
+    nav.addEventListener('keydown', (event) => {
+      const tabs = Array.from(
+        nav.querySelectorAll<HTMLButtonElement>('.fo-settings-page-tab'),
+      )
+      const index = tabs.indexOf(document.activeElement as HTMLButtonElement)
+      if (index < 0) return
+      const map: Record<string, number> = {
+        ArrowRight: index + 1,
+        ArrowLeft: index - 1,
+        Home: 0,
+        End: tabs.length - 1,
+      }
+      const next = map[event.key]
+      if (next === undefined) return
+      event.preventDefault()
+      const target = tabs[(next + tabs.length) % tabs.length]
+      void (async () => {
+        this.plugin.data.settingsPage = target.dataset.page as SettingsPageId
+        await this.plugin.saveSettings()
+        this.display()
+        containerEl
+          .querySelector<HTMLButtonElement>(
+            `.fo-settings-page-tab[data-page="${target.dataset.page}"]`,
+          )
+          ?.focus()
+      })()
+    })
+
+    const panel = panels.createDiv({
+      cls:
+        'fo-settings-page' +
+        (page === 'appearance' ||
+        page === 'journal' ||
+        page === 'ai' ||
+        page === 'mcp' ||
+        page === 'license' ||
+        page === 'updates'
+          ? ' is-single'
+          : ''),
+      attr: { role: 'tabpanel', 'data-page': page },
+    })
+
+    switch (page) {
+      case 'general':
+        this.renderGeneral(panel)
+        break
+      case 'appearance':
+        this.renderAppearance(panel)
+        break
+      case 'journal':
+        this.renderJournal(panel)
+        break
+      case 'ai':
+        this.renderAi(panel)
+        break
+      case 'mcp':
+        this.renderMcp(panel)
+        break
+      case 'license':
+        this.renderLicense(panel)
+        break
+      case 'updates':
+        this.renderUpdates(panel)
+        break
+    }
+  }
+
+  private renderGeneral(el: HTMLElement) {
+    el.createEl('h3', { text: t('general.fileTree') })
+    new Setting(el)
+      .setName(t('general.nativeTree'))
+      .setDesc(t('general.nativeTreeDesc'))
+      .addToggle((tog) => {
+        tog.setValue(this.plugin.data.nativeExplorerEnabled)
+        tog.onChange(async (v) => {
+          this.plugin.data.nativeExplorerEnabled = v
+          await this.plugin.saveSettings()
+        })
+      })
+
+    el.createEl('h3', { text: t('general.startup') })
+    new Setting(el)
+      .setName(t('general.openHome'))
+      .setDesc(t('general.openHomeDesc'))
+      .addToggle((tog) => {
+        tog.setValue(this.plugin.data.openHomeOnStartup)
+        tog.onChange(async (v) => {
+          this.plugin.data.openHomeOnStartup = v
+          await this.plugin.saveSettings()
+        })
+      })
+    new Setting(el)
+      .setName(t('general.openBinder'))
+      .setDesc(t('general.openBinderDesc'))
+      .addToggle((tog) => {
+        tog.setValue(this.plugin.data.openBinderOnStartup)
+        tog.onChange(async (v) => {
+          this.plugin.data.openBinderOnStartup = v
+          await this.plugin.saveSettings()
+        })
+      })
+    new Setting(el).setName(t('general.displayName')).addText((inp) => {
+      inp.setValue(this.plugin.data.displayName)
+      inp.onChange(async (v) => {
+        this.plugin.data.displayName = v.trim() || 'Edison'
+        await this.plugin.saveSettings()
+        this.plugin.rerenderOs()
+      })
+    })
+    new Setting(el)
+      .setName(t('general.rescan'))
+      .setDesc(t('general.rescanDesc'))
+      .addButton((b) =>
+        b.setButtonText(t('general.scan')).onClick(async () => {
+          await this.plugin.refreshFromVault()
+          this.plugin.rerenderOs()
+          new Notice(t('general.scanned'))
+        }),
+      )
+
+    el.createEl('h3', { text: t('general.backup') })
+    new Setting(el)
+      .setName(t('general.backupCurrent'))
+      .setDesc(t('general.backupDesc'))
+      .addButton((b) =>
+        b.setButtonText(t('general.backupBtn')).onClick(async () => {
+          await navigator.clipboard.writeText(
+            JSON.stringify(this.plugin.data, null, 2),
+          )
+          new Notice(t('general.backedUp'))
+        }),
+      )
+  }
+
+  private renderAppearance(el: HTMLElement) {
+    el.createEl('h3', { text: t('appearance.title') })
+    const tc = this.plugin.themeController
+
+    new Setting(el)
+      .setName(t('appearance.globalTheme'))
+      .setDesc(t('appearance.globalThemeDesc'))
+      .addToggle((tog) => {
+        tog.setValue(tc.isEnabled())
+        tog.onChange(async (v) => {
+          await tc.setEnabled(v)
+          new Notice(v ? t('appearance.globalOn') : t('appearance.globalOff'))
+        })
+      })
+
+    new Setting(el)
+      .setName(t('appearance.skin'))
+      .setDesc(t('appearance.skinDesc'))
+      .addDropdown((dd) => {
+        for (const [value, label] of tc.skinOptions()) {
+          dd.addOption(value, label)
+        }
+        dd.setValue(tc.skin())
+        dd.onChange(async (value) => {
+          try {
+            await tc.configure({
+              themeSkin: value as import('./types').ThemeSkin,
+            })
+            new Notice(
+              value === 'parchment'
+                ? t('appearance.skinParchmentOn')
+                : t('appearance.skinDefaultOn'),
+            )
+          } catch (e) {
+            new Notice((e as Error)?.message || t('appearance.skin'))
+          }
+        })
+      })
+
+    const desk = new Setting(el).setName(t('appearance.desk'))
+    desk.addDropdown((dd) => {
+      for (const [value, label] of tc.deskOptions()) {
+        dd.addOption(value, label)
+      }
+      dd.setValue(tc.desk())
+      dd.setDisabled(!tc.isEnabled())
+      dd.onChange(async (value) => {
+        try {
+          await tc.configure({ themeDesk: value as import('./types').ThemeDesk })
+        } catch (e) {
+          new Notice((e as Error)?.message || t('appearance.desk'))
+        }
+      })
+    })
+
+    new Setting(el)
+      .setName(t('appearance.paperLines'))
+      .setDesc(t('appearance.paperLinesDesc'))
+      .addToggle((tog) => {
+        tog.setValue(tc.paperLines())
+        tog.onChange(async (v) => {
+          await tc.configure({ paperLines: v })
+          new Notice(v ? t('appearance.paperOn') : t('appearance.paperOff'))
+        })
+      })
+
+    new Setting(el)
+      .setName(t('appearance.motion'))
+      .setDesc(t('appearance.motionDesc'))
+      .addToggle((tog) => {
+        tog.setValue(tc.motionEffects())
+        tog.onChange(async (v) => {
+          await tc.configure({ motionEffects: v })
+          new Notice(v ? t('appearance.motionOn') : t('appearance.motionOff'))
+        })
+      })
+
+    new Setting(el)
+      .setName(t('appearance.cover'))
+      .setDesc(t('appearance.coverDesc'))
+      .addToggle((tog) => {
+        tog.setValue(this.plugin.coverController.isEnabled())
+        tog.onChange(async (v) => {
+          await this.plugin.coverController.setEnabled(v)
+          new Notice(v ? t('appearance.coverOn') : t('appearance.coverOff'))
+        })
+      })
+
+    new Setting(el)
+      .setName(t('appearance.dayNight'))
+      .setDesc(t('appearance.dayNightDesc'))
+      .addDropdown((dd) => {
+        dd.addOption('day', t('appearance.day'))
+        dd.addOption('night', t('appearance.night'))
+        dd.setValue(this.plugin.data.theme)
+        dd.onChange(async (v) => {
+          await tc.configure({ theme: v as 'day' | 'night' })
+        })
+      })
+
+    new Setting(el)
+      .setName(t('appearance.density'))
+      .setDesc(t('appearance.densityDesc'))
+      .addDropdown((dd) => {
+        dd.addOption('comfortable', t('appearance.comfortable'))
+        dd.addOption('compact', t('appearance.compact'))
+        dd.setValue(this.plugin.data.themeDensity)
+        dd.onChange(async (v) => {
+          await tc.configure({
+            themeDensity: v as 'comfortable' | 'compact',
+          })
+        })
+      })
+
+    // Bound to Obsidian app language — no independent FO locale picker.
+    const appLang = (() => {
+      try {
+        return getLanguage()
+      } catch {
+        return getFoLocale()
+      }
+    })()
+    new Setting(el)
+      .setName(t('appearance.language'))
+      .setDesc(t('appearance.languageDesc'))
+      .addText((inp) => {
+        inp
+          .setValue(
+            t('appearance.languageFollows', {
+              lang: `${appLang} → ${getFoLocale()}`,
+            }),
+          )
+          .setDisabled(true)
+      })
+  }
+
+  /** 语宙「写作」→ Freediving「日志」 */
+  private renderJournal(el: HTMLElement) {
+    el.createEl('h3', { text: t('journal.title') })
+    new Setting(el)
+      .setName(t('journal.cabin'))
+      .setDesc(t('journal.cabinDesc'))
+      .addToggle((tog) => {
+        tog.setValue(this.plugin.data.immersiveCabinEnabled)
+        tog.onChange(async (v) => {
+          this.plugin.data.immersiveCabinEnabled = v
+          await this.plugin.saveSettings()
+          this.plugin.rerenderOs()
+        })
+      })
+    // Dive-log .fit/.uddf upload is only on 训练复盘 · 潜水日志 — not settings.
+    new Setting(el)
+      .setName(t('journal.openOs'))
+      .setDesc(t('journal.openOsDesc'))
+      .addButton((b) =>
+        b.setButtonText(t('journal.open')).onClick(() => {
+          void this.plugin.activateViews()
+        }),
+      )
+  }
+
+  private renderAi(el: HTMLElement) {
+    el.createEl('h3', { text: t('ai.title') })
+    new Setting(el)
+      .setName(t('ai.enable'))
+      .setDesc(t('ai.enableDesc'))
+      .addToggle((tog) => {
+        tog.setValue(this.plugin.data.aiEnabled)
+        tog.onChange(async (v) => {
+          this.plugin.data.aiEnabled = v
+          await this.plugin.saveSettings()
+        })
+      })
+    new Setting(el)
+      .setName(t('ai.provider'))
+      .setDesc(t('ai.providerDesc'))
+      .addText((inp) => {
+        inp.setPlaceholder(t('ai.providerPh')).setDisabled(true)
+      })
+  }
+
+  private renderMcp(el: HTMLElement) {
+    renderMcpServersPanel(el, this.plugin, () => this.display())
+  }
+
+  private renderLicense(el: HTMLElement) {
+    el.createEl('h3', { text: t('license.title') })
+    new Setting(el)
+      .setName(t('license.status'))
+      .setDesc(t('license.statusDesc'))
+      .addText((inp) => {
+        inp.setValue(t('license.available')).setDisabled(true)
+      })
+  }
+
+  private renderUpdates(el: HTMLElement) {
+    el.createEl('h3', { text: t('updates.title') })
+
+    const banner = el.createDiv({
+      cls: 'fo-update-banner',
+      attr: { role: 'status', 'aria-live': 'polite' },
+    })
+    const paintBanner = () => {
+      banner.empty()
+      // ONLY source: updater.availableRelease (same as Notice)
+      const avail = this.plugin.updater.availableRelease
+      const ver = this.plugin.updater.availableVersion
+      const st = this.plugin.updater.state
+      if (avail?.version && ver) {
+        banner.addClass('is-available')
+        banner.dataset.foAvailVersion = ver
+        banner.createSpan({
+          cls: 'fo-update-banner__tag',
+          text: t('updates.hasNew'),
+        })
+        banner.createSpan({
+          cls: 'fo-update-banner__msg',
+          text: t('updates.availableMsg', {
+            ver,
+            cur: this.plugin.manifest.version,
+          }),
+        })
+      } else {
+        banner.removeClass('is-available')
+        delete banner.dataset.foAvailVersion
+        banner.createSpan({
+          cls: 'fo-update-banner__msg',
+          text: st.message || t('updates.notChecked'),
+        })
+      }
+    }
+    paintBanner()
+    // Live banner while this page is open (same availableRelease as Notice)
+    this.unsubUpdates?.()
+    this.unsubUpdates = this.plugin.updater.subscribe(() => paintBanner())
+
+    new Setting(el)
+      .setName(t('updates.current'))
+      .addText((inp) => {
+        inp.setValue(this.plugin.manifest.version).setDisabled(true)
+      })
+
+    new Setting(el)
+      .setName(t('updates.check'))
+      .setDesc(t('updates.checkDesc'))
+      .addButton((b) => {
+        b.setButtonText(t('updates.check')).onClick(() => {
+          void this.plugin.updater.check({ showNotice: true }).then(() => {
+            this.plugin.updater.syncNotice({ force: true })
+            this.display()
+          })
+        })
+      })
+
+    new Setting(el)
+      .setName(t('updates.notify'))
+      .setDesc(t('updates.notifyDesc'))
+      .addToggle((tog) => {
+        tog.setValue(this.plugin.data.updateNotify)
+        tog.onChange(async (v) => {
+          this.plugin.data.updateNotify = v
+          await this.plugin.saveSettings()
+          this.plugin.updater.syncNotice({ force: true })
+        })
+      })
+
+    const avail = this.plugin.updater.availableRelease
+    if (avail?.notes || avail?.version) {
+      const pre = el.createEl('pre', { cls: 'fo-update-notes' })
+      pre.dataset.foAvailVersion = avail.version
+      pre.textContent = avail.notes
+        ? `${avail.version}\n${avail.notes}`
+        : avail.version
+    }
+  }
+}

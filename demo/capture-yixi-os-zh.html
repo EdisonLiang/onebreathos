@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>一息·OS · 中文品牌</title>
+<link rel="stylesheet" href="/styles.css" />
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #c8c0b0;
+    display: grid; place-items: center;
+  }
+  .shell {
+    width: min(980px, 96vw); height: min(720px, 92vh);
+    display: grid; grid-template-columns: 300px 1fr;
+    border: 1px solid #1c2420;
+    box-shadow: 8px 8px 0 rgb(40 36 28 / 18%);
+    overflow: hidden; background: #f7f4ee;
+  }
+  .side { background: #f3eee4; overflow: auto; border-right: 1px solid #1c2420; }
+  .main { overflow: auto; padding: 28px 32px; }
+  .fake-ico {
+    width: 14px; height: 14px; border: 1.5px solid currentColor;
+    border-radius: 2px; display: inline-block; opacity: 0.75;
+  }
+  .chip {
+    margin: 0 0 16px; padding: 10px 12px;
+    border: 1px solid #1c2420; background: #fff9ef; font-size: 13px;
+  }
+</style>
+</head>
+<body class="fo-theme-enabled" data-fo-desk="stack">
+  <div class="shell">
+    <div class="side" id="side"></div>
+    <div class="main" id="main"></div>
+  </div>
+  <script>
+    Promise.all([
+      fetch('/i18n-zh.json').then(r => r.json()),
+      fetch('/i18n-en.json').then(r => r.json()),
+    ]).then(([zh, en]) => {
+      const ico = () => `<span class="fake-ico"></span>`
+      const room = (label, active) => `
+        <button class="fo-room-btn${active ? ' is-active' : ''}" type="button">
+          <span class="fo-room-icon">${ico()}</span>
+          <span class="fo-room-text"><span class="fo-room-label">${label}</span></span>
+        </button>`
+      document.getElementById('side').innerHTML = `
+        <div class="fo-os-root fo-native-sidebar">
+          <aside class="fo-sidebar">
+            <div class="fo-brand-block"><div class="fo-brand-mark">${zh.brand}</div></div>
+            <div class="fo-side-tabs">
+              <button class="fo-side-tab is-active" type="button">${zh.tabs.overview}</button>
+              <button class="fo-side-tab" type="button">${zh.tabs.current}</button>
+              <button class="fo-side-tab" type="button">${zh.tabs.files}</button>
+            </div>
+            <div class="fo-side-body">
+              <div class="fo-project-card is-active">
+                <div class="fo-project-thumb">A3</div>
+                <div class="fo-project-profile">
+                  <div class="fo-project-title-row"><div class="fo-project-title">AIDA3 进修课</div></div>
+                  <div class="fo-project-meta">2 课 · AIDA3</div>
+                </div>
+                <button class="fo-project-switch" type="button">${zh.project.switch}</button>
+              </div>
+              <h3 class="fo-nav-heading">${zh.sections.daily}</h3>
+              <div class="fo-room-nav">
+                ${room(zh.rooms.home, true)}
+                ${room(zh.rooms.desk, false)}
+                ${room(zh.rooms.cabin, false)}
+                ${room(zh.rooms.pool, false)}
+              </div>
+              <h3 class="fo-nav-heading">${zh.sections.tools}</h3>
+              <div class="fo-room-nav">
+                ${room(zh.rooms.board, false)}
+                ${room(zh.rooms.resources, false)}
+                ${room(zh.rooms.planet, false)}
+              </div>
+            </div>
+            <div class="fo-side-foot">
+              <div class="fo-foot-actions">
+                <button class="fo-foot-action" type="button">${zh.footer.newProject}</button>
+                <button class="fo-foot-action" type="button">${zh.footer.import}</button>
+              </div>
+            </div>
+          </aside>
+        </div>`
+      document.getElementById('main').innerHTML = `
+        <div class="fo-plugin-settings-panel" style="max-width:560px;text-align:left;">
+          <div class="chip">
+            <div>ZH brand = <strong>${zh.brand}</strong> · brandFull = <strong>${zh.brandFull}</strong></div>
+            <div style="margin-top:4px;">EN brand stays <strong>${en.brand}</strong></div>
+          </div>
+          <h2 style="margin:0 0 6px;font:700 18px/1.2 'Songti SC',serif;">${zh.brandFull}</h2>
+          <p style="margin:0 0 14px;color:#6a736c;font-size:13px;">${zh.settingsBlurb}</p>
+          <nav class="fo-settings-pages" role="tablist">
+            ${Object.entries(zh.settingsPages).map(([id, label]) =>
+              `<button class="fo-settings-page-tab" type="button" ${id==='appearance'?'aria-selected="true"':''}>${label}</button>`
+            ).join('')}
+          </nav>
+          <div class="fo-settings-page is-single">
+            <h3 style="margin:0 0 10px;">${zh.appearance.title}</h3>
+            <div class="setting-item" style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #ddd5c4;">
+              <div>
+                <div style="font-weight:650;">${zh.appearance.globalTheme}</div>
+                <div style="font-size:12px;color:#6a736c;margin-top:3px;">${zh.appearance.globalThemeDesc}</div>
+              </div>
+            </div>
+            <div class="setting-item" style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid #ddd5c4;">
+              <div>
+                <div style="font-weight:650;">设置导航</div>
+                <div style="font-size:12px;color:#6a736c;margin-top:3px;">settingsNav.label</div>
+              </div>
+              <input disabled value="${zh.settingsNav.label}" style="width:120px;border:1px solid #1c2420;padding:6px 8px;background:#fff9ef;font-weight:700;" />
+            </div>
+          </div>
+        </div>`
+      document.documentElement.dataset.zhBrand = zh.brand
+      document.documentElement.dataset.enBrand = en.brand
+      document.documentElement.dataset.foShotReady = '1'
+    })
+  </script>
+</body>
+</html>
