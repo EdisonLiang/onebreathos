@@ -84,6 +84,54 @@ security find-generic-password -s <service> -a <account> -w   # 读回来验证
 
 **注意**：service 名用 MCP 服务器的 `id`（不是显示名），改名字不会让引用失效。
 
+## 分发
+
+### 打个包给某个人
+
+```bash
+npm run build && npm run package:release
+# → dist/freediving-os-<version>.zip
+```
+
+包里只有运行时真正需要的东西：`main.js` / `manifest.json` / `styles.css` / `vendor/`（第三方许可证）/ `README.md`。
+
+**没有 `data.json`** —— 那是每个 vault 自己的运行时状态（MCP 配置、密钥引用），带着走等于把个人配置塞给别人。
+
+对方怎么装：
+
+1. 解压到 `<他的库>/.obsidian/plugins/freediving-os/`
+2. 设置 → 第三方插件 → 关闭安全模式 → 启用 **OneBreath·OS**
+3. 命令面板执行 **Open OneBreath·OS**
+
+### 给一群人用（BRAT）
+
+1. 把仓库推到公开 GitHub
+2. 打个 GitHub Release，把 `npm run package:release` 的 zip 作为附件传上去
+3. `manifest.json` 加一行 `"betaUrl": "<release 里 zip 的直链>"`
+4. 对方装 [BRAT](https://github.com/TomLining/obsidian-brat) 插件 → 添加你的仓库 → Install
+
+### 上社区插件（obsidian.md）
+
+仓库得满足社区规范：
+
+- 仓库根目录要有 **`main.js`（构建产物要提交）**、`manifest.json`、`styles.css`
+- `versions.json`：版本 → `minAppVersion` 映射
+- `LICENSE`（OSI 认可，MIT 最常见）
+- README 说清楚插件做什么、怎么用
+- GitHub Release 附上 `main.js` + `manifest.json`
+- 然后往 [obsidian-releases](https://github.com/obsidianmd/obsidian-releases) 提 PR
+
+审核要几天到几周。
+
+> 当前的构建产物在 `dist/main.js`。上社区前把 `esbuild.config.mjs` 的 `outfile` 改回 `'main.js'`，或把 `dist/main.js` 复制到仓库根再提交。
+
+### 分发前要知道的
+
+- **首次启用会在对方的库里生成一套初始内容**：8 个能力点、均衡闸门日课卡模版、能力画像、词典/锦囊，以及一个「AIDA3 示范课」示例项目（`proj-demo-aida3`）。示例项目是想留着当上手示例，还是改成可选，看你。
+- **MCP 端点是私人的**：`kb.divebuddy.fun/mcp/<uuid>` 是你那个工作区。别人拿到插件没有这个端点，得自己在插件设置里配（或者给一个公共端点）。
+- `isDesktopOnly: false` 保持不变 —— 钥匙串功能只 macOS 有，但插件在移动端照常能用（只是没有钥匙串）。
+- `author` 字段现在是 `Freediving OS`，上社区前建议改成真人名。
+
 ## 启用插件
 
 在 vault「一息OS」里：设置 → 社区插件 → 启用 **OneBreath·OS**，再执行命令 **Open OneBreath·OS**。
