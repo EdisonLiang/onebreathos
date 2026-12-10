@@ -600,6 +600,17 @@ export const zh: FoMessages = {
     headersPh: 'Authorization: Bearer …',
     headersHint:
       '每行一个 Name: value（如 Authorization）。仅写入插件 data，勿把密钥写进 prefs 或截图。',
+    keychain: '钥匙串',
+    keychainHint:
+      '把请求头的值存进 macOS 登录钥匙串。存完配置里只留 keychain://服务/账户 引用，密钥本身不进库。',
+    keychainServicePh: '服务名，例如 divebuddy-mcp',
+    keychainStore: '存入钥匙串',
+    keychainStored: '已把 {n} 个值存入钥匙串',
+    keychainNothing: '没有需要存入的明文请求头',
+    keychainUnsupported: 'macOS 钥匙串仅在桌面端可用',
+    keychainServiceRequired: '请填写服务名',
+    keychainFailed: '写入钥匙串失败：{err}',
+    summaryKeychain: '{n} 个在钥匙串',
     summaryStdio: 'stdio · {cmd}',
     summaryUrl: '{transport} · {url}',
     summaryHeaders: '{n} 个请求头',

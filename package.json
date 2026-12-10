@@ -1,6 +1,6 @@
 {
   "name": "freediving-os",
-  "version": "0.5.109",
+  "version": "0.5.110",
   "private": true,
   "description": "Obsidian plugin — Freediving OS full training space",
   "main": "dist/main.js",
@@ -8,6 +8,7 @@
     "build": "node esbuild.config.mjs production",
     "dev": "node esbuild.config.mjs",
     "install:vault": "node scripts/install-to-vault.mjs",
+    "secrets:keychain": "node scripts/migrate-secrets-to-keychain.mjs",
     "ship": "npm run build && npm run install:vault",
     "typecheck": "tsc --noEmit"
   },

@@ -1,6 +1,8 @@
 import { FileSystemAdapter, requestUrl } from 'obsidian'
 import type FreedivingOsPlugin from './main'
 import type { McpServerConfig, McpTransport } from './types'
+import { resolveHeaderSecrets } from './keychain'
+import { nodeRequire as nodeRequireBridge } from './nodeBridge'
 
 export type McpConnStatus =
   | 'idle'
@@ -56,14 +58,7 @@ function emptyState(serverId: string): McpSessionState {
 }
 
 function nodeRequire(id: string): unknown {
-  // Obsidian desktop exposes Node require in the Electron renderer / plugin sandbox.
-  const g = globalThis as unknown as {
-    require?: (id: string) => unknown
-    electronRequire?: (id: string) => unknown
-  }
-  if (typeof g.require === 'function') return g.require(id)
-  if (typeof require === 'function') return require(id)
-  throw new Error(`Node require unavailable for ${id}`)
+  return nodeRequireBridge(id)
 }
 
 function pluginAbsDir(plugin: FreedivingOsPlugin): string | null {
@@ -735,7 +730,8 @@ export class McpRuntime {
     }
     const url = resolveMcpTokens(this.plugin, cfg.url.trim())
     if (!url) throw new Error('url required')
-    const headers = { ...(cfg.headers || {}) }
+    // 头里的 keychain:// 引用在连接这一刻才换成真实值 —— 真实密钥不进 data.json
+    const headers = resolveHeaderSecrets({ ...(cfg.headers || {}) })
     if (cfg.transport === 'http') {
       const session = new HttpSession(url, headers)
       await session.connect()

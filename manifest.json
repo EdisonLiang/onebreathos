@@ -1,7 +1,7 @@
 {
   "id": "freediving-os",
   "name": "OneBreath·OS",
-  "version": "0.5.109",
+  "version": "0.5.110",
   "minAppVersion": "1.5.0",
   "description": "OneBreath·OS / 一息·OS 单用户训练空间：侧栏 · 项目 · 课次 · 课卡模版 · 感觉池 · 设置，写入 Markdown。",
   "author": "Freediving OS",

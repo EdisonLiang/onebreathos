@@ -47,10 +47,42 @@ npm run typecheck      # tsc --noEmit
 1. 先看环境变量 `FO_VAULT_PATH`
 2. 否则解析 `~/Library/Application Support/obsidian/obsidian.json` 的 `vaults` 映射，按目录名匹配「一息OS」
 
-覆盖的只有三个文件：`main.js` / `styles.css` / `manifest.json`。
-`data.json` 是运行时状态（含 MCP 配置与令牌），**安装脚本不会碰它**。
+覆盖的只有四个文件：`main.js` / `styles.css` / `manifest.json` / `update-feed.json`。
+`data.json` 是运行时状态（含 MCP 配置与密钥引用），**安装脚本不会碰它**。
 
 装完在 Obsidian 里重载（`Cmd/Ctrl+P` → Reload app）。
+
+## 密钥：放钥匙串，不放库里
+
+插件配置跟着 Obsidian 库一起被 iCloud 同步 —— 明文密钥写进 `data.json` 等于躺在云端。
+
+所以请求头的值可以写成 **`keychain://<service>/<account>`** 引用，真实密钥留在 macOS 登录钥匙串，插件在**连接那一刻**才用 `security find-generic-password -w` 取出来：
+
+```
+data.json:  "Authorization": "keychain://divebuddy-f110ab66/Authorization"
+钥匙串:     service=divebuddy-f110ab66  account=Authorization  value=Bearer mcp_…
+```
+
+读取时密钥只出现在子进程 stdout，不进 argv、不落盘、不进日志。
+
+### 三种搬法
+
+| 方式 | 怎么做 |
+|---|---|
+| **命令行**（推荐） | `npm run secrets:keychain` —— 扫描 `data.json` 里的明文密钥，写进钥匙串，再把配置改成引用。密钥全程不回显。 |
+| **插件设置** | MCP 服务器编辑弹窗 → 「存入钥匙串」按钮，把当前请求头的明文值搬进去，输入框自动回写成引用。 |
+| **自动迁移** | 插件启动时扫一遍，发现明显是密钥的明文值就自己搬走；搬不动（钥匙串锁了 / 没授权）就保持原样，不阻断启动。 |
+
+### 手动写一条钥匙串项
+
+```bash
+security add-generic-password -U -s <service> -a <account> -w '<值>'
+security find-generic-password -s <service> -a <account> -w   # 读回来验证
+```
+
+> `security` 不支持从 stdin 取密码，写入那一刻密钥会短暂出现在 argv 里 —— 这是工具本身的限制。读取没有这个问题。
+
+**注意**：service 名用 MCP 服务器的 `id`（不是显示名），改名字不会让引用失效。
 
 ## 启用插件
 

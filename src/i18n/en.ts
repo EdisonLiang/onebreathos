@@ -609,6 +609,17 @@ export const en = {
     headersPh: 'Authorization: Bearer …',
     headersHint:
       'One header per line as Name: value (e.g. Authorization). Stored only in plugin data — never paste secrets into prefs or screenshots.',
+    keychain: 'Keychain',
+    keychainHint:
+      'Store header values in the macOS login keychain. The config then keeps only keychain://service/account references — the secret itself never sits in the vault.',
+    keychainServicePh: 'service name, e.g. divebuddy-mcp',
+    keychainStore: 'Store in keychain',
+    keychainStored: 'Stored {n} value(s) in the keychain',
+    keychainNothing: 'Nothing to store — no plain-text header values',
+    keychainUnsupported: 'The macOS keychain is only available on desktop',
+    keychainServiceRequired: 'Service name is required',
+    keychainFailed: 'Keychain write failed: {err}',
+    summaryKeychain: '{n} in keychain',
     summaryStdio: 'stdio · {cmd}',
     summaryUrl: '{transport} · {url}',
     summaryHeaders: '{n} header(s)',

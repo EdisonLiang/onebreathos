@@ -1,5 +1,6 @@
 import { Notice, Plugin, WorkspaceLeaf } from 'obsidian'
 import { syncLocaleFromObsidian, t } from './i18n'
+import { migratePlaintextSecrets } from './secretMigration'
 import {
   DiveLocationMapModal,
   LessonCardModal,
@@ -227,6 +228,12 @@ export default class FreedivingOsPlugin extends Plugin {
 
     await this.bootstrapVault()
     await this.refreshFromVault()
+
+    // 明文密钥搬进 macOS 钥匙串（配置里只留 keychain:// 引用）
+    void migratePlaintextSecrets(this).then((r) => {
+      if (r.migrated > 0) new Notice(r.note)
+      else if (r.skipped > 0) new Notice(r.note)
+    })
 
     this.addRibbonIcon('home', t('brandFull'), () => {
       void this.activateViews()

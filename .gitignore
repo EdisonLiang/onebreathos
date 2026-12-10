@@ -3,8 +3,13 @@ dist/
 *.log
 .DS_Store
 
+# 历史快照（真实历史已在 .git 里，本文件只是可移植备份，不进版本控制）
+initial-history.bundle
+initial-history.bundle.lock
+
 # 沙箱探测残留（工作区外无法删除，先忽略以免误提交）
 .probe*
 .p1
 .p3
 .d1/
+.d5/

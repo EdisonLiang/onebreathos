@@ -3,6 +3,13 @@ import { t } from './i18n'
 import type FreedivingOsPlugin from './main'
 import type { McpSessionState } from './mcpRuntime'
 import {
+  formatKeychainRef,
+  isKeychainRef,
+  isStorableHeader,
+  keychainSupported,
+  writeKeychainItem,
+} from './keychain'
+import {
   emptyMcpServer,
   mcpHeadersFromText,
   mcpHeadersToText,
@@ -24,14 +31,17 @@ function summaryLine(server: McpServerConfig): string {
     headerKeys.length > 0
       ? ` · ${t('mcp.summaryHeaders', { n: headerKeys.length })}`
       : ''
+  const locked = Object.values(server.headers || {}).filter(isKeychainRef).length
+  const lockMark =
+    locked > 0 ? ` · ${t('mcp.summaryKeychain', { n: locked })}` : ''
   if (server.transport === 'stdio') {
     const cmd = [server.command, ...server.args].filter(Boolean).join(' ')
-    return `${on} · ${t('mcp.summaryStdio', { cmd: cmd || '—' })}${hdr}`
+    return `${on} · ${t('mcp.summaryStdio', { cmd: cmd || '—' })}${hdr}${lockMark}`
   }
   return `${on} · ${t('mcp.summaryUrl', {
     transport: server.transport.toUpperCase(),
     url: server.url || '—',
-  })}${hdr}`
+  })}${hdr}${lockMark}`
 }
 
 function statusLabel(st: McpSessionState): string {
@@ -211,6 +221,10 @@ export function renderMcpServersPanel(
 export class McpServerEditModal extends Modal {
   private draft: McpServerConfig
   private isEdit: boolean
+  /** 请求头输入框 —— 存钥匙串后要回写引用 */
+  private headersArea?: HTMLTextAreaElement
+  /** 钥匙串服务名（默认用服务器 id，改显示名不影响） */
+  private keychainService: string
 
   constructor(
     private plugin: FreedivingOsPlugin,
@@ -226,6 +240,7 @@ export class McpServerEditModal extends Modal {
           headers: { ...(existing.headers || {}) },
         }
       : emptyMcpServer()
+    this.keychainService = this.draft.id
   }
 
   onOpen() {
@@ -310,10 +325,30 @@ export class McpServerEditModal extends Modal {
           ta.setValue(mcpHeadersToText(this.draft.headers || {}))
           ta.inputEl.rows = 3
           ta.inputEl.addClass('fo-mcp-headers-input')
+          this.headersArea = ta.inputEl
           ta.onChange((v) => {
             this.draft.headers = mcpHeadersFromText(v)
           })
         })
+
+      new Setting(form)
+        .setName(t('mcp.keychain'))
+        .setDesc(t('mcp.keychainHint'))
+        .addText((inp) => {
+          inp
+            .setPlaceholder(t('mcp.keychainServicePh'))
+            .setValue(this.keychainService)
+          inp.onChange((v) => {
+            this.keychainService = v
+          })
+        })
+        .addButton((b) =>
+          b
+            .setButtonText(t('mcp.keychainStore'))
+            .onClick(async () => {
+              await this.storeHeadersInKeychain()
+            }),
+        )
     }
 
     const actions = root.createDiv({ cls: 'fo-mcp-form-actions' })
@@ -327,6 +362,53 @@ export class McpServerEditModal extends Modal {
           .setCta()
           .onClick(() => void this.save()),
       )
+  }
+
+  /**
+   * 把请求头里的明文值搬进 macOS 钥匙串，输入框回写成 keychain:// 引用。
+   * 已经是指引的不动；Accept / Content-Type 这类不值得进钥匙串。
+   */
+  private async storeHeadersInKeychain() {
+    const area = this.headersArea
+    if (!area) return
+
+    if (!keychainSupported()) {
+      new Notice(t('mcp.keychainUnsupported'))
+      return
+    }
+
+    const service = (this.keychainService || this.draft.id).trim()
+    if (!service) {
+      new Notice(t('mcp.keychainServiceRequired'))
+      return
+    }
+
+    const headers = mcpHeadersFromText(area.value)
+    const targets = Object.entries(headers).filter(([name, value]) =>
+      isStorableHeader(name, value),
+    )
+    if (!targets.length) {
+      new Notice(t('mcp.keychainNothing'))
+      return
+    }
+
+    let ok = 0
+    let lastErr = ''
+    for (const [name, value] of targets) {
+      try {
+        writeKeychainItem(service, name, value)
+        headers[name] = formatKeychainRef(service, name)
+        ok += 1
+      } catch (e) {
+        lastErr = e instanceof Error ? e.message : String(e)
+      }
+    }
+
+    area.value = mcpHeadersToText(headers)
+    this.draft.headers = headers
+
+    if (ok > 0) new Notice(t('mcp.keychainStored', { n: ok }))
+    if (lastErr) new Notice(t('mcp.keychainFailed', { err: lastErr }))
   }
 
   private async save() {
