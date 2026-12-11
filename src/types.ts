@@ -1,4 +1,9 @@
 export const FO_SCHEMA = 'freediving-os-v1'
+/**
+ * 契约版本号。改 frontmatter 语义时这里 +1，并在 scripts/migrate-vault.mjs
+ * 里补对应迁移 —— 读端会拒绝比它更新的笔记（见 src/schema.ts）。
+ */
+export const FO_SCHEMA_VERSION = 1
 
 export type Room =
   | 'home'
@@ -14,7 +19,7 @@ export type Room =
   | 'planet'
   | 'ability'
 
-/** 语宙 binder tabs: 总览 / 当前项目 / 全部文件 */
+/** 一息 binder tabs: 总览 / 当前项目 / 全部文件 */
 export type SidebarTab = 'overview' | 'current' | 'files'
 
 export const PROJECT_TYPES = [
@@ -120,7 +125,7 @@ export type FoCapability = {
   path: string
 }
 
-/** 语宙 themeDesk — 叠纸 / 浮岛 / 中缝 / 关闭 */
+/** 一息 themeDesk — 叠纸 / 浮岛 / 中缝 / 关闭 */
 export type ThemeDesk = 'stack' | 'island' | 'seam' | 'off'
 
 /** Visual skin — warm paper default, optional parchment epic. */
@@ -130,7 +135,7 @@ export type ThemeSkin = 'default' | 'parchment'
 export type DiveProfileEngine = 'chartjs'
 
 /**
- * Local profile + 语宙-mirrored settings chrome.
+ * Local profile + 一息-mirrored settings chrome.
  * Writing-domain keys mapped to Freediving (日志 / 专注舱).
  */
 export type PluginData = {
@@ -143,33 +148,33 @@ export type PluginData = {
   sidebarCollapsed: boolean
   sidebarTab: SidebarTab
   room: Room
-  /** 语宙: openHomeOnStartup */
+  /** 一息: openHomeOnStartup */
   openHomeOnStartup: boolean
-  /** 语宙: openBinderOnStartup → open sidebar leaf */
+  /** 一息: openBinderOnStartup → open sidebar leaf */
   openBinderOnStartup: boolean
-  /** 语宙: nativeExplorerEnabled */
+  /** 一息: nativeExplorerEnabled */
   nativeExplorerEnabled: boolean
-  /** 语宙: themeDensity */
+  /** 一息: themeDensity */
   themeDensity: 'comfortable' | 'compact'
-  /** 语宙: themeEnabled — 一息全局主题 */
+  /** 一息: themeEnabled — 一息全局主题 */
   themeEnabled: boolean
   /** Appearance skin: 默认 warm paper | 羊皮纸 parchment epic */
   themeSkin: ThemeSkin
-  /** 语宙: themeDesk — 叠纸 / 浮岛 / 中缝 / 关闭 */
+  /** 一息: themeDesk — 叠纸 / 浮岛 / 中缝 / 关闭 */
   themeDesk: ThemeDesk
-  /** 语宙: paperLines — 背景横线 */
+  /** 一息: paperLines — 背景横线 */
   paperLines: boolean
-  /** 语宙: motionEffects — 动态效果 */
+  /** 一息: motionEffects — 动态效果 */
   motionEffects: boolean
-  /** 语宙: coverEnabled — Markdown 封面 */
+  /** 一息: coverEnabled — Markdown 封面 */
   coverEnabled: boolean
-  /** 语宙: immersiveWritingEnabled → 专注舱 */
+  /** 一息: immersiveWritingEnabled → 专注舱 */
   immersiveCabinEnabled: boolean
-  /** 语宙: aiEnabled */
+  /** 一息: aiEnabled */
   aiEnabled: boolean
   /** MCP servers configured in 一息·OS settings (persisted). */
   mcpServers: McpServerConfig[]
-  /** 语宙: updateNotify */
+  /** 一息: updateNotify */
   updateNotify: boolean
   /** Optional remote update feed JSON URL */
   updateFeedUrl: string
@@ -178,6 +183,27 @@ export type PluginData = {
   settingsPage: SettingsPageId
   /** Dive depth/time profile renderer (persisted preference). */
   diveProfileEngine: DiveProfileEngine
+  /**
+   * 使用授权记录。激活码本身**不在这里** —— 只存密钥存储里的引用
+   * （`obsidian-secret://…` / `keychain://…`）。
+   * 记录会随 vault 同步，所以它只用来记「这台设备上一次验证成功是什么时候」。
+   */
+  license: FoLicenseRecord | null
+}
+
+/** 授权记录（不含激活码明文）。 */
+export type FoLicenseRecord = {
+  /** 最近一次验证成功的时间（epoch ms）。离线宽限期从它起算。 */
+  verifiedAt: number
+  /** 用户填写的 MCP 端点（激活时用来握手）。 */
+  endpoint: string
+  /** 激活码在密钥存储里的引用。 */
+  keyRef: string
+  /**
+   * 服务端明确拒绝过激活码的时间（401/403）。
+   * 有值就说明码已经被吊销 —— 哪怕还在宽限期内也不给写。
+   */
+  rejectedAt?: number
 }
 
 /** MCP server transport — stdio (command) or remote URL (sse/http). */
@@ -198,7 +224,7 @@ export type McpServerConfig = {
   headers: Record<string, string>
 }
 
-/** 语宙 PluginSettingTab pages — 写作→日志; no 校对. + MCP */
+/** 一息 PluginSettingTab pages — 写作→日志; no 校对. + MCP */
 export type SettingsPageId =
   | 'general'
   | 'appearance'
@@ -227,7 +253,9 @@ export function emptyMcpServer(): McpServerConfig {
     id: newMcpServerId(),
     name: '',
     enabled: true,
-    transport: 'stdio',
+    // 新建默认走 HTTP：请求头 / 钥匙串那栏只在这个分支出现。
+    // 默认 stdio 的话，"填密钥"的弹窗里根本没有那两栏。
+    transport: 'http',
     url: '',
     command: '',
     args: [],
@@ -269,7 +297,7 @@ function asMcpHeaders(raw: unknown): Record<string, string> {
   return out
 }
 
-/** Sidebar label under「一息第三方插件」— mirrors 语宙「语宙writing」. */
+/** Sidebar label under「一息第三方插件」. */
 export const SETTINGS_NAV_LABEL = '一息freediving'
 export const SETTINGS_NAV_GROUP = '一息第三方插件'
 
@@ -312,7 +340,9 @@ export function roomInNav(
 export function defaultPluginData(): PluginData {
   return {
     version: 4,
-    displayName: 'Edison',
+    // 空 = 还没设置。不要在默认值里写死某个人的名字 —— 新用户的库里
+    // 不该出现维护者的个人信息。
+    displayName: '',
     theme: 'day',
     locale: 'zh',
     activeProjectId: null,
@@ -338,6 +368,7 @@ export function defaultPluginData(): PluginData {
     updateAvailable: null,
     settingsPage: 'general',
     diveProfileEngine: 'chartjs',
+    license: null,
   }
 }
 
@@ -398,7 +429,7 @@ function asSettingsPage(v: unknown): SettingsPageId {
   return 'general'
 }
 
-/** Migrate older plugin data shapes → single-user v4 + 语宙 settings keys. */
+/** Migrate older plugin data shapes → single-user v4 + 一息 settings keys. */
 export function migratePluginData(raw: unknown): PluginData {
   const base = defaultPluginData()
   if (!raw || typeof raw !== 'object') return base
@@ -482,6 +513,23 @@ export function migratePluginData(raw: unknown): PluginData {
     })(),
     settingsPage: asSettingsPage(r.settingsPage),
     diveProfileEngine: 'chartjs',
+    license: (() => {
+      const l = r.license as PluginData['license']
+      if (!l || typeof l !== 'object') return null
+      const verifiedAt =
+        typeof l.verifiedAt === 'number' && Number.isFinite(l.verifiedAt)
+          ? l.verifiedAt
+          : 0
+      const endpoint = typeof l.endpoint === 'string' ? l.endpoint.trim() : ''
+      const keyRef = typeof l.keyRef === 'string' ? l.keyRef.trim() : ''
+      // 三者缺一就不是一条可用记录 —— 当作没激活过。
+      if (!verifiedAt || !endpoint || !keyRef) return null
+      const rejectedAt =
+        typeof l.rejectedAt === 'number' && Number.isFinite(l.rejectedAt)
+          ? l.rejectedAt
+          : undefined
+      return { verifiedAt, endpoint, keyRef, ...(rejectedAt ? { rejectedAt } : {}) }
+    })(),
     version: 4,
   }
 }

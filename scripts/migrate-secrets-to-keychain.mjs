@@ -10,6 +10,11 @@
  * 密钥不会出现在终端输出、命令历史或聊天记录里 —— 它从 data.json 读进来，
  * 直接交给 `security` 子进程，不回显。
  *
+ * 注意：插件现在的首选后端是 **Obsidian 自带钥匙串**（设置 → 钥匙串）。
+ * 这个脚本跑在 Obsidian 之外，拿不到 `app.secretStorage`，只能写 macOS 钥匙串；
+ * 写完的 `keychain://` 引用插件照样能读，下次插件启动时会自动升级成
+ * `obsidian-secret://`（见 `src/secretMigration.ts`）。
+ *
  * 用法：
  *   node scripts/migrate-secrets-to-keychain.mjs [--dry]
  */

@@ -31,6 +31,7 @@ import {
   type FoLeafletMap,
 } from './leafletBoot'
 import { renderMcpServersPanel } from './mcpSettingsUi'
+import { renderLicensePanel } from './licenseUi'
 import type { FoFeeling } from './types'
 import {
   PROJECT_TYPES,
@@ -191,6 +192,7 @@ export class LessonCardModal extends Modal {
           active,
           existing,
         )
+        if (!file) return
         await this.plugin.refreshFromVault()
         this.plugin.data.activeSessionId =
           this.plugin.sessions.find((s) => s.path === file.path)?.id ??
@@ -306,6 +308,7 @@ export class LessonCardModal extends Modal {
         blurb: this.draftBlurb,
         cards: this.draftCards,
       })
+      if (!file) return
       new Notice(`已保存：${file.basename}`)
       this.templates = loadTemplates(this.app)
       this.selectedId =
@@ -414,6 +417,7 @@ export class ProjectModal extends Modal {
               project_type: this.projectType,
               start_flow: this.startFlow,
             })
+            if (!project) return
             await this.plugin.refreshFromVault()
             this.plugin.data.activeProjectId = project.id
             await this.plugin.saveSettings()
@@ -804,7 +808,7 @@ export class FeelingHatchModal extends Modal {
   }
 }
 
-/* ---------- Settings modal — mirrors 语宙 page tabs (quick access) ---------- */
+/* ---------- Settings modal — mirrors 一息 page tabs (quick access) ---------- */
 
 export class SettingsModal extends Modal {
   constructor(private plugin: FreedivingOsPlugin) {
@@ -815,7 +819,9 @@ export class SettingsModal extends Modal {
     const { contentEl, modalEl } = this
     contentEl.empty()
     modalEl.addClass('fo-settings-modal')
-    contentEl.addClass('fo-simple-modal fo-plugin-settings-panel')
+    // Obsidian 的 addClass 不按空格拆 —— 多类名必须分开加
+    contentEl.addClass('fo-simple-modal')
+    contentEl.addClass('fo-plugin-settings-panel')
     contentEl.createEl('h2', { text: t('brandFull') })
     contentEl.createEl('p', {
       cls: 'fo-lede',
@@ -847,10 +853,11 @@ export class SettingsModal extends Modal {
     const panel = contentEl.createDiv({ cls: 'fo-settings-page' })
     if (d.settingsPage === 'general') {
       panel.createEl('h3', { text: '启动与数据' })
-      new Setting(panel).setName('显示名').addText((t) => {
-        t.setValue(d.displayName)
-        t.onChange(async (v) => {
-          d.displayName = v.trim() || 'Edison'
+      new Setting(panel).setName('显示名').addText((t2) => {
+        t2.setValue(d.displayName)
+        t2.setPlaceholder(t('brand'))
+        t2.onChange(async (v) => {
+          d.displayName = v.trim()
           await this.plugin.saveSettings()
           this.plugin.rerenderOs()
         })
@@ -949,11 +956,7 @@ export class SettingsModal extends Modal {
     } else if (d.settingsPage === 'mcp') {
       renderMcpServersPanel(panel, this.plugin, () => this.onOpen())
     } else if (d.settingsPage === 'license') {
-      panel.createEl('h3', { text: '授权' })
-      panel.createEl('p', {
-        cls: 'fo-lede',
-        text: '本机可用 · 无需激活码。',
-      })
+      renderLicensePanel(panel, this.plugin, () => this.onOpen())
     } else {
       panel.createEl('h3', { text: '版本更新' })
       const banner = panel.createDiv({ cls: 'fo-update-banner' })
@@ -1320,6 +1323,7 @@ export class DiveLocationMapModal extends Modal {
         lat: this.pickLat,
         lon: this.pickLon,
       })
+      if (!located) return
       this.patchPluginDive(located)
       this.onSaved(located)
 
@@ -1331,6 +1335,7 @@ export class DiveLocationMapModal extends Modal {
           lat: this.pickLat,
           lon: this.pickLon,
         })
+        if (!located) return
         this.patchPluginDive(located)
         this.onSaved(located)
       }

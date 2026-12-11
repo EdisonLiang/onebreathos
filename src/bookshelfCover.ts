@@ -1,6 +1,7 @@
 import type { App, TFile } from 'obsidian'
 import ePub from 'epubjs'
 import { FOLDERS, sanitizeFileName } from './paths'
+import { licenseGate } from './license'
 
 const COVERS = `${FOLDERS.bookshelf}/封面`
 
@@ -21,6 +22,7 @@ export async function extractEpubCoverToVault(
   epubPath: string,
   title: string,
 ): Promise<string | null> {
+  if (!licenseGate('extractCover')) return null
   const file = app.vault.getAbstractFileByPath(epubPath)
   if (!file || !('extension' in file)) return null
   try {
@@ -67,6 +69,7 @@ export async function ensureShelfCover(
   title: string,
   coverFile: string | null,
 ): Promise<string | null> {
+  if (!licenseGate('ensureCover')) return null
   if (coverFile && app.vault.getAbstractFileByPath(coverFile)) return coverFile
   if (!sourceFile || (format || '').toLowerCase() !== 'epub') return coverFile
   const path = await extractEpubCoverToVault(app, sourceFile, title)

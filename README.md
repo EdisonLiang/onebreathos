@@ -6,15 +6,21 @@
 
 底层数据契约：`fo_schema: freediving-os-v1` + `fo_type` + `fo_id`，见 `src/types.ts`。
 
+**契约闸门**：`fo_schema` 不只是写出去的标记，读端也会验。`src/schema.ts` 把 frontmatter 分成
+三种状态 —— `current`（当前版本，正常读）、`legacy`（没有 `fo_schema` 的旧笔记，照读不误）、
+`future`（比当前版本新，**一律跳过**，绝不按旧语义硬解）。所以下次改 frontmatter 语义时，
+把 `FO_SCHEMA_VERSION` +1 并补迁移，老数据不会被新代码误读成新语义。
+
 ## 仓库结构
 
 ```
-src/                  插件源码（35 个 .ts，约 26k 行）
+src/                  插件源码（40 个 .ts，约 26.6k 行）
   main.ts             插件入口：注册 View / SettingTab / 房间
   types.ts            数据契约（FoProject / FoSession / FoFeeling …）
+  schema.ts           frontmatter 契约闸门：版本解析 + 读端过滤
   paths.ts            vault 目录常量 —— 改目录名从这里开始
   notes.ts            所有 Markdown 读写与 frontmatter 读写
-  view.ts             11 个房间的渲染（最大文件）
+  view.ts             12 个房间的渲染（最大文件）
   dictMcp.ts          DiveBuddy 词典 MCP 客户端
   bookshelfReader.ts  epubjs 阅读器 + 划线注释
   diveLog.ts          FIT / UDDF 解析 + 剖面图
@@ -22,6 +28,7 @@ src/                  插件源码（35 个 .ts，约 26k 行）
 demo/                 puppeteer 截图脚本（开发用，不参与构建）
 scripts/
   install-to-vault.mjs  把构建产物装进 vault 的插件目录
+  migrate-vault.mjs     vault 数据迁移（幂等，默认 dry-run）
 vendor/               第三方许可证（JSZip MIT / epub.js BSD-2）
 styles.css            手写样式（Obsidian 自动注入，不参与构建）
 ```
@@ -30,15 +37,18 @@ styles.css            手写样式（Obsidian 自动注入，不参与构建）
 
 ```bash
 npm install
-npm run build          # → dist/main.js
+npm run build          # → dist/main.js（先过 typecheck 门禁）
 npm run install:vault  # → 装进 vault 的 .obsidian/plugins/freediving-os/
 npm run ship           # build + install
 npm run dev            # esbuild watch
 npm run typecheck      # tsc --noEmit
+npm run verify         # = typecheck，作为门禁单独跑
 ```
 
-> `npm run typecheck` 目前基线是 **20 个既存错误**（`bookshelfReader` 5 / `diveLog` 4 / `dictMcp` 4 / `mcpRuntime` 3 / `notes` 2 / `view` 1 / `cover` 1）。
-> 这些是 esbuild 时代就存在的（esbuild 不做类型检查，所以一直没暴露）。修完就把它当门禁用。
+> **typecheck 现在是门禁**：`npm run build` 会先跑 `prebuild` → typecheck，
+> 有类型错就构建不出来。2026-12 起基线是 **0 个错误**（此前积压 20 个，
+> 其中 6 个正是「类型往前走了、数据没跟上」的契约漂移，已一并修掉）。
+> 别把 `prebuild` 摘掉 —— 那 20 个就是摘掉门禁攒出来的。
 
 ### 装进 vault
 
@@ -52,37 +62,214 @@ npm run typecheck      # tsc --noEmit
 
 装完在 Obsidian 里重载（`Cmd/Ctrl+P` → Reload app）。
 
+### 书架 PDF 的文本抽取
+
+书架导入 PDF 时会抽正文写进笔记。抽取器是**手写的**（不引 pdf.js，避免在 Obsidian 的
+Electron 里塞 worker），只解 content stream、只取文本显示算子里的字符串。
+
+早期版本在整份文件的 latin1 串上扫 `(...)` 字面量 —— 真实 PDF 抽出来 60% 是二进制垃圾。
+而插件自带的 4 个占位 PDF 恰好是最容易解析的那种，所以问题一直没被发现。
+
+现在可以离线验：
+
+```bash
+node scripts/verify-pdf-extract.mjs --sample <文献目录> 40
+# 输出每个 PDF 的「可读字符占比」，<90% 的通常是扫描件（没有文字层，要 OCR）
+```
+
+40 份真实期刊 PDF 的实测：**可读率 ≥90% 的 38/40，中位 99.7%**（修改前：0/40，中位 41.7%）。
+剩下 2 份是没有文字层的扫描件 —— 那种抽不出正文是正常的，导入时会写「未能抽出可读正文，
+原件已存入书架」，而不是把乱码当正文。
+
+### Obsidian 的 `addClass` 不按空格拆
+
+```js
+// Obsidian 的实现（app.js / enhance.js）
+Element.prototype.addClass = function (...e) { this.addClasses(e) }
+Element.prototype.addClasses = function (e) {
+  if (e) for (let t = 0; t < e.length; t++) this.classList.add(e[t])
+}
+```
+
+所以 `el.addClass('a b')` 会把 `'a b'` 整个交给 `classList.add` → **抛
+`InvalidCharacterError`**。要加多个类名就分开写：
+
+```ts
+el.addClass('a')
+el.addClass('b')
+```
+
+**这个坑的杀伤力在于它常常打在 `contentEl.empty()` 之后** —— 弹窗已经被清空，
+然后抛异常，结果就是「弹窗只剩空壳，什么都没有」。本仓库已经在 `bookshelfReader.ts`
+和这两个弹窗上各中过一次。
+
+> 验证方式：把 Obsidian 的 `Modal`/`Setting`/DOM 扩展 mock 一份，在 jsdom 里渲染弹窗，
+> 断言 `contentEl` 有内容。mock 必须照抄 Obsidian 的 `addClass` 行为（不拆空格），
+> 否则会像 2026-12-11 那样**复现不出真 bug**。
+
+### 迁移 vault 里的旧数据
+
+`scripts/migrate-vault.mjs` 修的是「契约往前走了、数据没跟上」那批债：
+
+| 修什么 | 说明 |
+|---|---|
+| 缺 `fo_schema` 的笔记 | 补上 `freediving-os-v1` |
+| 能力点 / 课卡模版缺 `track`、`state_criterion` | 按 `src/abilityPoints.ts` 的种子补齐 |
+| 链接前缀 | `10-能力点` → `20-能力点`、`20-课卡模版` → `30-课卡模版` |
+| `fo_type: lesson_card_session` | 改成 `session`（代码既不写也不读这个类型，那份「今日课卡」在插件里是隐形的） |
+| `app.json` 的新笔记 / 附件目录 | 原先指向不存在的 `30-今日课卡` / `90-附件` |
+| `20-课卡模版/` 孤儿目录 | vault 禁删禁改名，改写成一份废弃说明 |
+
+```bash
+npm run migrate:vault            # 预览（默认 dry-run，不写盘）
+npm run migrate:vault -- --apply  # 真跑
+npm run migrate:vault -- --apply --project proj-demo-aida3
+```
+
+脚本**幂等**：跑第二遍应当报「待改动文件: 0 个」。写盘前会把原文件备份到
+`.migrate-backup/<时间戳>/`。
+
+> vault 在 iCloud 上，**禁止程序删除或改名文件**。所以脚本只改写、不删；
+> 真要清掉 `20-课卡模版/` 这种残留目录，得在 Obsidian 或 Finder 里手动删。
+
 ## 密钥：放钥匙串，不放库里
 
 插件配置跟着 Obsidian 库一起被 iCloud 同步 —— 明文密钥写进 `data.json` 等于躺在云端。
 
-所以请求头的值可以写成 **`keychain://<service>/<account>`** 引用，真实密钥留在 macOS 登录钥匙串，插件在**连接那一刻**才用 `security find-generic-password -w` 取出来：
+所以请求头的值不写明文，只写**引用**，真实密钥留在钥匙串里，插件在**连接那一刻**才取出来。
+
+### 后端优先级
+
+| 顺序 | 后端 | 引用格式 | 说明 |
+|---|---|---|---|
+| 1 | **Obsidian 自带钥匙串**（设置 → 钥匙串） | `obsidian-secret://<id>` | 首选。`app.secretStorage`（Obsidian 1.11.4+）桌面端走 Electron `safeStorage`：macOS 钥匙串 / Windows DPAPI / Linux libsecret 加密，密文落在 Obsidian 的**应用级**存储里，**不在 vault 内** → 不会被 iCloud / Obsidian Sync 带走。 |
+| 2 | macOS 登录钥匙串 | `keychain://<service>/<account>` | 回落后端，只有 Obsidian 版本太老（< 1.11.4）时才用。`security find-generic-password -w` 取值。 |
+| 3 | 无 | — | 都没有就只剩明文，UI 会明说。 |
+
+两种引用都能读 —— 老配置里的 `keychain://` 不会因为升级就失效。
 
 ```
-data.json:  "Authorization": "keychain://divebuddy-f110ab66/Authorization"
-钥匙串:     service=divebuddy-f110ab66  account=Authorization  value=Bearer mcp_…
+data.json:  "Authorization": "obsidian-secret://freediving-os-<服务器前缀>-authorization"
+Obsidian:   设置 → 钥匙串 → id = freediving-os-<服务器前缀>-authorization
 ```
-
-读取时密钥只出现在子进程 stdout，不进 argv、不落盘、不进日志。
 
 ### 三种搬法
 
 | 方式 | 怎么做 |
 |---|---|
-| **命令行**（推荐） | `npm run secrets:keychain` —— 扫描 `data.json` 里的明文密钥，写进钥匙串，再把配置改成引用。密钥全程不回显。 |
 | **插件设置** | MCP 服务器编辑弹窗 → 「存入钥匙串」按钮，把当前请求头的明文值搬进去，输入框自动回写成引用。 |
-| **自动迁移** | 插件启动时扫一遍，发现明显是密钥的明文值就自己搬走；搬不动（钥匙串锁了 / 没授权）就保持原样，不阻断启动。 |
+| **自动迁移** | 插件启动时扫一遍：明文密钥自动搬走；旧的 `keychain://` 引用会升级成 `obsidian-secret://`（读不到旧的就保留原样，不阻断启动）。 |
+| **命令行** | `npm run secrets:keychain` —— 扫描 `data.json` 里的明文密钥，写进 macOS 钥匙串，再把配置改成引用。密钥全程不回显。脚本跑在 Obsidian 之外，只能写这个回落后端；插件下次启动会把 `keychain://` 升级成 `obsidian-secret://`。 |
 
-### 手动写一条钥匙串项
+> 升级成 `obsidian-secret://` 后，macOS 钥匙串里的旧条目**不会自动删**（留着当回退保险，
+> 也避免写盘失败时两边都没了）。确认新引用能连上之后，可以在「钥匙串访问」里手动清掉。
+
+### id 规则
+
+Obsidian 的 secret id 必须匹配 `^[a-z0-9-]+$` 且不超过 64 字符。插件统一用
+`freediving-os-<标识前缀>-<请求头名>`，前缀默认取 MCP 服务器的 `id`（不是显示名，改名字不会让引用失效）。
+手动「存入钥匙串」和启动时自动迁移算出来的 id 一致，所以不会写出两套。
+
+### 手动写一条（只对回落后端有意义）
 
 ```bash
 security add-generic-password -U -s <service> -a <account> -w '<值>'
 security find-generic-password -s <service> -a <account> -w   # 读回来验证
 ```
 
-> `security` 不支持从 stdin 取密码，写入那一刻密钥会短暂出现在 argv 里 —— 这是工具本身的限制。读取没有这个问题。
+> `security` 只认三种密码输入：`-w <密码>`（argv）、`-X <十六进制>`（argv）、交互式 TTY 提示 ——
+> 没有从 stdin 读的口子（见 `security add-generic-password -h`）。所以走这条路时，
+> 写入那一刻密钥会短暂出现在 argv 里。读取没有这个问题。这也是为什么首选 Obsidian 自带的钥匙串。
 
-**注意**：service 名用 MCP 服务器的 `id`（不是显示名），改名字不会让引用失效。
+### 移动端
+
+移动端 Obsidian 的自带钥匙串**不加密**（官方把 JSON 明文放进应用自己的 kv 存储）。
+好在它设备本地、不随 vault 同步，比明文写进 `data.json`（会跟着 iCloud 走）仍然安全一档。
+插件在移动端照常可用，只是拿不到桌面端那套 OS 级加密。
+
+## 使用授权
+
+插件是**全功能锁**：没激活时是**只读演示** —— 内容都能看，新建和修改一律拦住。
+
+### 怎么激活
+
+设置 → 一息·OS → 授权（或插件内设置弹窗的「授权」页）：
+
+1. 填 **MCP 端点** —— 用来验证激活码的那个地址。**插件里不写死任何服务地址**，
+   你填什么就验什么。
+2. 填 **激活码**（DiveBuddy token）。
+3. 点「激活」。
+
+验证方式是一次 MCP `initialize` 握手。判定「有效」要**两条同时成立**：
+
+- HTTP 2xx；
+- 响应里能解析出 JSON-RPC 的 `result`。
+
+只看状态码是不够的 —— 站点根路径也会回 200 HTML，那不是 MCP 端点，会被判成
+「这个地址不是 MCP 响应」。
+
+激活码存进**钥匙串**（Obsidian 自带钥匙串优先，macOS 钥匙串回落），
+`data.json` 里只留引用，所以它不会跟着 vault 同步。
+钥匙串里存的是**原始 token**，不带 `Bearer ` 前缀 —— 认证方案在发送时后台拼。
+
+### 离线宽限 30 天
+
+验证成功后，**完全离线也能用满 30 天**。插件每 24 小时静默复验一次；
+一旦联网验证成功，宽限期重新起算。
+
+- 超过 30 天没有成功复验 → 降级成只读，联网复验成功后自动恢复。
+- 服务端明确拒绝（401/403）→ 立刻降级，不等宽限期走完。
+- 网络不通、端点 5xx → **不降级**，宽限期内照常可用（这就是宽限的意义）。
+
+### 状态机
+
+| 状态 | 含义 | 能不能写 |
+|---|---|---|
+| `unlicensed` | 从未激活，或这台设备上找不到激活码 | 不能 |
+| `checking` | 正在验证 | 不能（验证中） |
+| `active` | 已激活，在宽限期内 | 能 |
+| `expired` | 宽限期已过 | 不能 |
+| `invalid` | 服务端拒绝了激活码 | 不能 |
+| `error` | 验证过程出错（网络等） | 看宽限期 |
+
+### 种子豁免
+
+首次启动写入的示范内容（示范工程、能力点模板、锦囊种子）**不受授权限制** ——
+不然新用户打开插件看到的是空库，不是「只读演示」。种子写在
+`internalWrite(...)` 上下文里，闸门会放行。
+
+### 边界（别把它当 DRM）
+
+这是**客户端软闸门**，不是防篡改 DRM：
+
+- 插件产物是明文 JS，`data.json` 也在 vault 里，用户都能改；
+- 真正强制的授权得由服务端在业务接口上校验，那已经超出插件的范围。
+
+它的定位是**引导诚实用户走激活流程**，不是拦住决心绕过的人。
+
+## 网络请求
+
+插件**不自带任何服务地址**。它会通信的对象只有下面这些：
+
+| 域名 | 用途 | 什么时候 |
+|---|---|---|
+| `archive-api.open-meteo.com` | 历史天气（Open-Meteo） | 用户保存潜水地点后 |
+| `geocoding-api.open-meteo.com` | 地名反查 | 同上 |
+| `marine-api.open-meteo.com` | 海况（海温 / 浪高） | 同上 |
+| `nominatim.openstreetmap.org` | 地点名反查坐标 | 用户在潜水日志里填地点 |
+| `{s}.tile.openstreetmap.org` | 底图瓦片 | 打开潜水地点地图 |
+| `unpkg.com` | Leaflet 图标资源 | 渲染地图标记时 |
+
+**MCP 端点不在上表里** —— 它由**用户自己填**（设置 → 一息·OS → MCP），插件只连用户填的那个地址。
+
+**授权握手同理**：只打用户在授权页填的那个端点。插件里没有写死任何服务地址
+（`npm run preflight` 有一道硬门槛专门查这件事，`npm run preflight` 还会把这份清单打出来）。
+
+不外传的东西：
+
+- **不上传任何 vault 内容**。读笔记、训练记录、潜水日志全在本机。
+- **密钥只在本机钥匙串**（见下一节），不发往任何服务器 —— 除了用它去连用户自己指定的 MCP 端点。
+- 天气 / 地名查询只带经纬度，不带笔记内容、不带项目名。
 
 ## 分发
 
@@ -100,7 +287,7 @@ npm run build && npm run package:release
 对方怎么装：
 
 1. 解压到 `<他的库>/.obsidian/plugins/freediving-os/`
-2. 设置 → 第三方插件 → 关闭安全模式 → 启用 **OneBreath·OS**
+2. 设置 → 第三方插件 → 关闭安全模式 → 启用 **OneBreath OS**
 3. 命令面板执行 **Open OneBreath·OS**
 
 ### 给一群人用（BRAT）
@@ -110,31 +297,78 @@ npm run build && npm run package:release
 3. `manifest.json` 加一行 `"betaUrl": "<release 里 zip 的直链>"`
 4. 对方装 [BRAT](https://github.com/TomLining/obsidian-brat) 插件 → 添加你的仓库 → Install
 
-### 上社区插件（obsidian.md）
+### 上社区插件目录（community.obsidian.md）
 
-仓库得满足社区规范：
+> 2026 年起入口已经换成 **community.obsidian.md** —— 不再是给 `obsidianmd/obsidian-releases` 提 PR。
+> 下面按现行流程写。
 
-- 仓库根目录要有 **`main.js`（构建产物要提交）**、`manifest.json`、`styles.css`
-- `versions.json`：版本 → `minAppVersion` 映射
-- `LICENSE`（OSI 认可，MIT 最常见）
-- README 说清楚插件做什么、怎么用
-- GitHub Release 附上 `main.js` + `manifest.json`
-- 然后往 [obsidian-releases](https://github.com/obsidianmd/obsidian-releases) 提 PR
+#### 仓库根目录要有的东西
 
-审核要几天到几周。
+| 文件 | 说明 |
+|---|---|
+| `README.md` | 社区目录会摘一段展示，相对路径的图片会自动按仓库解析 |
+| `LICENSE` | OSI 认可的开源协议，MIT 最常见 |
+| `manifest.json` | 描述插件；目录读的是**默认分支 HEAD** 的这一份 |
+| `versions.json` | `版本 → minAppVersion` 映射，旧版 Obsidian 装不了最新版时用它回退 |
 
-> 当前的构建产物在 `dist/main.js`。上社区前把 `esbuild.config.mjs` 的 `outfile` 改回 `'main.js'`，或把 `dist/main.js` 复制到仓库根再提交。
+**构建产物不用提交** —— 安装时是从 GitHub Release 拉的。
+
+#### manifest 的硬规矩（踩了会被直接拒）
+
+- `id`：只能用小写字母、数字、连字符；不能含 `obsidian`；不能以 `plugin` 结尾
+- `name`：**只用 Basic Latin**，不能有特殊符号或 emoji（所以是 `OneBreath OS`，不是 `OneBreath·OS`）
+- `description`：≤250 字符、**以英文句号 `.` 结尾**、不要出现 "This is a plugin"、避免特殊符号
+- `author`：要和仓库 owner 对得上
+- `isDesktopOnly`：用了 `fs` / `child_process` 等 Node API 就**必须**是 `true`
+- 命令 id 不要重复插件 id —— Obsidian 会自动加前缀
+
+跑 `npm run preflight` 可以把上面这些机械核对一遍。
+
+#### 发布步骤
+
+```bash
+npm run preflight      # 1. 先过预检，硬门槛全绿再往下走
+npm run ship           # 2. 构建 + 装进自己的 vault
+npm run release:assets # 3. 把 main.js / manifest.json / styles.css 收集到 dist/release-<version>/
+```
+
+然后：
+
+```bash
+git add -A
+git commit -m "release <version>"
+git tag <version>          # tag 必须与 manifest.version 完全一致，不带 v
+git push origin main
+git push origin <version>
+```
+
+去 <https://github.com/你的账号/仓库名/releases/new> 建 Release：
+
+- Tag 填 `<version>`，Title 随便
+- **拖三个独立文件**进去：`main.js` / `manifest.json` / `styles.css`（zip 不能替代）
+
+最后到 <https://community.obsidian.md>：
+
+1. 用 Obsidian 账号登录
+2. 绑定 GitHub 账号（目录靠这个验证仓库归属）
+3. Add your plugin，填 `id` / `name` / `description` / `author` / `repo`
+
+自动审核会给出待修项，改完发新版本 release 即可，不用重开 PR。
 
 ### 分发前要知道的
 
 - **首次启用会在对方的库里生成一套初始内容**：8 个能力点、均衡闸门日课卡模版、能力画像、词典/锦囊，以及一个「AIDA3 示范课」示例项目（`proj-demo-aida3`）。示例项目是想留着当上手示例，还是改成可选，看你。
-- **MCP 端点是私人的**：`kb.divebuddy.fun/mcp/<uuid>` 是你那个工作区。别人拿到插件没有这个端点，得自己在插件设置里配（或者给一个公共端点）。
-- `isDesktopOnly: false` 保持不变 —— 钥匙串功能只 macOS 有，但插件在移动端照常能用（只是没有钥匙串）。
-- `author` 字段现在是 `Freediving OS`，上社区前建议改成真人名。
+- **MCP 端点要自己配，插件不预置任何端点**：发布产物里不写死维护者的私有工作区，
+  新用户的库里也不会凭空多出一台指向别人服务器的 MCP 配置。到 设置 → MCP → 添加 里
+  填你自己的地址与密钥即可。插件会自动挑出「知识库那一台」—— id 或名称里含
+  `divebuddy` / `dive` / `知识库` / `词典` 的优先，否则取第一台启用的 http / sse 服务器；
+  一台都没有就全程离线，用本地种子词典。
+- `isDesktopOnly: true` —— 代码用了 `child_process`（stdio 传输的 MCP 服务器）和 `fs`（macOS 钥匙串回落），官方要求这种情况必须声明为桌面端。移动端用户装不了。
+- `author` 写的是 `Edison Leung`；`authorUrl` 是可选字段，等你的 GitHub 账号定了再补。
 
 ## 启用插件
 
-在 vault「一息OS」里：设置 → 社区插件 → 启用 **OneBreath·OS**，再执行命令 **Open OneBreath·OS**。
+在 vault「一息OS」里：设置 → 社区插件 → 启用 **OneBreath OS**，再执行命令 **Open OneBreath·OS**。
 
 ## 发版习惯
 
@@ -146,6 +380,6 @@ npm run build && npm run package:release
 2. `package.json` 的 `version` 保持同步
 3. `update-feed.json` 同步到同一个真实版本号（不要提前）
 4. `npm run ship`
-5. 确认 设置 → OneBreath·OS → 更新 → **已安装版本** 显示新号
+5. 确认 设置 → OneBreath OS → 更新 → **已安装版本** 显示新号
 
-Current: **0.5.109** · `update-feed.json` 的 version 必须与已安装的 `manifest.version` 一致；只有真正更新的 feed 才会提示。
+Current: **0.5.114** · `update-feed.json` 的 version 必须与已安装的 `manifest.version` 一致；只有真正更新的 feed 才会提示。

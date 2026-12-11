@@ -7,6 +7,7 @@ import {
   t,
 } from './i18n'
 import { renderMcpServersPanel } from './mcpSettingsUi'
+import { renderLicensePanel } from './licenseUi'
 import {
   SETTINGS_PAGES,
   type SettingsPageId,
@@ -14,7 +15,7 @@ import {
 
 /**
  * Patch Obsidian Settings left nav so community-plugin group for this plugin
- * reads「一息第三方插件」/「一息freediving」— mirrors 语宙「语宙第三方插件」/「语宙writing」.
+ * reads「一息第三方插件」/「一息freediving」.
  */
 export function installSettingsNavChrome(plugin: FreedivingOsPlugin): void {
   const setting = (plugin.app as unknown as {
@@ -50,7 +51,7 @@ export function installSettingsNavChrome(plugin: FreedivingOsPlugin): void {
         item.getAttribute('data-fo-settings-nav') === '1'
       ) {
         ourItem = item
-        // Force short label like 语宙writing
+        // Force short label like 一息freediving
         const titleEl =
           item.querySelector('.vertical-tab-nav-item-title') || item
         const navLabel = t('settingsNav.label')
@@ -77,7 +78,7 @@ export function installSettingsNavChrome(plugin: FreedivingOsPlugin): void {
         title.textContent = groupLabel
         title.setAttribute('data-fo-settings-group', '1')
       }
-      // Move group to bottom of header (语宙 bottom section)
+      // Move group to bottom of header (一息 bottom section)
       const header = group.parentElement
       if (header && header.lastElementChild !== group) {
         header.appendChild(group)
@@ -266,8 +267,9 @@ export class FreedivingSettingTab extends PluginSettingTab {
       })
     new Setting(el).setName(t('general.displayName')).addText((inp) => {
       inp.setValue(this.plugin.data.displayName)
+      inp.setPlaceholder(t('brand'))
       inp.onChange(async (v) => {
-        this.plugin.data.displayName = v.trim() || 'Edison'
+        this.plugin.data.displayName = v.trim()
         await this.plugin.saveSettings()
         this.plugin.rerenderOs()
       })
@@ -433,7 +435,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
       })
   }
 
-  /** 语宙「写作」→ Freediving「日志」 */
+  /** 旧版「写作」→ Freediving「日志」 */
   private renderJournal(el: HTMLElement) {
     el.createEl('h3', { text: t('journal.title') })
     new Setting(el)
@@ -483,13 +485,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
   }
 
   private renderLicense(el: HTMLElement) {
-    el.createEl('h3', { text: t('license.title') })
-    new Setting(el)
-      .setName(t('license.status'))
-      .setDesc(t('license.statusDesc'))
-      .addText((inp) => {
-        inp.setValue(t('license.available')).setDisabled(true)
-      })
+    renderLicensePanel(el, this.plugin, () => this.display())
   }
 
   private renderUpdates(el: HTMLElement) {

@@ -10,6 +10,9 @@ import {
   type TemplateCard,
 } from './abilityPoints'
 import { CAPABILITY_PATH, FOLDERS, newId, sanitizeFileName } from './paths'
+import { licenseGate } from './license'
+import { resolveTrack } from './nervousTrack'
+import { isReadableSchema, schemaLabel } from './schema'
 import {
   FO_SCHEMA,
   type FoCapability,
@@ -38,8 +41,14 @@ export async function ensureVaultLayout(app: App): Promise<void> {
   }
 }
 
+/**
+ * YAML 标量转义。
+ *
+ * 含换行的值必须加引号 —— YAML 的 plain scalar 不能跨行，写出去会让整个
+ * frontmatter 解析失败，Obsidian 的 metadataCache 读不到，笔记对插件就是隐形的。
+ */
 function yamlEscape(value: string): string {
-  if (/[:#{}[\],&*?|>!%@`'"\\]/.test(value) || /^\s|\s$/.test(value)) {
+  if (/[:#{}[\],&*?|>!%@`'"\\\n\r]/.test(value) || /^\s|\s$/.test(value)) {
     return JSON.stringify(value)
   }
   return value
@@ -49,6 +58,28 @@ function fm(file: TFile, app: App): Record<string, unknown> | undefined {
   return app.metadataCache.getFileCache(file)?.frontmatter as
     | Record<string, unknown>
     | undefined
+}
+
+/** 同一个文件只警告一次，避免刷屏。 */
+const schemaWarned = new Set<string>()
+
+/**
+ * 读 frontmatter，并按 schema 版本过滤：比当前版本新的笔记一律不读。
+ * 没有 fo_schema 的旧笔记照读（legacy），但会在控制台点名。
+ */
+function fmCompatible(
+  file: TFile,
+  app: App,
+): Record<string, unknown> | undefined {
+  const meta = fm(file, app)
+  if (isReadableSchema(meta)) return meta
+  if (!schemaWarned.has(file.path)) {
+    schemaWarned.add(file.path)
+    console.warn(
+      `[freediving-os] 跳过 schema 过新的笔记: ${file.path} (${schemaLabel(meta)})`,
+    )
+  }
+  return undefined
 }
 
 /* ---------- ability / templates (课卡) ---------- */
@@ -66,6 +97,8 @@ function abilityNoteContent(ap: AbilityPoint): string {
     `target: ${yamlEscape(ap.target)}`,
     `safety: ${yamlEscape(ap.safety)}`,
     `duration: ${yamlEscape(ap.duration)}`,
+    `track: ${ap.track}`,
+    ap.state_criterion ? `state_criterion: ${yamlEscape(ap.state_criterion)}` : null,
     'tags:',
     '  - fo/ability',
     `  - fo/${kindLabel(ap.kind)}`,
@@ -77,7 +110,9 @@ function abilityNoteContent(ap: AbilityPoint): string {
     '',
     ap.detail,
     '',
-  ].join('\n')
+  ]
+    .filter((line) => line !== null)
+    .join('\n')
 }
 
 export async function seedAbilityNotes(app: App): Promise<void> {
@@ -110,7 +145,11 @@ function templateContent(
         `    safety: ${yamlEscape(c.safety)}`,
         `    duration: ${yamlEscape(c.duration)}`,
         `    detail: ${yamlEscape(c.detail)}`,
-      ].join('\n'),
+        `    track: ${c.track}`,
+        c.state_criterion
+          ? `    state_criterion: ${yamlEscape(c.state_criterion)}`
+          : null,
+      ].filter(Boolean).join('\n'),
     )
     .join('\n')
   const skillN = cards.filter((c) => c.kind === 'skill').length
@@ -174,7 +213,7 @@ export function loadAbilityLibrary(app: App): AbilityPoint[] {
       !file.path.startsWith(FOLDERS.assess)
     )
       continue
-    const meta = fm(file, app)
+    const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'ability_point') continue
     const kind = meta.kind === 'assess' ? 'assess' : 'skill'
     const id = String(meta.ability_point_id ?? file.basename)
@@ -189,6 +228,12 @@ export function loadAbilityLibrary(app: App): AbilityPoint[] {
       target: String(meta.target ?? seed?.target ?? ''),
       safety: String(meta.safety ?? seed?.safety ?? ''),
       duration: String(meta.duration ?? seed?.duration ?? ''),
+      track: resolveTrack(meta.track, seed?.track, {
+        title: String(meta.title ?? ''),
+        modality: String(meta.modality ?? ''),
+      }),
+      state_criterion:
+        String(meta.state_criterion ?? '') || seed?.state_criterion,
     })
   }
   return out.length ? out : [...SEED_ABILITY_POINTS]
@@ -214,6 +259,13 @@ function parseCards(raw: unknown): TemplateCard[] {
         target: String(c.target ?? seed?.target ?? ''),
         safety: String(c.safety ?? seed?.safety ?? ''),
         duration: String(c.duration ?? seed?.duration ?? ''),
+        track: resolveTrack(c.track, seed?.track, {
+          ability_point_id: abilityPointId,
+          title: String(c.title ?? ''),
+          modality: String(c.modality ?? ''),
+        }),
+        state_criterion:
+          String(c.state_criterion ?? '') || seed?.state_criterion,
       }
     })
     .filter((c): c is TemplateCard => !!c)
@@ -223,7 +275,7 @@ export function loadTemplates(app: App): LessonTemplate[] {
   const list: LessonTemplate[] = []
   for (const file of app.vault.getMarkdownFiles()) {
     if (!file.path.startsWith(FOLDERS.templates)) continue
-    const meta = fm(file, app)
+    const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'lesson_card_template') continue
     list.push({
       id: String(meta.template_id ?? file.basename),
@@ -240,7 +292,8 @@ export function loadTemplates(app: App): LessonTemplate[] {
 export async function createTemplateNote(
   app: App,
   input: { title: string; blurb?: string; cards: TemplateCard[] },
-): Promise<TFile> {
+): Promise<TFile | null> {
+  if (!licenseGate('newTemplate')) return null
   await ensureVaultLayout(app)
   const title = input.title.trim() || '未命名课卡模版'
   const blurb =
@@ -436,7 +489,7 @@ export function loadProjects(app: App): FoProject[] {
   for (const file of app.vault.getMarkdownFiles()) {
     if (!file.path.startsWith(FOLDERS.projects)) continue
     if (!file.path.endsWith('/项目.md') && file.basename !== '项目') continue
-    const meta = fm(file, app)
+    const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'project') continue
     const folder = file.path.replace(/\/项目\.md$/, '')
     list.push({
@@ -456,7 +509,7 @@ export function loadProjects(app: App): FoProject[] {
 export function loadSessions(app: App, project?: FoProject | null): FoSession[] {
   const list: FoSession[] = []
   for (const file of app.vault.getMarkdownFiles()) {
-    const meta = fm(file, app)
+    const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'session') continue
     const projectId = String(meta.project_id ?? '')
     if (project && projectId !== project.id) continue
@@ -494,7 +547,8 @@ export async function createProjectNote(
     project_type: ProjectType
     start_flow: ProjectStartFlow
   },
-): Promise<FoProject> {
+): Promise<FoProject | null> {
+  if (!licenseGate('newProject')) return null
   await ensureVaultLayout(app)
   const title = input.title.trim() || '未命名项目'
   const id = newId('proj')
@@ -537,7 +591,8 @@ export async function createSessionNote(
     scene_goal?: string
     max_depth?: number
   },
-): Promise<TFile> {
+): Promise<TFile | null> {
+  if (!licenseGate('newSession')) return null
   await ensureFolder(app, `${project.folder}/课次`)
   const date = new Date().toISOString().slice(0, 10)
   const id = newId('sess')
@@ -566,7 +621,8 @@ export async function writeSessionFromTemplate(
   project: FoProject,
   template: LessonTemplate,
   existing?: FoSession | null,
-): Promise<TFile> {
+): Promise<TFile | null> {
+  if (!licenseGate('writeSession')) return null
   const sets: FoSetCard[] = template.cards.map((c, i) => ({
     index: String(i + 1).padStart(2, '0'),
     title: c.title,
@@ -617,7 +673,7 @@ export function loadFeelings(app: App): FoFeeling[] {
   const list: FoFeeling[] = []
   for (const file of app.vault.getMarkdownFiles()) {
     if (!file.path.startsWith(FOLDERS.feelings)) continue
-    const meta = fm(file, app)
+    const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'feeling') continue
     list.push({
       id: String(meta.feeling_id ?? file.basename),
@@ -659,7 +715,8 @@ export async function createFeelingNote(
     /** 提示日期 YYYY-MM-DD */
     remind_at?: string
   },
-): Promise<TFile> {
+): Promise<TFile | null> {
+  if (!licenseGate('newFeeling')) return null
   await ensureVaultLayout(app)
   const id = newId('feel')
   const text = input.text.trim() || '新感觉'
@@ -721,7 +778,7 @@ export async function loadCapability(app: App): Promise<FoCapability> {
     path: CAPABILITY_PATH,
   }
   if (!file || !('extension' in file)) return empty
-  const meta = fm(file as TFile, app) ?? {}
+  const meta = fmCompatible(file as TFile, app) ?? {}
   const fields = [
     'external_goal',
     'weakness',
@@ -854,7 +911,7 @@ export function loadBookshelfNotes(app: App): FoBookshelfNote[] {
   for (const file of app.vault.getMarkdownFiles()) {
     if (!file.path.startsWith(prefix)) continue
     if (file.path.slice(prefix.length).includes('/')) continue
-    const meta = fm(file, app)
+    const meta = fmCompatible(file, app)
     const title =
       (typeof meta?.title === 'string' && meta.title) ||
       file.basename
@@ -930,6 +987,9 @@ export async function seedDemoProject(app: App): Promise<void> {
     project_type: 'AIDA3',
     start_flow: '课程',
   })
+  // 种子在内部写入上下文里跑（不受授权限制），所以这里不该被拦 ——
+  // 真被拦说明出问题了，直接抛。
+  if (!project) throw new Error('seedDemoProject: createProjectNote failed')
   await createSessionNote(app, project, {
     title: 'CO₂ 表课',
     protocol: 'aida-3',
@@ -1053,6 +1113,7 @@ export async function moveFeelingNote(
   feeling: FoFeeling,
   status: FoFeeling['status'],
 ): Promise<boolean> {
+  if (!licenseGate('moveFeeling')) return false
   if (status === '用上') return false
   return patchFeelingFrontmatter(app, feeling, { status })
 }
@@ -1063,6 +1124,7 @@ export async function hatchFeelingNote(
   feeling: FoFeeling,
   opts: FeelingHatchOpts,
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (!licenseGate('hatchFeeling')) return { ok: false, reason: 'license' }
   const check = canHatchFeeling(feeling, opts)
   if (!check.ok) return check
   const session_id = opts.is_global

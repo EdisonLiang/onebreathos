@@ -1,5 +1,5 @@
 {
-  "version": "0.5.110",
-  "notes": "密钥搬进 macOS 钥匙串：配置里只留 keychain:// 引用；MCP 编辑弹窗新增「存入钥匙串」",
+  "version": "0.5.115",
+  "notes": "钥匙串里只存裸 token：认证方案（Bearer）在发送时由插件后台拼接，设置 → 钥匙串 的输入框不再出现 Bearer 前缀；已存的 \"Bearer xxx\" 会在启动时自动改回裸 token。",
   "url": ""
 }

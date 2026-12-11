@@ -422,7 +422,7 @@
   border-top: 1px solid var(--fo-line);
 }
 
-/* ===== Full Freediving OS · 语宙 layout · warm paper palette =====
+/* ===== Full Freediving OS · 一息 layout · warm paper palette =====
    paper #f7f4ee · side #f3eee4 · ink #1c2420 · accent #c0392b */
 
 .workspace-leaf-content[data-type="freediving-os-sidebar"] .view-content,
@@ -693,7 +693,7 @@
   height: 13px;
 }
 
-/* Project card / current header — 语宙 binder-project */
+/* Project card / current header — 一息 binder-project */
 .fo-project-card,
 .fo-current-header {
   display: grid;
@@ -808,7 +808,7 @@
   font-weight: 500;
 }
 
-/* 语宙 overview list: section header + icon+label rows;
+/* 一息 overview list: section header + icon+label rows;
    selected = gray wash + red left bar (no border / blush).
    Keep a clear inset from the sidebar left edge — not flush. */
 .fo-room-nav {
@@ -898,12 +898,12 @@ button.fo-room-btn,
   font-weight: 650;
 }
 
-/* Overview matches 语宙 single-line rows (icon + label only) */
+/* Overview matches 一息 single-line rows (icon + label only) */
 .fo-room-hint {
   display: none;
 }
 
-/* Tool grid — 语宙 2-col icon+label, no card chrome */
+/* Tool grid — 一息 2-col icon+label, no card chrome */
 .fo-tool-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1091,7 +1091,7 @@ button.fo-room-btn,
   padding-left: 28px;
 }
 
-/* Main pane — content page left-aligned (语宙 shell rhythm, warm FO paper) */
+/* Main pane — content page left-aligned (一息 shell rhythm, warm FO paper) */
 .fo-native-main .fo-main,
 .fo-main {
   overflow: auto;
@@ -1106,7 +1106,7 @@ button.fo-room-btn,
   justify-content: flex-start;
 }
 
-/* 语宙 ink-v12 page chrome (warm FO tokens) — every menu room */
+/* 一息 ink-v12 page chrome (warm FO tokens) — every menu room */
 .fo-page {
   display: flex;
   flex-direction: column;
@@ -1362,7 +1362,7 @@ button.fo-room-btn,
   min-width: 0;
 }
 
-/* Section tabs (review · future sub-views) — 语宙 ink cells */
+/* Section tabs (review · future sub-views) — 一息 ink cells */
 .fo-page-tabs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
@@ -1443,7 +1443,7 @@ button.fo-room-btn,
   gap: 1rem;
 }
 
-/* Paper lines come from fo-flow-paper-canvas (语宙 DeskPaper); keep main translucent */
+/* Paper lines come from fo-flow-paper-canvas (一息 DeskPaper); keep main translucent */
 .fo-os-root.fo-paper-lines .fo-main {
   background-color: transparent;
   background-image: none;
@@ -1809,7 +1809,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
      visible enough that a flipped tip isn't cut by the border. */
   overflow: visible;
   border: 1px solid var(--fo-ink);
-  /* Warm paper field (语宙 sticky parting lives on the canvas, not CSS gels) */
+  /* Warm paper field (一息 sticky parting lives on the canvas, not CSS gels) */
   background: color-mix(in srgb, var(--fo-paper) 92%, #fff);
   margin: 0 0 1rem;
   box-shadow: 3px 3px 0 var(--fo-ink-12);
@@ -2367,7 +2367,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   flex: 0 0 auto;
   box-shadow: inset 0 0 0 1px rgb(28 36 32 / 18%);
 }
-/* 添加笔记 dialog — yuzhou layout, FO warm paper */
+/* 添加笔记 dialog — 一息 layout, FO warm paper */
 .fo-reader-note-dialog {
   width: min(620px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);
@@ -2498,7 +2498,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-reader-note-save {
   min-height: 2.5rem;
 }
-/* 捕捉灵感 — yuzhou-like capture · FO warm paper → 感觉池 */
+/* 捕捉灵感 — 一息-like capture · FO warm paper → 感觉池 */
 .fo-reader-insp-dialog {
   width: min(560px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);
@@ -3042,8 +3042,8 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   min-height: 36px;
 }
 
-/* Settings — 语宙 page tabs */
-/* 更新 tab — 有新版本 banner (语宙 update notice / settings) */
+/* Settings — 一息 page tabs */
+/* 更新 tab — 有新版本 banner (一息 update notice / settings) */
 .fo-update-banner {
   display: flex;
   flex-wrap: wrap;
@@ -3163,7 +3163,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   }
 }
 
-/* ===== Obsidian Settings left nav — 语宙 black + red bar ===== */
+/* ===== Obsidian Settings left nav — 一息 black + red bar ===== */
 
 .modal.mod-settings .vertical-tab-header-group.fo-settings-nav-group .vertical-tab-header-group-title,
 .modal.mod-settings .vertical-tab-header-group-title[data-fo-settings-group="1"] {
@@ -3197,7 +3197,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   color: #f7f4ee !important;
 }
 
-/* ===== Appearance · 语宙 themeController flags ===== */
+/* ===== Appearance · 一息 themeController flags ===== */
 
 body.fo-theme-enabled:not(.fo-chrome-off) .workspace-leaf-content[data-type="freediving-os-sidebar"] {
   background: #f3eee4 !important;
@@ -3229,8 +3229,8 @@ body.fo-motion-off .fo-side-tab {
   animation: none !important;
 }
 
-/* ===== O148 桌面样式 — 语宙 叠纸 / 浮岛 / 中缝 =====
-   Geometry/shadows match 语宙; border uses FO ink #1c2420 (not pure #000).
+/* ===== O148 桌面样式 — 一息 叠纸 / 浮岛 / 中缝 =====
+   Geometry/shadows match 一息; border uses FO ink #1c2420 (not pure #000).
    No :where() — must beat warm app-chrome !important rules. */
 
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace {
@@ -3243,7 +3243,7 @@ body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace {
   background-size: 22px 22px !important;
 }
 
-/* 语宙 ribbon/nav: thin ink edge on left icon rail (ref: yuzhou-home-ribbon-ref).
+/* 一息 ribbon/nav: thin ink edge on left icon rail (ref: 旧版 home-ribbon 稿).
    Desk still shows through; do not strip the border. */
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-ribbon.mod-left,
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-ribbon {
@@ -3337,7 +3337,7 @@ body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off) .workspace-ribbon
   background: var(--background-primary, #f7f4ee) !important;
 }
 
-/* FO night desk (语宙 theme-dark desk) */
+/* FO night desk (一息 theme-dark desk) */
 body.fo-theme-night.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace {
   background-color: #141414 !important;
   background-image: radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1.4px) !important;
@@ -3383,7 +3383,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)) .nav-buttons-container {
   padding-top: 12px;
 }
 
-/* ===== Markdown 封面 (语宙 note cover) ===== */
+/* ===== Markdown 封面 (一息 note cover) ===== */
 
 .fo-note-cover {
   position: relative;
@@ -4720,7 +4720,7 @@ body.fo-skin-parchment .fo-lesson-card {
   line-height: 1.35;
 }
 
-/* ===== 锦囊 · yuzhou resource-library layout (warm FO paper) ===== */
+/* ===== 锦囊 · 一息 resource-library layout (warm FO paper) ===== */
 .fo-rl {
   --fo-rl-ink: var(--fo-ink, #1c1916);
   --fo-rl-paper: var(--fo-paper, #f7f3ea);
@@ -5003,7 +5003,7 @@ body.fo-skin-parchment .fo-lesson-card {
   font-style: italic;
 }
 
-/* ===== 02 词典抽屉 — yuzhou FB424 drawer grid (warm FO paper) ===== */
+/* ===== 02 词典抽屉 — 一息 FB424 drawer grid (warm FO paper) ===== */
 .fo-rl-drawers-section.fo-page-section,
 .fo-rl-dict-section.fo-page-section {
   padding: 1.35rem 1.4rem 1.45rem;
@@ -5383,14 +5383,14 @@ button.fo-rl-card-close,
   }
 }
 
-/* 资料目录↗ underline (语宙-like link mark) */
+/* 资料目录↗ underline (一息-like link mark) */
 .fo-rl-catalogue-link.fo-page-text-link {
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
 
-/* ===== 资料目录 — 语宙 mid: header · tabs · side index · category cards ===== */
+/* ===== 资料目录 — 一息 mid: header · tabs · side index · category cards ===== */
 .fo-rl-catalogue-page .fo-rl-catalogue {
   position: relative;
   z-index: 1;
@@ -5401,7 +5401,7 @@ button.fo-rl-card-close,
   box-shadow: none;
   min-height: 520px;
 }
-.fo-rl-catalogue-page.is-yuzhou-mid .fo-rl-catalogue-head {
+.fo-rl-catalogue-page.is-fo-mid .fo-rl-catalogue-head {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -6141,7 +6141,7 @@ button.fo-wiki-link:hover {
   .fo-rl-catalogue-card-grid {
     grid-template-columns: 1fr;
   }
-  .fo-rl-catalogue-page.is-yuzhou-mid .fo-rl-catalogue-head {
+  .fo-rl-catalogue-page.is-fo-mid .fo-rl-catalogue-head {
     grid-template-columns: auto 1fr auto;
   }
   .fo-rl-catalogue-tab {
@@ -7435,7 +7435,7 @@ body.theme-dark img.leaflet-tile,
   min-height: 256px !important;
 }
 
-/* ===== 笔记本 (语宙 layout 1:1 · FO warm paper) ===== */
+/* ===== 笔记本 (一息 layout 1:1 · FO warm paper) ===== */
 .fo-notebook-page.fo-page {
   padding: 0;
 }
@@ -7587,7 +7587,7 @@ body.theme-dark img.leaflet-tile,
   min-height: 0;
   flex: 1;
 }
-/* 语宙 reading-book-row / note-row parity — no clip, no overlap */
+/* 一息 reading-book-row / note-row parity — no clip, no overlap */
 .fo-notebook-page button.fo-nb-item {
   box-sizing: border-box;
   width: 100%;
@@ -7954,4 +7954,99 @@ button.fo-nb-edit-thought.is-saving {
     border-right: 0;
     border-bottom: 1px solid rgba(28, 36, 32, 0.12);
   }
+}
+
+/* ---- 授权面板 (licenseUi.ts) -------------------------------------- */
+.fo-plugin-settings-panel .fo-license-lede {
+  margin: 0 0 12px;
+  max-width: 42rem;
+  color: var(--text-muted, var(--fo-muted));
+}
+
+.fo-plugin-settings-panel .fo-license-hint {
+  margin: 6px 0 12px;
+  max-width: 42rem;
+  font-size: 12px;
+}
+
+.fo-plugin-settings-panel .fo-license-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--fo-ink-12, rgba(40, 32, 24, 0.12));
+  border-radius: 12px;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--fo-paper, #f4efe6) 92%, #fff),
+      color-mix(in srgb, var(--fo-paper, #f4efe6) 96%, #e8e0d4)
+    );
+}
+
+.fo-plugin-settings-panel .fo-license-badge {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font: 650 11px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.02em;
+  background: color-mix(in srgb, var(--fo-paper, #f4efe6) 70%, #ddd);
+  color: var(--text-muted, var(--fo-muted));
+}
+
+.fo-plugin-settings-panel .fo-license-badge--active {
+  background: color-mix(in srgb, #2f6f4e 18%, var(--fo-paper, #f4efe6));
+  color: #1f4d36;
+}
+
+.fo-plugin-settings-panel .fo-license-badge--expired,
+.fo-plugin-settings-panel .fo-license-badge--invalid,
+.fo-plugin-settings-panel .fo-license-badge--error {
+  background: color-mix(in srgb, #c0392b 16%, var(--fo-paper, #f4efe6));
+  color: #8a2e24;
+}
+
+.fo-plugin-settings-panel .fo-license-badge--checking {
+  background: color-mix(in srgb, #b7791f 16%, var(--fo-paper, #f4efe6));
+  color: #7a5312;
+}
+
+.fo-plugin-settings-panel .fo-license-message {
+  font-size: 13px;
+  color: var(--text-normal, var(--fo-ink));
+}
+
+.fo-plugin-settings-panel .fo-license-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--fo-ink-18, rgba(40, 32, 24, 0.18));
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--fo-paper, #f4efe6) 88%, #fff);
+}
+
+.fo-plugin-settings-panel .fo-license-info__row {
+  font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+  color: var(--text-muted, var(--fo-muted));
+  word-break: break-all;
+}
+
+/* 闸门提示条上的「打开授权设置」按钮 */
+.fo-license-notice__go {
+  margin-left: 10px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--fo-ink-18, rgba(40, 32, 24, 0.18));
+  background: var(--fo-paper, #f4efe6);
+  color: var(--text-normal, var(--fo-ink));
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.fo-license-notice__go:hover {
+  background: color-mix(in srgb, var(--fo-paper, #f4efe6) 88%, #fff);
 }

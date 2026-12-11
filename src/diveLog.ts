@@ -16,6 +16,8 @@ import {
   type FoDiveWeather,
 } from './openMeteo'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
+import { isReadableSchema } from './schema'
+import { licenseGate } from './license'
 import { FO_SCHEMA } from './types'
 
 export type { FoDiveWeather } from './openMeteo'
@@ -480,6 +482,7 @@ export function parseUddf(xml: string, sourceFile: string): ParseResult {
       surfaceIntervalSec: null,
       weather: null,
       samples: timed,
+      sessionId: null,
     })
   })
 
@@ -512,16 +515,16 @@ export async function parseFit(
     temperatureUnit: 'celsius',
   })
   // Obsidian Electron: ArrayBuffer ok; Node Buffer also accepted by lib
-  const data = await parser.parseAsync(buffer as unknown as Buffer)
+  const data = await parser.parseAsync(buffer as unknown as Buffer<ArrayBuffer>)
 
   const session = (data.sessions && data.sessions[0]) || null
   const summary = Array.isArray(data.dive_summary)
     ? data.dive_summary[0]
     : data.dive_summary
   const sport = Array.isArray(data.sports) ? data.sports[0] : data.sports
-  const records: Record<string, unknown>[] = Array.isArray(data.records)
-    ? data.records
-    : []
+  const records = (
+    Array.isArray(data.records) ? data.records : []
+  ) as unknown as Record<string, unknown>[]
 
   const samples: DiveSample[] = []
   let t0: number | null = null
@@ -669,6 +672,7 @@ export async function parseFit(
         surfaceIntervalSec,
         weather: null,
         samples: chartSamples,
+        sessionId: null,
       },
     ],
     warnings,
@@ -912,7 +916,8 @@ export async function writeDiveLogNotes(
   dives: ParseResult['dives'],
   projectId: string | null,
   sessionId: string | null = null,
-): Promise<FoDiveLog[]> {
+): Promise<FoDiveLog[] | null> {
+  if (!licenseGate('writeDiveLog')) return null
   await ensureDiveLogFolders(app)
   const importedAt = new Date().toISOString()
   const out: FoDiveLog[] = []
@@ -961,7 +966,8 @@ export async function updateDiveLocation(
   app: App,
   dive: FoDiveLog,
   loc: { site: string | null; lat: number | null; lon: number | null },
-): Promise<FoDiveLog> {
+): Promise<FoDiveLog | null> {
+  if (!licenseGate('updateDiveSite')) return null
   if (!dive.path) {
     throw new Error('updateDiveLocation: dive note path is empty')
   }
@@ -993,6 +999,7 @@ export async function saveDiveLocationAndWeather(
   dive: FoDiveLog,
   siteText: string,
 ): Promise<FoDiveLog | null> {
+  if (!licenseGate('saveSiteWeather')) return null
   const trimmed = siteText.trim()
   // Prefer already-saved GPS (map confirm) even when the place field is a
   // reverse-geocoded label that Nominatim cannot re-resolve.
@@ -1023,6 +1030,7 @@ export async function saveDiveLocationAndWeather(
     }
   }
   const located = await updateDiveLocation(app, dive, { site, lat, lon })
+  if (!located) return null
   return (await enrichDiveWeather(app, located)) || located
 }
 
@@ -1031,6 +1039,7 @@ export async function enrichDiveWeather(
   app: App,
   dive: FoDiveLog,
 ): Promise<FoDiveLog | null> {
+  if (!licenseGate('enrichWeather')) return null
   const coords = await resolveDiveCoords({
     lat: dive.lat,
     lon: dive.lon,
@@ -1079,9 +1088,11 @@ export async function linkDiveLogNote(
   divePath: string,
   link: { projectId: string | null; sessionId: string | null },
 ): Promise<boolean> {
+  if (!licenseGate('linkDiveLog')) return false
   const file = app.vault.getAbstractFileByPath(divePath)
   if (!file || !('extension' in file)) return false
   const meta = fm(file as TFile, app)
+  if (!isReadableSchema(meta)) return false
   if (meta && meta.fo_type && meta.fo_type !== 'dive_log') return false
   await app.fileManager.processFrontMatter(file as TFile, (front) => {
     front.project_id = link.projectId ?? ''
@@ -1127,6 +1138,12 @@ export function loadDiveLogs(app: App): FoDiveLog[] {
   for (const file of app.vault.getMarkdownFiles()) {
     if (!file.path.startsWith(`${FOLDERS.diveLogs}/`)) continue
     const meta = fm(file, app)
+    if (!isReadableSchema(meta)) {
+      console.warn(
+        `[freediving-os] 跳过 schema 过新的笔记: ${file.path} (${String(meta?.fo_schema ?? '')})`,
+      )
+      continue
+    }
     if (!meta || meta.fo_type !== 'dive_log') continue
     const samplesRaw = Array.isArray(meta.samples) ? meta.samples : []
     const optNum = (v: unknown): number | null => {
@@ -1198,9 +1215,11 @@ export async function deleteDiveLogNote(
   app: App,
   divePath: string,
 ): Promise<boolean> {
+  if (!licenseGate('deleteDiveLog')) return false
   const file = app.vault.getAbstractFileByPath(divePath)
   if (!file || !('extension' in file)) return false
   const meta = fm(file as TFile, app)
+  if (!isReadableSchema(meta)) return false
   if (meta && meta.fo_type && meta.fo_type !== 'dive_log') return false
   await app.vault.trash(file, true)
   return true

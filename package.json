@@ -1,23 +1,28 @@
 {
   "name": "freediving-os",
-  "version": "0.5.110",
+  "version": "0.5.116",
   "private": true,
   "description": "Obsidian plugin — Freediving OS full training space",
   "main": "dist/main.js",
   "scripts": {
+    "prebuild": "npm run typecheck",
     "build": "node esbuild.config.mjs production",
     "dev": "node esbuild.config.mjs",
     "install:vault": "node scripts/install-to-vault.mjs",
+    "migrate:vault": "node scripts/migrate-vault.mjs",
     "secrets:keychain": "node scripts/migrate-secrets-to-keychain.mjs",
     "package:release": "node scripts/package-release.mjs",
+    "preflight": "node scripts/publish-preflight.mjs",
+    "release:assets": "node scripts/release-assets.mjs",
     "ship": "npm run build && npm run install:vault",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify": "npm run typecheck"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.8",
     "@types/node": "^22.10.1",
     "esbuild": "^0.24.0",
-    "obsidian": "^1.7.2",
+    "obsidian": "^1.11.4",
     "puppeteer-core": "^23.11.1",
     "typescript": "^5.7.2"
   },

@@ -1,0 +1,366 @@
+#!/usr/bin/env node
+/**
+ * 提交社区市场前的预检：把 Obsidian 官方要求逐条机械核对一遍。
+ *
+ * 依据（2026-12 现行）：
+ * - 提交入口 https://docs.obsidian.md/plugins/releasing/submit-plugin
+ * - 提交要求 https://docs.obsidian.md/community-directory/submission-requirements-for-plugins
+ * - 清单字段 https://docs.obsidian.md/manifest
+ * - 代码规范 https://docs.obsidian.md/plugins/releasing/guidelines
+ *
+ * 用法：node scripts/publish-preflight.mjs
+ * 退出码 0 = 硬门槛全过；1 = 有硬门槛没过。
+ */
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
+const FAIL = []
+const WARN = []
+const OK = []
+
+const ok = (m) => OK.push(m)
+const warn = (m) => WARN.push(m)
+const fail = (m) => FAIL.push(m)
+
+const read = (p) => readFileSync(join(ROOT, p), 'utf8')
+const has = (p) => existsSync(join(ROOT, p))
+
+/* ---------------------------------------------------------------- 根目录必备 */
+
+for (const f of ['README.md', 'LICENSE', 'manifest.json']) {
+  if (has(f)) ok(`根目录有 ${f}`)
+  else fail(`根目录缺 ${f}（社区目录硬性要求）`)
+}
+
+/* ---------------------------------------------------------------- manifest */
+
+let manifest = {}
+try {
+  manifest = JSON.parse(read('manifest.json'))
+  ok('manifest.json 可解析')
+} catch (e) {
+  fail(`manifest.json 解析失败：${e.message}`)
+}
+
+const id = manifest.id || ''
+const name = manifest.name || ''
+const desc = manifest.description || ''
+
+if (id) {
+  if (!/^[a-z0-9-]+$/.test(id)) fail(`id "${id}" 含非法字符（只允许小写字母、数字、连字符）`)
+  else if (id.includes('obsidian')) fail(`id "${id}" 不能含 "obsidian"`)
+  else if (id.endsWith('plugin')) fail(`id "${id}" 不能以 "plugin" 结尾`)
+  else ok(`id "${id}" 合法`)
+} else {
+  fail('manifest 缺 id')
+}
+
+if (name) {
+  const bad = name.match(/[^\x20-\x7E]/)
+  if (bad) fail(`name "${name}" 含非 Basic Latin 字符（${bad[0]}）—— 清单要求纯 ASCII，无特殊符号/emoji`)
+  else if (!/^[A-Za-z0-9 +()-]+$/.test(name)) fail(`name "${name}" 含不允许的标点`)
+  else if (/obsidian/i.test(name)) fail(`name "${name}" 不能含 "Obsidian"`)
+  else if (/plugin/i.test(name)) fail(`name "${name}" 不能含 "Plugin"`)
+  else ok(`name "${name}" 合法`)
+} else {
+  fail('manifest 缺 name')
+}
+
+if (desc) {
+  if (desc.length > 250) fail(`description 长度 ${desc.length} > 250`)
+  else ok(`description 长度 ${desc.length} ≤ 250`)
+  if (!/\.$/.test(desc.trim())) fail('description 必须以英文句号 . 结尾')
+  if (/this is a plugin/i.test(desc)) fail('description 不能以 "This is a plugin" 开头')
+  if (/obsidian/i.test(desc)) warn('description 含 "Obsidian"（目录校验通常会挑出来，建议改掉）')
+  const sym = desc.match(/[^\x20-\x7E\u4e00-\u9fff]/g)
+  if (sym) warn(`description 含特殊字符：${[...new Set(sym)].join(' ')}（清单建议避免）`)
+} else {
+  fail('manifest 缺 description')
+}
+
+if (manifest.author && manifest.author.trim()) ok(`author "${manifest.author}"`)
+else fail('manifest 缺 author')
+
+if (manifest.minAppVersion && /^\d+\.\d+\.\d+$/.test(manifest.minAppVersion))
+  ok(`minAppVersion ${manifest.minAppVersion}`)
+else fail('manifest 缺 minAppVersion（或不是 x.y.z）')
+
+if (typeof manifest.isDesktopOnly === 'boolean') {
+  if (manifest.isDesktopOnly) ok('isDesktopOnly: true')
+  else warn('isDesktopOnly: false —— 若代码里用了 Node/Electron API，提交要求里必须改成 true')
+} else {
+  fail('manifest 缺 isDesktopOnly')
+}
+
+if (manifest.fundingUrl) warn('有 fundingUrl —— 只能指向捐赠/赞助服务，不能当官网链接用')
+
+/* ---------------------------------------------------------------- 版本一致 */
+
+const pkg = has('package.json') ? JSON.parse(read('package.json')) : {}
+if (pkg.version && manifest.version && pkg.version !== manifest.version)
+  fail(`package.json 版本 ${pkg.version} ≠ manifest 版本 ${manifest.version}`)
+else if (manifest.version) ok(`版本一致：${manifest.version}`)
+
+if (has('versions.json')) {
+  try {
+    const v = JSON.parse(read('versions.json'))
+    if (v[manifest.version]) ok(`versions.json 收录了 ${manifest.version} → min ${v[manifest.version]}`)
+    else warn(`versions.json 里没有 ${manifest.version}（旧版 Obsidian 装不了最新版）`)
+  } catch {
+    fail('versions.json 解析失败')
+  }
+} else {
+  warn('缺 versions.json（旧版 Obsidian 兼容回退要用，建议补）')
+}
+
+/* ---------------------------------------------------------------- 源码卫生 */
+
+function walk(dir, out = []) {
+  for (const n of readdirSync(dir)) {
+    const p = join(dir, n)
+    if (statSync(p).isDirectory()) walk(p, out)
+    else if (p.endsWith('.ts')) out.push(p)
+  }
+  return out
+}
+
+const srcFiles = walk(join(ROOT, 'src'))
+const srcText = srcFiles.map((f) => readFileSync(f, 'utf8')).join('\n')
+const count = (re) => (srcText.match(re) || []).length
+
+const logs = count(/console\.log\s*\(/g)
+if (logs === 0) ok('没有 console.log（开发者控制台保持干净）')
+else warn(`有 ${logs} 处 console.log —— 官方规范要求别打调试日志`)
+
+const inner = count(/\.innerHTML\s*=/g)
+if (inner === 0) ok('没有 innerHTML')
+else warn(`有 ${inner} 处 innerHTML —— 确认插进去的值都已转义`)
+
+// 社区目录明确禁止动态代码执行（eval / new Function）。
+if (/\beval\s*\(/.test(srcText) || /new\s+Function\s*\(/.test(srcText))
+  fail('有 eval / new Function —— 社区目录禁止动态代码执行')
+else ok('没有 eval / new Function')
+
+/* ------------------------------------------------------------------ */
+/* 外联域名盘点 —— 提交社区目录时要披露「插件跟哪些服务器通信」        */
+/* ------------------------------------------------------------------ */
+const domains = new Set()
+{
+  const re = /https?:\/\/([A-Za-z0-9.{}~-]+)/g
+  let m
+  while ((m = re.exec(srcText)) !== null) {
+    const host = m[1].toLowerCase()
+    // XML 命名空间不是网络请求
+    if (
+      host === 'www.w3.org' ||
+      host === 'purl.org' ||
+      host === 'www.daisy.org' ||
+      host === 'www.idpf.org'
+    )
+      continue
+    domains.add(host)
+  }
+}
+/** 本机地址 —— 合法（stdio MCP 常跑在 localhost），但不进对外披露清单。 */
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
+/** UI 占位符 —— 不是真的外联目标。 */
+const PLACEHOLDER_HOSTS = new Set([
+  'your-host',
+  'example.com',
+  'example.test',
+  'example.org',
+])
+const PUBLISHED_DOMAINS = new Set([
+  'archive-api.open-meteo.com',
+  'geocoding-api.open-meteo.com',
+  'marine-api.open-meteo.com',
+  'nominatim.openstreetmap.org',
+  'unpkg.com',
+  '{s}.tile.openstreetmap.org',
+])
+const externalDomains = [...domains].filter(
+  (d) => !LOCAL_HOSTS.has(d) && !PLACEHOLDER_HOSTS.has(d),
+)
+const unknownDomains = externalDomains.filter((d) => !PUBLISHED_DOMAINS.has(d))
+if (unknownDomains.length)
+  warn(
+    `源码里有 ${unknownDomains.length} 个未登记的外联域名：${unknownDomains.join(', ')} —— 确认是公开服务，并同步更新 README 的「网络请求」清单与 scripts/publish-preflight.mjs 的 PUBLISHED_DOMAINS`,
+  )
+else
+  ok(
+    `外联域名已登记（${externalDomains.length} 个公开第三方服务；本机地址与占位符不计）`,
+  )
+
+if (/\baddHotkey\s*\(/.test(srcText)) fail('有 addHotkey —— 命令不要设默认快捷键')
+else ok('命令没有默认快捷键')
+
+// 只认真正注册的命令 —— 别把源码里任何 `id: '...'` 都当成命令 id
+// （钥匙串项 id、MCP 服务器 id 等等都长那样，误报会淹没真问题）。
+const cmdIds = []
+{
+  const re = /addCommand\s*\(\s*\{/g
+  let m
+  while ((m = re.exec(srcText)) !== null) {
+    const chunk = srcText.slice(m.index, m.index + 400)
+    const idm = chunk.match(/id:\s*'([a-z0-9-]+)'/)
+    if (idm) cmdIds.push(idm[1])
+  }
+}
+const idInCmd = cmdIds.filter((c) => id && c.includes(id))
+if (idInCmd.length)
+  fail(`命令 id 里有插件 id：${idInCmd.join(', ')} —— Obsidian 会自动加前缀，去掉重复的`)
+else ok('命令 id 没有重复插件 id')
+
+if (/\bwindow\.app\b/.test(srcText)) fail('用了全局 window.app —— 官方规范要求用 this.app')
+else ok('没有用全局 app')
+
+/* ------------------------------------------------- Node API 与 isDesktopOnly */
+
+const nodeApis = [
+  /nodeRequire\(\s*['"](fs|child_process|os|crypto|path|process|http|https)['"]/g,
+  /from\s+['"](fs|child_process|os|crypto)['"]/g,
+  /require\(\s*['"](fs|child_process|os|crypto)['"]\s*\)/g,
+]
+const nodeHits = []
+for (const re of nodeApis) {
+  for (const m of srcText.matchAll(re)) nodeHits.push(m[0])
+}
+if (nodeHits.length === 0) ok('源码没有 Node/Electron API 调用')
+else {
+  const uniq = [...new Set(nodeHits)]
+  if (manifest.isDesktopOnly === true)
+    warn(`用了 ${uniq.length} 种 Node API（${uniq.join(', ')}）—— isDesktopOnly 已是 true，符合要求`)
+  else
+    fail(
+      `用了 Node API（${uniq.join(', ')}）但 isDesktopOnly 是 false —— 提交要求里这种情况必须改成 true`,
+    )
+}
+
+/* ---------------------------------------------------------------- 产物就绪 */
+
+for (const f of ['dist/main.js', 'styles.css']) {
+  if (has(f)) ok(`产物就绪：${f}`)
+  else fail(`缺产物 ${f}（先跑 npm run build）`)
+}
+
+/* ---------------------------------------------------------------- 隐私 */
+
+// 1) 私有端点 / 私有标识：发布产物与 README 里都不该出现维护者自己的服务地址
+const privatePatterns = [
+  {
+    name: '作者自有服务的域名',
+    re: /https?:\/\/[^\s"'`)]*divebuddy/gi,
+  },
+  {
+    name: '硬编码的 UUID 端点标识',
+    re: /['"][0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}['"]/gi,
+  },
+  {
+    name: '写死的 MCP 服务器 id',
+    re: /MCP_ID\s*=\s*['"][a-z]+-[0-9a-f]{6,}['"]/gi,
+  },
+  {
+    name: '作者私有服务器 id',
+    re: /divebuddy-[0-9a-f]{6,}/gi,
+  },
+  {
+    name: '内部知识库文件名',
+    re: /['"][a-z]{1,3}\d{4,}[a-z0-9-]*\.(pdf|epub|md)['"]/gi,
+  },
+]
+
+// 要扫的面：会进仓库、也会被社区目录展示的文件
+function walkAll(dir, out = []) {
+  if (!existsSync(dir)) return out
+  for (const n of readdirSync(dir)) {
+    const p = join(dir, n)
+    if (statSync(p).isDirectory()) walkAll(p, out)
+    else out.push(p)
+  }
+  return out
+}
+
+const scanTargets = [
+  ...walkAll(join(ROOT, 'src')).filter((f) => f.endsWith('.ts')),
+  ...walkAll(join(ROOT, 'scripts')).filter((f) => f.endsWith('.mjs')),
+  join(ROOT, 'styles.css'),
+  join(ROOT, 'README.md'),
+  join(ROOT, 'manifest.json'),
+  join(ROOT, 'update-feed.json'),
+]
+
+let privacyHits = 0
+for (const p of privatePatterns) {
+  for (const f of scanTargets) {
+    if (!existsSync(f)) continue
+    const s = readFileSync(f, 'utf8')
+    const m = s.match(p.re)
+    if (m) {
+      privacyHits += m.length
+      fail(
+        `${p.name} 出现在 ${f.replace(ROOT, '.')}（${m.length} 处）—— 私有端点不能进发布产物/文档`,
+      )
+    }
+  }
+}
+if (privacyHits === 0) ok('发布文件里没有私有端点 / 私有标识')
+
+// 2) 默认配置里不能写死某个人的显示名
+const typesSrc = has('src/types.ts') ? read('src/types.ts') : ''
+const defBlock = /export function defaultPluginData\(\)[\s\S]*?\n}/.exec(typesSrc)
+if (defBlock && /displayName:\s*'[^']+'/i.test(defBlock[0])) {
+  fail('defaultPluginData() 里写死了显示名 —— 新用户的库里会带上维护者的个人信息')
+} else if (defBlock) {
+  ok('默认配置没有写死个人显示名')
+}
+
+// 3) 根目录不能有运行时状态 / 密钥
+const suspects = ['data.json', 'secrets.json', '.env']
+const leaked = suspects.filter((f) => has(f))
+if (leaked.length) fail(`仓库根目录有 ${leaked.join(', ')} —— 别把运行时状态/密钥提交上去`)
+else ok('仓库根目录没有 data.json / 密钥文件')
+
+if (/\/Users\/[a-z]+/.test(srcText))
+  warn('源码里出现了本机绝对路径（发布前最好清掉）')
+
+/* ---------------------------------------------------------------- 输出 */
+
+const line = (s) => console.log(s)
+console.log('')
+console.log('=== 硬门槛 ===')
+if (FAIL.length === 0) line('✓ 全部通过')
+else FAIL.forEach((m) => line(`✗ ${m}`))
+console.log('')
+console.log('=== 建议处理 ===')
+if (WARN.length === 0) line('（无）')
+else WARN.forEach((m) => line(`⚠ ${m}`))
+console.log('')
+console.log('=== 已通过 ===')
+OK.forEach((m) => line(`· ${m}`))
+
+console.log('')
+console.log('=== 外联域名（提交社区目录时如实披露）===')
+if (externalDomains.length === 0) line('（无）')
+else {
+  for (const d of [...externalDomains].sort()) line(`· ${d}`)
+  line('（MCP 端点由用户自己填，不在插件里；激活握手也只打用户填的端点）')
+}
+console.log('')
+console.log('=== 提交时填这段（community.obsidian.md → Add a plugin）===')
+console.log(
+  JSON.stringify(
+    {
+      id: manifest.id || '<id>',
+      name: manifest.name || '<name>',
+      description: manifest.description || '<description>',
+      author: manifest.author || '<author>',
+      repo: '<GitHub 用户名>/<仓库名>',
+    },
+    null,
+    2,
+  ),
+)
+
+process.exit(FAIL.length ? 1 : 0)

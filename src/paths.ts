@@ -10,16 +10,18 @@ export const FOLDERS = {
   dictCache: '60-资源/词典缓存',
   /** Local reading shelf (overview 本地书架) */
   bookshelf: '65-书架',
-  /** Training notebook (语宙笔记本 port under 周期工具) */
+  /** Training notebook (一息笔记本 port under 周期工具) */
   notebook: '66-笔记本',
   generated: '70-课卡生成',
-  /** Port of Writing OS 02-复盘 → training reviews */
+  /** Port of 旧版写作产品的 02-复盘 → training reviews */
   reviews: '80-训练复盘',
   dailyReviews: '80-训练复盘/每日复盘',
   weeklyReviews: '80-训练复盘/每周复盘',
   monthlyReviews: '80-训练复盘/每月复盘',
   /** Imported .fit / .uddf dive logs */
   diveLogs: '90-潜水日志',
+  /** Attachments (covers / pdf / epub originals stay beside their note) */
+  attachments: '90-附件',
 } as const
 
 export const CAPABILITY_PATH = '50-能力画像.md'

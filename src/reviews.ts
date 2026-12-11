@@ -1,5 +1,7 @@
 import type { App, TFile } from 'obsidian'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
+import { isReadableSchema } from './schema'
+import { licenseGate } from './license'
 import { FO_SCHEMA, type FoFeeling, type FoSession } from './types'
 import { t } from './i18n'
 
@@ -296,6 +298,12 @@ export function loadReviews(app: App): FoReview[] {
   for (const file of app.vault.getMarkdownFiles()) {
     if (!file.path.startsWith(`${FOLDERS.reviews}/`)) continue
     const meta = fm(file, app)
+    if (!isReadableSchema(meta)) {
+      console.warn(
+        `[freediving-os] 跳过 schema 过新的笔记: ${file.path} (${String(meta?.fo_schema ?? '')})`,
+      )
+      continue
+    }
     if (!meta || meta.fo_type !== 'review') continue
     const period = (
       meta.review_period === 'weekly' || meta.review_period === 'monthly'
@@ -340,7 +348,8 @@ export async function createOrOpenReview(
     sessions: FoSession[]
     feelings: FoFeeling[]
   },
-): Promise<{ review: FoReview; existing: boolean; file: TFile }> {
+): Promise<{ review: FoReview; existing: boolean; file: TFile } | null> {
+  if (!licenseGate('newReview')) return null
   await ensureReviewFolders(app)
   const period = opts.period || 'daily'
   const dateKey = opts.date || localDateKey()
@@ -452,6 +461,7 @@ export async function writeReviewSections(
   stats: ReviewAutoStats,
   sections: ReviewSections,
 ): Promise<void> {
+  if (!licenseGate('writeReview')) return
   const raw = await app.vault.read(file)
   const fmEnd = raw.indexOf('\n---', 3)
   const front = fmEnd >= 0 ? raw.slice(0, fmEnd + 4) : ''

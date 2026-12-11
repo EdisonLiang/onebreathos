@@ -3,6 +3,9 @@ dist/
 *.log
 .DS_Store
 
+# 开发期用的截图抓取脚本（132 个文件、1.3 MB），不进公开仓库
+demo/
+
 # 历史快照（真实历史已在 .git 里，本文件只是可移植备份，不进版本控制）
 initial-history.bundle
 initial-history.bundle.lock

@@ -65,6 +65,24 @@ export function inferTrack(input: {
   return 'motor'
 }
 
+/**
+ * 轨道解析顺序：frontmatter 显式值 → 种子常量 → 按标题/模态推断。
+ * 读取侧统一走这里，避免各处各写一套判断。
+ */
+export function resolveTrack(
+  stored: unknown,
+  seed: NervousTrack | undefined,
+  hint: {
+    title?: string | null
+    modality?: string | null
+    ability_point_id?: string | null
+  },
+): NervousTrack {
+  if (stored === 'motor' || stored === 'ans') return stored
+  if (seed) return seed
+  return inferTrack(hint)
+}
+
 export function trackShort(track: NervousTrack, locale: 'zh' | 'en'): string {
   return locale === 'zh' ? TRACK_META[track].shortZh : TRACK_META[track].shortEn
 }

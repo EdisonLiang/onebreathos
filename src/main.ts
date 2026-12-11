@@ -62,6 +62,7 @@ import {
   type Room,
 } from './types'
 import { FoUpdater } from './updater'
+import { FoLicense, internalWrite, licenseGate } from './license'
 import { McpRuntime } from './mcpRuntime'
 import {
   BookshelfReaderView,
@@ -80,6 +81,8 @@ export default class FreedivingOsPlugin extends Plugin {
   themeController = new ThemeController(this)
   coverController = new CoverController(this)
   updater = new FoUpdater(this)
+  /** 使用授权（全功能锁 + MCP 握手验证 + 离线宽限）。 */
+  license = new FoLicense(this)
   mcp = new McpRuntime(this)
   projects: FoProject[] = []
   sessions: FoSession[] = []
@@ -110,7 +113,7 @@ export default class FreedivingOsPlugin extends Plugin {
   resourceSelectedId = 'd1'
   resourceDrawerOpen = false
   resourceDrawnId: string | null = null
-  /** 锦囊 shelf batch offset (yuzhou-like 更换一批) */
+  /** 锦囊 shelf batch offset (一息-like 更换一批) */
   resourceShelfOffset = 0
   /** Last computed full-row spine count (responsive to shelf width) */
   resourceShelfCapacity = 0
@@ -140,7 +143,7 @@ export default class FreedivingOsPlugin extends Plugin {
   resourceMcpHitsQuery = ''
   /** 在词典里寻找 · result list page (1-based; 10 / page) */
   resourceDictSearchPage = 1
-  /** 资料目录 · 语宙 mid layout (index cards → entries → reader) */
+  /** 资料目录 · 一息 mid layout (index cards → entries → reader) */
   resourceCatalogueOpen = false
   resourceCatalogueNodeId: string | null = null
   /** Expanded L1 keys (legacy / reader expand) */
@@ -152,7 +155,7 @@ export default class FreedivingOsPlugin extends Plugin {
   resourceCatalogueSideId: string = 'all'
   /** When set, right pane lists entries for this L1/L2 key (before reader) */
   resourceCatalogueBrowseKey: string | null = null
-  /** 笔记本 room runtime (语宙 layout) */
+  /** 笔记本 room runtime (一息 layout) */
   notebookQuery = ''
   notebookCategory: string | '全部' = '全部'
   /** Selected list item: notebook note id OR shelf path */
@@ -201,6 +204,9 @@ export default class FreedivingOsPlugin extends Plugin {
     this.themeController.applyAll()
     this.updater.hydrateFromData()
     this.updater.scheduleAutoCheck()
+    // 授权：读回记录算出状态，之后每 24h 静默复验一次。
+    this.license.hydrate()
+    this.license.scheduleAutoCheck()
 
     this.addCommand({
       id: 'check-updates',
@@ -229,9 +235,11 @@ export default class FreedivingOsPlugin extends Plugin {
     await this.bootstrapVault()
     await this.refreshFromVault()
 
-    // 明文密钥搬进 macOS 钥匙串（配置里只留 keychain:// 引用）
+    // 明文密钥搬进密钥存储（首选 Obsidian 自带钥匙串，配置里只留引用）
     void migratePlaintextSecrets(this).then((r) => {
       if (r.migrated > 0) new Notice(r.note)
+      else if (r.upgraded > 0) new Notice(r.note)
+      else if (r.normalized > 0) new Notice(r.note)
       else if (r.skipped > 0) new Notice(r.note)
     })
 
@@ -240,7 +248,7 @@ export default class FreedivingOsPlugin extends Plugin {
     })
 
     this.addCommand({
-      id: 'open-freediving-os',
+      id: 'open-os',
       name: t('commands.openOs'),
       callback: () => void this.activateViews(),
     })
@@ -252,12 +260,18 @@ export default class FreedivingOsPlugin extends Plugin {
     this.addCommand({
       id: 'create-lesson-card-template',
       name: t('commands.newLessonCard'),
-      callback: () => new LessonCardModal(this, { create: true }).open(),
+      callback: () => {
+        if (!licenseGate('newTemplate')) return
+        new LessonCardModal(this, { create: true }).open()
+      },
     })
     this.addCommand({
       id: 'new-project',
       name: t('modals.newProject'),
-      callback: () => new ProjectModal(this).open(),
+      callback: () => {
+        if (!licenseGate('newProject')) return
+        new ProjectModal(this).open()
+      },
     })
     this.addCommand({
       id: 'switch-project',
@@ -268,7 +282,7 @@ export default class FreedivingOsPlugin extends Plugin {
       id: 'open-settings',
       name: t('commands.openSettings'),
       callback: () => {
-        // 语宙-style settings chrome (page tabs). Also registered as PluginSettingTab.
+        // 一息-style settings chrome (page tabs). Also registered as PluginSettingTab.
         new SettingsModal(this).open()
       },
     })
@@ -300,7 +314,7 @@ export default class FreedivingOsPlugin extends Plugin {
     await this.saveData(this.data)
   }
 
-  /** Open plugin settings on 更新 tab (语宙 openUpdateSettings). */
+  /** Open plugin settings on 更新 tab (一息 openUpdateSettings). */
   openUpdateSettings(): boolean {
     this.data.settingsPage = 'updates'
     void this.saveSettings()
@@ -321,7 +335,28 @@ export default class FreedivingOsPlugin extends Plugin {
     return true
   }
 
-  /** Open 语宙 chrome in Obsidian's native left sidebar + main content pane. */
+  /** Open plugin settings on 授权 tab (一息 openLicenseSettings). */
+  openLicenseSettings(): boolean {
+    this.data.settingsPage = 'license'
+    void this.saveSettings()
+    const settings = (
+      this.app as unknown as {
+        setting?: {
+          open?: () => void
+          openTabById?: (id: string) => void
+        }
+      }
+    ).setting
+    if (typeof settings?.open !== 'function') {
+      new Notice(t('license.openHint'))
+      return false
+    }
+    settings.open()
+    settings.openTabById?.(this.manifest.id)
+    return true
+  }
+
+  /** Open 一息 chrome in Obsidian's native left sidebar + main content pane. */
   async activateViews(opts?: { side?: boolean; main?: boolean }) {
     const { workspace } = this.app
     const openSide = opts?.side !== false
@@ -362,15 +397,19 @@ export default class FreedivingOsPlugin extends Plugin {
 
   private async bootstrapVault() {
     try {
-      await ensureVaultLayout(this.app)
-      await ensureReviewFolders(this.app)
-      await ensureDiveLogFolders(this.app)
-      await seedAbilityNotes(this.app)
-      await seedDefaultTemplate(this.app)
-      await seedCapability(this.app)
-      await seedResources(this.app)
-      await seedBookshelf(this.app)
-      await seedDemoProject(this.app)
+      // 种子内容豁免授权 —— 未激活的用户也要能看到一个「只读演示」的库，
+      // 而不是打开插件空空如也。
+      await internalWrite(async () => {
+        await ensureVaultLayout(this.app)
+        await ensureReviewFolders(this.app)
+        await ensureDiveLogFolders(this.app)
+        await seedAbilityNotes(this.app)
+        await seedDefaultTemplate(this.app)
+        await seedCapability(this.app)
+        await seedResources(this.app)
+        await seedBookshelf(this.app)
+        await seedDemoProject(this.app)
+      })
     } catch (e) {
       console.error('Freediving OS bootstrap failed', e)
       new Notice('Freediving OS 库初始化部分失败，见控制台')

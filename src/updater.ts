@@ -124,7 +124,7 @@ export class FoUpdater {
     return this.showUpdateNotice()
   }
 
-  /** Daily auto-check after load (语宙 scheduleUpdateNotice). */
+  /** Daily auto-check after load (一息 scheduleUpdateNotice). */
   scheduleAutoCheck(): void {
     if (!this.plugin.data.updateNotify) return
     const run = () => {

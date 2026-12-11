@@ -12,9 +12,35 @@ import JSZip from 'jszip'
 import type FreedivingOsPlugin from './main'
 import { t } from './i18n'
 import { createFeelingNote } from './notes'
+import { licenseGate } from './license'
 import { newId } from './paths'
 
 export const VIEW_TYPE_FO_READER = 'freediving-os-reader'
+
+/**
+ * epub.js 的运行时形状和官方 d.ts 有出入：
+ * - `book.spine` 运行时是数组（额外挂了 `get`），d.ts 只声明 Spine
+ * - `rendition.manager` 运行时存在，d.ts 没声明
+ * 统一在这里收口，别处不再散落 `as any`。
+ */
+type EpubSpine = {
+  length?: number
+  get?: (href: string) => { index?: number } | undefined
+}
+
+type EpubManager = {
+  q?: { tick?: (cb: () => void) => unknown }
+  container?: HTMLElement
+  render?: (el: HTMLElement, size: { width: number; height: number }) => void
+}
+
+function epubSpine(book: Book | undefined): EpubSpine | undefined {
+  return (book as unknown as { spine?: EpubSpine } | undefined)?.spine
+}
+
+function epubManager(rendition: Rendition | undefined): EpubManager | undefined {
+  return (rendition as unknown as { manager?: EpubManager } | undefined)?.manager
+}
 
 export type FoReaderState = {
   notePath: string
@@ -493,10 +519,11 @@ export class BookshelfReaderView extends ItemView {
     // Spine-index fallback while locations generate (and as last resort).
     if (!Number.isFinite(pct) && this.book) {
       try {
-        const total = Math.max(1, this.book.spine?.length || 1)
+        const spine = epubSpine(this.book)
+        const total = Math.max(1, spine?.length || 1)
         let idx = typeof start?.index === 'number' ? start.index : -1
         if (idx < 0 && start?.href) {
-          const item = this.book.spine?.get(start.href)
+          const item = spine?.get?.(start.href)
           idx = typeof item?.index === 'number' ? item.index : -1
         }
         if (idx >= 0) pct = (idx + 0.5) / total
@@ -607,6 +634,8 @@ export class BookshelfReaderView extends ItemView {
   }
 
   private async saveProgress(cfi: string, href: string, pct: number) {
+    // 阅读进度是自动保存 —— 未授权时安静跳过，别打断阅读。
+    if (!licenseGate('saveReading', { quiet: true })) return
     const file = this.app.vault.getAbstractFileByPath(this.notePath)
     if (!(file instanceof TFile)) return
     this.lastCfi = cfi
@@ -625,6 +654,7 @@ export class BookshelfReaderView extends ItemView {
   }
 
   private async persistAnnotations() {
+    if (!licenseGate('saveAnnotations', { quiet: true })) return
     const file = this.app.vault.getAbstractFileByPath(this.notePath)
     if (!(file instanceof TFile)) return
     try {
@@ -958,7 +988,7 @@ export class BookshelfReaderView extends ItemView {
     this.selectionBar?.addClass('is-hidden')
   }
 
-  /** Open yuzhou-like 添加笔记 dialog (quote · color · note field · save). */
+  /** Open 一息-like 添加笔记 dialog (quote · color · note field · save). */
   private openAddNoteDialog() {
     if (!this.pending || !this.noteDialog) return
     this.noteDraftSelection = { ...this.pending }
@@ -1357,7 +1387,7 @@ export class BookshelfReaderView extends ItemView {
     )
   }
 
-  /** Open 捕捉灵感 dialog (语宙-like · maps to FO 感觉池). */
+  /** Open 捕捉灵感 dialog (一息-like · maps to FO 感觉池). */
   private openCaptureInspirationDialog() {
     if (!this.pending || !this.inspDialog) return
     this.inspDraftSelection = { ...this.pending }
@@ -1447,6 +1477,7 @@ export class BookshelfReaderView extends ItemView {
         source_ref: sourceRef,
         remind_at: remindAt,
       })
+      if (!feelingFile) return
       // metadataCache can lag on brand-new notes — brief settle then refresh
       await new Promise<void>((r) => window.setTimeout(r, 80))
       await this.plugin.refreshFromVault()
@@ -2025,7 +2056,7 @@ export class BookshelfReaderView extends ItemView {
     } catch (e) {
       console.warn('fo epub started', e)
       try {
-        if (!rendition.manager) {
+        if (!epubManager(rendition)) {
           ;(rendition as { start?: () => void }).start?.()
         }
       } catch (err) {
@@ -2037,16 +2068,7 @@ export class BookshelfReaderView extends ItemView {
     await new Promise<void>((r) => window.setTimeout(r, 0))
     await new Promise<void>((r) => window.setTimeout(r, 0))
 
-    let manager = rendition.manager as
-      | {
-          q?: { tick?: (cb: () => void) => unknown }
-          container?: HTMLElement
-          render?: (
-            el: HTMLElement,
-            size: { width: number; height: number },
-          ) => void
-        }
-      | undefined
+    let manager = epubManager(rendition)
     this.patchEpubQueueTick(manager?.q)
     // attachTo may still be stuck; ensure stage container exists once.
     if (manager && !manager.container && typeof manager.render === 'function') {
@@ -2060,7 +2082,7 @@ export class BookshelfReaderView extends ItemView {
         console.warn('fo epub attach', err)
       }
     }
-    manager = rendition.manager as typeof manager
+    manager = epubManager(rendition)
     // Drop duplicate containers only — never remove the manager's live node
     // (it may still be empty before the first section displays).
     if (manager?.container) {
@@ -2191,8 +2213,7 @@ export class BookshelfReaderView extends ItemView {
 
     // Also refresh % while continuous container scrolls (relocated can lag).
     const bindScrollProgress = () => {
-      const container = ((rendition.manager as { container?: HTMLElement } | null)
-        ?.container ||
+      const container = (epubManager(rendition)?.container ||
         viewer.querySelector('.epub-container:not(:empty)') ||
         viewer.querySelector('.epub-container')) as HTMLElement | null
       if (
@@ -2580,7 +2601,7 @@ export class BookshelfReaderView extends ItemView {
     })
     this.scrollEl = stage
 
-    // Selection popup (语宙-like vertical menu · FO warm paper, no product-copy).
+    // Selection popup (一息-like vertical menu · FO warm paper, no product-copy).
     this.selectionBar = stage.createDiv({
       cls: 'fo-reader-selmenu is-hidden',
       attr: {
@@ -2649,7 +2670,7 @@ export class BookshelfReaderView extends ItemView {
       this.scheduleHideUnderlineTip()
     })
 
-    // 添加笔记 + 捕捉灵感 dialogs (语宙-like · FO warm paper, no product copy).
+    // 添加笔记 + 捕捉灵感 dialogs (一息-like · FO warm paper, no product copy).
     this.mountNoteDialog(stage)
     this.mountInspirationDialog(stage)
 

@@ -221,7 +221,7 @@ function themeRoot(el: HTMLElement, plugin: FreedivingOsPlugin) {
   else el.removeAttribute('data-fo-desk')
 }
 
-/* ---------- Left sidebar (Workspace left leaf) — 语宙 binder chrome ---------- */
+/* ---------- Left sidebar (Workspace left leaf) — 一息 binder chrome ---------- */
 
 export class FreedivingSidebarView extends ItemView {
   plugin: FreedivingOsPlugin
@@ -269,7 +269,7 @@ export class FreedivingSidebarView extends ItemView {
        — hidden via CSS on .nav-header when 一息 theme is active; FO chrome
        starts at brand + primary tabs. */
 
-    /* Brand — 语宙 shows product name as hero */
+    /* Brand — 一息 shows product name as hero */
     const brand = side.createDiv({ cls: 'fo-brand-block' })
     brand.createDiv({ cls: 'fo-brand-mark', text: t('brand') })
 
@@ -326,6 +326,7 @@ export class FreedivingSidebarView extends ItemView {
     const file = await createSessionNote(this.app, project, {
       title: t('project.newSession', { date }),
     })
+    if (!file) return
     await this.plugin.refreshFromVault()
     const sess = this.plugin.sessions.find((s) => s.path === file.path)
     if (sess) {
@@ -339,7 +340,7 @@ export class FreedivingSidebarView extends ItemView {
   private renderOverview(body: HTMLElement) {
     const project = this.plugin.getActiveProject()
 
-    /* Project row — thumb + serif title + meta + Switch (语宙 overview) */
+    /* Project row — thumb + serif title + meta + Switch (一息 overview) */
     if (!project) {
       body.createDiv({
         cls: 'fo-empty',
@@ -585,7 +586,7 @@ export class FreedivingSidebarView extends ItemView {
     label: string,
     _hint: string,
   ) {
-    /* 语宙 overview: icon + label only (no subtitle hint) */
+    /* 一息 overview: icon + label only (no subtitle hint) */
     const btn = parent.createEl('button', {
       cls:
         'fo-room-btn' + (this.plugin.data.room === id ? ' is-active' : ''),
@@ -621,8 +622,8 @@ type PageSection = {
 }
 
 /**
- * Numbered body section (语宙 FB424 / FB429 section-heading rhythm).
- * Warm FO paper — no product copy from Writing OS.
+ * Numbered body section (一息 FB424 / FB429 section-heading rhythm).
+ * Warm FO paper — no product copy from the writing product.
  */
 function openSection(
   parent: HTMLElement,
@@ -795,7 +796,7 @@ function mountDiveProfileChart(parent: HTMLElement, samples: DiveSample[]) {
 }
 
 /**
- * 语宙 ink-v12 main-pane chrome: masthead (eyebrow/title/lede) + optional
+ * 一息 ink-v12 main-pane chrome: masthead (eyebrow/title/lede) + optional
  * stats/actions + optional toolbar + body. Warm FO tokens stay in CSS.
  */
 function openPage(
@@ -815,7 +816,7 @@ function openPage(
     attr: { 'data-fo-room': opts.room },
   })
   const header = page.createEl('header', { cls: 'fo-page-header' })
-  /* 语宙 title-group: large serif h1 + mono edition rail (eyebrow/lede) */
+  /* 一息 title-group: large serif h1 + mono edition rail (eyebrow/lede) */
   const copy = header.createDiv({ cls: 'fo-page-header-copy fo-page-title-group' })
   const titles = copy.createDiv({ cls: 'fo-page-titles' })
   titles.createEl('h1', { cls: 'fo-page-title', text: opts.title })
@@ -2001,7 +2002,7 @@ export class FreedivingMainView extends ItemView {
     mk('dives', t('review.tabDiveLogs'))
   }
 
-  /** Hub + writer — port of Writing OS 日记复盘 → 训练复盘 (+ dive logs tab). */
+  /** Hub + writer — port of 旧版写作产品的 日记复盘 → 训练复盘 (+ dive logs tab). */
   private async renderReview(main: HTMLElement) {
     // Dive logs nested under 训练复盘
     if (this.plugin.reviewTab === 'dives' || this.plugin.diveLogFocusPath) {
@@ -2161,6 +2162,7 @@ export class FreedivingMainView extends ItemView {
         sessions: this.plugin.sessions,
         feelings: this.plugin.feelings,
       })
+      if (!result) return
       await this.plugin.refreshFromVault()
       if (!result.existing) {
         const msg =
@@ -2839,6 +2841,7 @@ export class FreedivingMainView extends ItemView {
                 lat: dive.lat,
                 lon: dive.lon,
               })
+              if (!located) return
               Object.assign(dive, located)
               next = (await enrichDiveWeather(this.app, located)) || located
             } else {
@@ -2984,6 +2987,10 @@ export class FreedivingMainView extends ItemView {
               projectId,
               sessionId,
             )
+            if (!notes) {
+              // 未授权 —— 闸门已经提示过了，整批导入就此打住。
+              return
+            }
             written.push(...notes)
             if (sessionId) autoLinked += notes.length
             total += notes.length
@@ -3505,7 +3512,7 @@ export class FreedivingMainView extends ItemView {
       | { kind: 'note'; key: string; note: NotebookNote }
 
     const items: ListItem[] = []
-    // 语宙 读书笔记 left list = books only; 想法 live under book detail.
+    // 一息 读书笔记 left list = books only; 想法 live under book detail.
     // Synced fo_ann_id vault notes stay indexed but are not left-list rows.
     if (showShelf) {
       for (const book of shelfFiltered) {
@@ -3564,13 +3571,13 @@ export class FreedivingMainView extends ItemView {
         )
       }
       if (id === 'reading') {
-        // 语宙-style: book count (category tile number)
+        // 一息-style: book count (category tile number)
         return shelfItems.length
       }
       return allNotes.filter((n) => n.categoryId === id && !n.annId).length
     }
 
-    // Full-bleed notebook shell (语宙 layout — no giant page masthead)
+    // Full-bleed notebook shell (一息 layout — no giant page masthead)
     const page = main.createDiv({
       cls: 'fo-page fo-notebook-page',
       attr: { 'data-fo-room': 'notebook', 'data-fo-notebook': '1' },
@@ -3601,6 +3608,7 @@ export class FreedivingMainView extends ItemView {
             categoryId: cat,
             projectId: activeProj?.id ?? null,
           })
+          if (!note) return
           this.plugin.notebookSelectedKind = 'note'
           this.plugin.notebookSelectedId = note.id
           this.plugin.notebookCategory =
@@ -3906,6 +3914,7 @@ export class FreedivingMainView extends ItemView {
               shelfPath: book.path,
               projectId: this.plugin.getActiveProject()?.id ?? null,
             })
+            if (!note) return
             this.plugin.notebookSelectedKind = 'note'
             this.plugin.notebookSelectedId = note.id
             this.plugin.notebookCategory = 'reading'
@@ -4174,7 +4183,7 @@ export class FreedivingMainView extends ItemView {
         text: p.title,
         attr: {
           value: p.id,
-          selected: p.id === note.projectId ? 'true' : undefined,
+          selected: p.id === note.projectId ? 'true' : null,
         },
       })
     }
@@ -4320,7 +4329,7 @@ export class FreedivingMainView extends ItemView {
   }
 
   /**
-   * 资料目录 — 语宙 mid layout: header · tabs · left 目录索引 · right
+   * 资料目录 — 一息 mid layout: header · tabs · left 目录索引 · right
    * category cards (→ entries → Markdown reader). Cache: wiki-tree + pages/.
    */
   private renderWikiCatalogue(main: HTMLElement) {
@@ -4400,7 +4409,7 @@ export class FreedivingMainView extends ItemView {
       : null
 
     const shell = main.createDiv({
-      cls: 'fo-rl fo-rl-catalogue-page is-yuzhou-mid',
+      cls: 'fo-rl fo-rl-catalogue-page is-fo-mid',
       attr: {
         'data-fo-resources': '1',
         'data-fo-catalogue': '1',
@@ -5416,9 +5425,9 @@ export class FreedivingMainView extends ItemView {
       drawnCard.createEl('p', { text: t('resources.drawHint') })
     }
 
-    // ── 02 词典抽屉 = 语宙 usage: tabs · 3-col category drawers · 抽取词卡 · 查看本类 ──
+    // ── 02 词典抽屉 = 一息 usage: tabs · 3-col category drawers · 抽取词卡 · 查看本类 ──
     // Taxonomy: concept category_path subcats (not wiki-type 概念/实体/文献摘要 roots).
-    const DRAWER_PREVIEW = 16 // 语宙-like 3 cols × rows
+    const DRAWER_PREVIEW = 16 // 一息-like 3 cols × rows
     const NATIVE_SLOTS = 8
     const dictGroup = this.plugin.resourceDictGroup
     const allWikiNodes = activeDictNodes(this.plugin, '全部')
@@ -5472,7 +5481,7 @@ export class FreedivingMainView extends ItemView {
       return entryCountForMenu(menuId)
     }
 
-    // 全部 → L1 drawers; tab G → L2 under G (语宙 group→category)
+    // 全部 → L1 drawers; tab G → L2 under G (一息 group→category)
     const facets: DrawerFacet[] = useConceptCats
       ? buildConceptDrawerFacets(allWikiNodes, dictMenus, dictGroup).map(
           (f) => ({ ...f, kind: 'cat' as const }),
@@ -5491,7 +5500,7 @@ export class FreedivingMainView extends ItemView {
     dictOpened.section.addClass('fo-rl-drawers-section')
     const dictActs = dictOpened.actions!
 
-    // Header links (语宙: 今日荐词 ↗ · 资料目录 ↗)
+    // Header links (一息: 今日荐词 ↗ · 资料目录 ↗)
     dictActs
       .createEl('button', {
         cls: 'fo-page-text-link fo-rl-text-link',
@@ -5615,7 +5624,7 @@ export class FreedivingMainView extends ItemView {
       })
       peek.createSpan({ text: ' ↗' })
       drawer.addEventListener('click', () => {
-        // 语宙用法: 抽取该类词条 → 词卡；§03 同步筛到本类便于浏览
+        // 一息用法: 抽取该类词条 → 词卡；§03 同步筛到本类便于浏览
         const poolNodes = nodesForDictFacet(
           allWikiNodes,
           facet.id,
@@ -5661,7 +5670,7 @@ export class FreedivingMainView extends ItemView {
       })
     })
 
-    // Native empty slots when viewing 全部 and few facets (语宙)
+    // Native empty slots when viewing 全部 and few facets (一息)
     if (dictGroup === '全部') {
       const nativeN = Math.max(0, NATIVE_SLOTS - facets.length)
       for (let i = 0; i < nativeN; i++) {

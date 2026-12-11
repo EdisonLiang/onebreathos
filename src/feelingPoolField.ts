@@ -1,5 +1,5 @@
 /**
- * Feeling-pool float field — 语宙 inspiration 悬浮场 viscous parting
+ * Feeling-pool float field — 一息 inspiration 悬浮场 viscous parting
  * (DISTURB_RADIUS 110 + spring return on star dust / rings) ported to FO.
  * Keeps FO warm paper, ring attract, BR legend, filled-only unlabeled rings.
  * Motion-respecting (`prefers-reduced-motion` / `.fo-motion-off`).
@@ -38,7 +38,7 @@ type Ring = Particle & {
 const ATTRACT_RADIUS = 112
 const STICK_RADIUS = 26
 const HOVER_PAD = 12
-/** 语宙 悬浮场：指针拨动半径（往外推，弹簧拉回）. */
+/** 一息 悬浮场：指针拨动半径（往外推，弹簧拉回）. */
 const DISTURB_RADIUS = 110
 const ALL_STATES: FeelingFieldState[] = ['记下', '在想', '用上', '放一放']
 
@@ -103,7 +103,7 @@ export function bindFeelingPoolField(
     return seed / 2147483647
   }
 
-  // 语宙 dust: 260 motes, same radius/alpha/drift
+  // 一息 dust: 260 motes, same radius/alpha/drift
   const dust: Particle[] = Array.from({ length: 260 }, () => ({
     x: rnd(),
     y: rnd(),
@@ -225,7 +225,7 @@ export function bindFeelingPoolField(
   }
 
   /**
-   * 语宙：指针拨动 — 110px 以内往外推，推的力气看指针划得多快；
+   * 一息：指针拨动 — 110px 以内往外推，推的力气看指针划得多快；
    * 拨开的东西由 spring 拉回原位（粘性 / 「鳖精」手感）.
    */
   const disturb = (item: Particle, x: number, y: number, weight: number) => {
@@ -244,7 +244,7 @@ export function bindFeelingPoolField(
     item.ovy += (dy / distance) * push
   }
 
-  /** 语宙 spring — sticky liquid return + max displace 56. */
+  /** 一息 spring — sticky liquid return + max displace 56. */
   const spring = (item: Particle) => {
     item.ovx = (item.ovx - item.ox * 0.06) * 0.86
     item.ovy = (item.ovy - item.oy * 0.06) * 0.86
@@ -378,7 +378,7 @@ export function bindFeelingPoolField(
           actor.r + 8
 
       if (step && moving) {
-        // 语宙: 指着时不漂；否则慢漂 + bounce
+        // 一息: 指着时不漂；否则慢漂 + bounce
         if (!near) {
           actor.x += actor.vx
           actor.y += actor.vy
@@ -388,7 +388,7 @@ export function bindFeelingPoolField(
         if (actor === target) {
           stuck = attract(actor, baseX + actor.ox, baseY + actor.oy)
         }
-        // 语宙: 指针正停在这个圈上：不躲 (weight 0)；否则 0.7 拨开
+        // 一息: 指针正停在这个圈上：不躲 (weight 0)；否则 0.7 拨开
         if (!stuck) {
           disturb(actor, baseX + actor.ox, baseY + actor.oy, onIt ? 0 : 0.7)
         }

@@ -1,14 +1,35 @@
 import type { App, TFile } from 'obsidian'
 import type FreedivingOsPlugin from './main'
 import { FOLDERS, sanitizeFileName } from './paths'
+import { licenseGate } from './license'
 import {
   DICT_ENTRIES,
   type DictCategory,
   type DictEntry,
 } from './resourcesRoom'
 
-/** DiveBuddy MCP server id (settings / data.json). */
-export const DIVEBUDDY_MCP_ID = 'divebuddy-f110ab66'
+/**
+ * 知识库 MCP 服务器 id —— 从用户自己的配置里解析，**不写死**。
+ *
+ * 写死一个具体 id 等于把维护者的私有工作区打进发布产物：别人装了插件也接不上
+ * 词典/锦囊的联网能力（他配的服务器 id 不一样），而且发布出去的字节里带着
+ * 不属于他的标识 —— 端点 URL 更是会随 README 一起出现在社区目录页面上。
+ *
+ * 规则（按优先级）：
+ *  1. id / name 里带 divebuddy · dive · 知识库 · 词典 · kb 的那台
+ *  2. 第一台启用的 http / sse 服务器
+ *  3. 都没有 → ''（调用会得到 'server not found'，功能自动降级到本地种子）
+ */
+export function kbServerId(plugin: FreedivingOsPlugin): string {
+  const servers = plugin.data.mcpServers || []
+  const usable = servers.filter(
+    (s) => s.enabled && (s.transport === 'http' || s.transport === 'sse'),
+  )
+  const named = usable.find((s) =>
+    /divebuddy|dive|知识库|词典|\bkb\b/i.test(`${s.id} ${s.name}`),
+  )
+  return (named ?? usable[0])?.id ?? ''
+}
 
 export const WIKI_TREE_PATH = `${FOLDERS.dictCache}/wiki-tree.json`
 /** Per-slug full article bodies + link meta (offline 资料目录). */
@@ -528,7 +549,10 @@ export async function readWikiPageCache(
 export async function writeWikiPageCache(
   app: App,
   page: WikiPageCache,
-): Promise<string> {
+): Promise<string | null> {
+  // 缓存是插件自己的账本 —— 未授权时安静跳过，功能仍可用（走内存 / 服务端）。
+  // 返回 null = 没写（别拿空串当路径用）。
+  if (!licenseGate('cacheDict', { quiet: true })) return null
   const path = wikiPageCachePath(page.slug)
   const folder = path.includes('/')
     ? path.slice(0, path.lastIndexOf('/'))
@@ -613,6 +637,7 @@ export async function writeWikiTreeCache(
   app: App,
   cache: WikiTreeCache,
 ): Promise<void> {
+  if (!licenseGate('cacheDict', { quiet: true })) return
   await ensureCacheFolder(app)
   const body = JSON.stringify(cache, null, 2)
   const existing = app.vault.getAbstractFileByPath(WIKI_TREE_PATH)
@@ -675,7 +700,8 @@ async function runEnsureDictCatalog(
   opts: { force: boolean },
 ): Promise<DictCatalogState> {
   const force = opts.force
-  const cfg = plugin.data.mcpServers.find((s) => s.id === DIVEBUDDY_MCP_ID)
+  const sid = kbServerId(plugin)
+  const cfg = plugin.data.mcpServers.find((s) => s.id === sid)
 
   // 1) hydrate from vault cache unless forcing a blank slate
   if (!force) {
@@ -707,7 +733,7 @@ async function runEnsureDictCatalog(
     !force &&
     plugin.dictCatalog.source === 'cache' &&
     plugin.dictCatalog.nodes.length > 1 &&
-    !plugin.mcp.isConnected(DIVEBUDDY_MCP_ID)
+    !plugin.mcp.isConnected(kbServerId(plugin))
   ) {
     return plugin.dictCatalog
   }
@@ -719,8 +745,8 @@ async function runEnsureDictCatalog(
   }
 
   try {
-    if (!plugin.mcp.isConnected(DIVEBUDDY_MCP_ID)) {
-      await plugin.mcp.connect(DIVEBUDDY_MCP_ID)
+    if (!plugin.mcp.isConnected(kbServerId(plugin))) {
+      await plugin.mcp.connect(kbServerId(plugin))
     }
     const tree = await syncWikiTreeFromMcp(plugin)
     // Merge prior search-harvested nodes (wiki_index alone caps at 200/type)
@@ -764,7 +790,7 @@ async function syncWikiTreeFromMcp(
   plugin: FreedivingOsPlugin,
 ): Promise<WikiTreeCache> {
   const call = async (name: string, args: Record<string, unknown> = {}) =>
-    plugin.mcp.toolText(await plugin.mcp.callTool(DIVEBUDDY_MCP_ID, name, args))
+    plugin.mcp.toolText(await plugin.mcp.callTool(kbServerId(plugin), name, args))
 
   const kbText = await call('list_knowledge_bases', {})
   if (/rate limit/i.test(kbText)) {
@@ -901,10 +927,10 @@ export async function expandDictCatalogViaSearch(
   if (conceptCached >= 2000) return plugin.dictCatalog // safety
 
   const call = async (name: string, args: Record<string, unknown> = {}) =>
-    plugin.mcp.toolText(await plugin.mcp.callTool(DIVEBUDDY_MCP_ID, name, args))
+    plugin.mcp.toolText(await plugin.mcp.callTool(kbServerId(plugin), name, args))
 
-  if (!plugin.mcp.isConnected(DIVEBUDDY_MCP_ID)) {
-    await plugin.mcp.connect(DIVEBUDDY_MCP_ID)
+  if (!plugin.mcp.isConnected(kbServerId(plugin))) {
+    await plugin.mcp.connect(kbServerId(plugin))
   }
 
   const already = new Set(plugin.dictCatalog.nodes.map((n) => n.slug))
@@ -968,7 +994,7 @@ async function readWikiPageRaw(
   let text = ''
   try {
     text = plugin.mcp.toolText(
-      await plugin.mcp.callTool(DIVEBUDDY_MCP_ID, 'wiki_read_page', args),
+      await plugin.mcp.callTool(kbServerId(plugin), 'wiki_read_page', args),
     )
   } catch {
     text = ''
@@ -978,7 +1004,7 @@ async function readWikiPageRaw(
     try {
       text =
         plugin.mcp.toolText(
-          await plugin.mcp.callTool(DIVEBUDDY_MCP_ID, 'wiki_read', args),
+          await plugin.mcp.callTool(kbServerId(plugin), 'wiki_read', args),
         ) || text
     } catch {
       /* keep wiki_read_page result */
@@ -1389,7 +1415,9 @@ async function fetchWikiIndexUncapped(
         ? concept
         : pending[0]!
     const cursorVal = String(lead.next_cursor)
-    const keysToTry = cursorKey ? [cursorKey] : [...cursorKeys]
+    const keysToTry: Array<(typeof cursorKeys)[number]> = cursorKey
+      ? [cursorKey]
+      : [...cursorKeys]
     let advanced = false
 
     for (const key of keysToTry) {
@@ -1715,7 +1743,7 @@ async function buildTreeFromDocuments(
   // Uncapped document listing — page until empty (API page_size max 100)
   for (let page = 1; page <= 500; page++) {
     const text = plugin.mcp.toolText(
-      await plugin.mcp.callTool(DIVEBUDDY_MCP_ID, 'list_documents', {
+      await plugin.mcp.callTool(kbServerId(plugin), 'list_documents', {
         knowledge_base_id: kbId,
         page,
         page_size: 100,
@@ -1754,7 +1782,7 @@ async function buildTreeFromDocuments(
     let body = d.description
     try {
       const raw = plugin.mcp.toolText(
-        await plugin.mcp.callTool(DIVEBUDDY_MCP_ID, 'read_document', {
+        await plugin.mcp.callTool(kbServerId(plugin), 'read_document', {
           knowledge_id: d.id,
           offset: 0,
           limit: 8,
@@ -1811,7 +1839,7 @@ export async function searchDictViaMcp(
 
   if (
     plugin.dictCatalog.source === 'static' ||
-    !plugin.mcp.isConnected(DIVEBUDDY_MCP_ID)
+    !plugin.mcp.isConnected(kbServerId(plugin))
   ) {
     return local.map(nodeToEntry)
   }
@@ -1820,7 +1848,7 @@ export async function searchDictViaMcp(
   const kbId = plugin.dictCatalog.kbId
   try {
     const sk = plugin.mcp.toolText(
-      await plugin.mcp.callTool(DIVEBUDDY_MCP_ID, 'search_knowledge', {
+      await plugin.mcp.callTool(kbServerId(plugin), 'search_knowledge', {
         query,
         limit: 12,
         mode: 'hybrid',
@@ -1829,11 +1857,15 @@ export async function searchDictViaMcp(
     )
     const chunkRe =
       /knowledge_id="([^"]+)"[^>]*knowledge_title="([^"]*)"[^>]*>([\s\S]*?)<\/chunk>/gi
-    let m
+    let m: RegExpExecArray | null
     while ((m = chunkRe.exec(sk))) {
-      const id = `mcp:doc:${m[1]}`
-      const existing = nodes.find((n) => n.id === id || n.knowledgeId === m[1])
-      const snippet = m[3].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+      // 收进 const：m 是 let，闭包里不会被 TS 的窄化覆盖
+      const match = m
+      const id = `mcp:doc:${match[1]}`
+      const existing = nodes.find(
+        (n) => n.id === id || n.knowledgeId === match[1],
+      )
+      const snippet = match[3].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
       if (existing) {
         byId.set(id, nodeToEntry({ ...existing, summary: snippet.slice(0, 200) }))
       } else {
@@ -1893,7 +1925,7 @@ export async function hydrateDictEntry(
       if (
         page.linkedFrom !== undefined ||
         page.linksTo !== undefined ||
-        !plugin.mcp.isConnected(DIVEBUDDY_MCP_ID)
+        !plugin.mcp.isConnected(kbServerId(plugin))
       ) {
         return { ...entry, body: page.body, title: page.title || entry.title }
       }
@@ -1902,13 +1934,13 @@ export async function hydrateDictEntry(
   }
 
   try {
-    if (!plugin.mcp.isConnected(DIVEBUDDY_MCP_ID)) {
-      await plugin.mcp.connect(DIVEBUDDY_MCP_ID)
+    if (!plugin.mcp.isConnected(kbServerId(plugin))) {
+      await plugin.mcp.connect(kbServerId(plugin))
     }
   } catch {
     return node?.body ? { ...entry, body: node.body } : entry
   }
-  if (!plugin.mcp.isConnected(DIVEBUDDY_MCP_ID)) {
+  if (!plugin.mcp.isConnected(kbServerId(plugin))) {
     return node?.body ? { ...entry, body: node.body } : entry
   }
   const kbId = plugin.dictCatalog.kbId
@@ -1940,7 +1972,7 @@ export async function hydrateDictEntry(
       const knowledgeId =
         node?.knowledgeId || entry.id.slice('mcp:doc:'.length)
       const raw = plugin.mcp.toolText(
-        await plugin.mcp.callTool(DIVEBUDDY_MCP_ID, 'read_document', {
+        await plugin.mcp.callTool(kbServerId(plugin), 'read_document', {
           knowledge_id: knowledgeId,
           offset: 0,
           limit: 40,

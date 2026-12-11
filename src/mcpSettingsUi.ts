@@ -3,12 +3,12 @@ import { t } from './i18n'
 import type FreedivingOsPlugin from './main'
 import type { McpSessionState } from './mcpRuntime'
 import {
-  formatKeychainRef,
-  isKeychainRef,
+  isSecretRef,
   isStorableHeader,
-  keychainSupported,
-  writeKeychainItem,
-} from './keychain'
+  secretBackend,
+  storeHeaders,
+  type SecretBackend,
+} from './secretStore'
 import {
   emptyMcpServer,
   mcpHeadersFromText,
@@ -31,7 +31,7 @@ function summaryLine(server: McpServerConfig): string {
     headerKeys.length > 0
       ? ` · ${t('mcp.summaryHeaders', { n: headerKeys.length })}`
       : ''
-  const locked = Object.values(server.headers || {}).filter(isKeychainRef).length
+  const locked = Object.values(server.headers || {}).filter(isSecretRef).length
   const lockMark =
     locked > 0 ? ` · ${t('mcp.summaryKeychain', { n: locked })}` : ''
   if (server.transport === 'stdio') {
@@ -57,6 +57,13 @@ function statusLabel(st: McpSessionState): string {
     default:
       return t('mcp.statusIdle')
   }
+}
+
+/** 后端名字（给用户看的）。 */
+function backendLabel(backend: SecretBackend): string {
+  if (backend === 'obsidian') return t('mcp.keychainBackendObsidian')
+  if (backend === 'macos') return t('mcp.keychainBackendMacos')
+  return t('mcp.keychainBackendNone')
 }
 
 /** Shared MCP list + runtime controls for PluginSettingTab and SettingsModal. */
@@ -223,8 +230,8 @@ export class McpServerEditModal extends Modal {
   private isEdit: boolean
   /** 请求头输入框 —— 存钥匙串后要回写引用 */
   private headersArea?: HTMLTextAreaElement
-  /** 钥匙串服务名（默认用服务器 id，改显示名不影响） */
-  private keychainService: string
+  /** 密钥标识前缀（默认用服务器 id，改显示名不影响） */
+  private secretPrefix: string
 
   constructor(
     private plugin: FreedivingOsPlugin,
@@ -240,14 +247,17 @@ export class McpServerEditModal extends Modal {
           headers: { ...(existing.headers || {}) },
         }
       : emptyMcpServer()
-    this.keychainService = this.draft.id
+    this.secretPrefix = this.draft.id
   }
 
   onOpen() {
     const { contentEl, modalEl } = this
     contentEl.empty()
     modalEl.addClass('fo-mcp-edit-modal')
-    contentEl.addClass('fo-simple-modal fo-plugin-settings-panel')
+    // Obsidian 的 addClass 不按空格拆（classList.add 会抛 InvalidCharacterError），
+    // 多类名必须分开加，否则抛在 empty() 之后 → 弹窗只剩空壳。
+    contentEl.addClass('fo-simple-modal')
+    contentEl.addClass('fo-plugin-settings-panel')
     contentEl.createEl('h2', {
       text: this.isEdit ? t('mcp.edit') : t('mcp.add'),
     })
@@ -310,6 +320,11 @@ export class McpServerEditModal extends Modal {
             this.draft.args = parseArgs(v)
           })
         })
+      // stdio 没有请求头 —— 明说，免得以为"密钥栏不见了"
+      form.createEl('p', {
+        cls: 'setting-item-description fo-mcp-hint',
+        text: t('mcp.stdioNoHeadersHint'),
+      })
     } else {
       new Setting(form).setName(t('mcp.url')).addText((inp) => {
         inp.setPlaceholder(t('mcp.urlPh')).setValue(this.draft.url)
@@ -331,22 +346,23 @@ export class McpServerEditModal extends Modal {
           })
         })
 
+      const backend = secretBackend(this.plugin.app)
       new Setting(form)
         .setName(t('mcp.keychain'))
-        .setDesc(t('mcp.keychainHint'))
+        .setDesc(t('mcp.keychainHint', { backend: backendLabel(backend) }))
         .addText((inp) => {
           inp
             .setPlaceholder(t('mcp.keychainServicePh'))
-            .setValue(this.keychainService)
+            .setValue(this.secretPrefix)
           inp.onChange((v) => {
-            this.keychainService = v
+            this.secretPrefix = v
           })
         })
         .addButton((b) =>
           b
             .setButtonText(t('mcp.keychainStore'))
             .onClick(async () => {
-              await this.storeHeadersInKeychain()
+              await this.storeHeadersInSecretStore()
             }),
         )
     }
@@ -365,20 +381,21 @@ export class McpServerEditModal extends Modal {
   }
 
   /**
-   * 把请求头里的明文值搬进 macOS 钥匙串，输入框回写成 keychain:// 引用。
-   * 已经是指引的不动；Accept / Content-Type 这类不值得进钥匙串。
+   * 把请求头里的明文值搬进密钥存储（首选 Obsidian 自带钥匙串），
+   * 输入框回写成引用。已经是指引的不动；Accept / Content-Type 这类不值得存。
    */
-  private async storeHeadersInKeychain() {
+  private async storeHeadersInSecretStore() {
     const area = this.headersArea
     if (!area) return
 
-    if (!keychainSupported()) {
+    const backend = secretBackend(this.plugin.app)
+    if (backend === 'none') {
       new Notice(t('mcp.keychainUnsupported'))
       return
     }
 
-    const service = (this.keychainService || this.draft.id).trim()
-    if (!service) {
+    const prefix = (this.secretPrefix || this.draft.id).trim()
+    if (!prefix) {
       new Notice(t('mcp.keychainServiceRequired'))
       return
     }
@@ -392,23 +409,22 @@ export class McpServerEditModal extends Modal {
       return
     }
 
-    let ok = 0
-    let lastErr = ''
-    for (const [name, value] of targets) {
-      try {
-        writeKeychainItem(service, name, value)
-        headers[name] = formatKeychainRef(service, name)
-        ok += 1
-      } catch (e) {
-        lastErr = e instanceof Error ? e.message : String(e)
-      }
+    const result = storeHeaders(this.plugin.app, headers, {
+      prefix,
+      backend,
+    })
+
+    area.value = mcpHeadersToText(result.headers)
+    this.draft.headers = result.headers
+
+    if (result.stored > 0) {
+      new Notice(
+        t('mcp.keychainStored', { n: result.stored, backend: backendLabel(backend) }),
+      )
     }
-
-    area.value = mcpHeadersToText(headers)
-    this.draft.headers = headers
-
-    if (ok > 0) new Notice(t('mcp.keychainStored', { n: ok }))
-    if (lastErr) new Notice(t('mcp.keychainFailed', { err: lastErr }))
+    for (const f of result.failed) {
+      new Notice(t('mcp.keychainFailed', { err: f }))
+    }
   }
 
   private async save() {

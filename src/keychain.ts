@@ -1,13 +1,19 @@
 /**
- * macOS 钥匙串存取。
+ * macOS 登录钥匙串存取 —— **回落后端**。
  *
- * 为什么走钥匙串：插件配置（`data.json`）会跟着 Obsidian 库一起被 iCloud 同步，
- * 明文密钥落在这里等于躺在云端。改成只存引用 —— `keychain://<service>/<account>`，
+ * 首选后端是 Obsidian 自带的钥匙串（`app.secretStorage`，见 `obsidianSecret.ts`）：
+ * 官方维护、桌面端由系统钥匙串加密、密文落在 vault 之外。只有 Obsidian 版本太老
+ * （< 1.11.4）时才退到这里。
+ *
+ * 插件配置（`data.json`）会跟着 Obsidian 库一起被 iCloud 同步，明文密钥落在里面
+ * 等于躺在云端。所以这里也只存引用 —— `keychain://<service>/<account>`，
  * 真实密钥留在 `login.keychain`，运行时用 `security find-generic-password -w` 取。
  *
  * 读的时候密钥只出现在子进程 stdout，不进 argv、不落盘、不进日志。
- * 写的时候（`security add-generic-password -w <value>`）密钥会短暂出现在
- * argv 里 —— macOS 的 `security` 不支持从 stdin 取密码，这是工具本身的限制。
+ * 写的时候密钥会短暂出现在 argv 里 —— `security` 只认三种密码输入：
+ * `-w <密码>`（argv）、`-X <十六进制>`（argv）、交互式 TTY 提示，
+ * 没有从 stdin 读的口子（见 `security add-generic-password -h`）。
+ * 这是工具本身的限制，不是我们代码的选择；也正是首选 Obsidian 自带钥匙串的原因之一。
  */
 import { nodeRequire } from './nodeBridge'
 
@@ -145,47 +151,6 @@ export function deleteKeychainItem(service: string, account: string): boolean {
 }
 
 /**
- * 把请求头里的 `keychain://` 引用换成真实值。
- * 非引用项原样返回；引用项读不到就抛错，不静默吞掉。
+ * 引用解析、请求头分类（哪些算密钥）都搬到了 `secretStore.ts`：
+ * 首选 Obsidian 自带钥匙串（`app.secretStorage`），这里的 macOS 钥匙串只是回落后端。
  */
-export function resolveHeaderSecrets(
-  headers: Record<string, string>,
-): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const [k, v] of Object.entries(headers || {})) {
-    if (isKeychainRef(v)) {
-      const ref = parseKeychainRef(v)
-      if (!ref) {
-        throw new Error(`请求头 ${k} 的钥匙串引用格式不对：${v}`)
-      }
-      out[k] = readKeychainItem(ref.service, ref.account)
-    } else {
-      out[k] = v
-    }
-  }
-  return out
-}
-
-/** 值看起来像密钥吗？用于自动迁移时挑出该搬走的项。 */
-export function looksLikeSecret(value: string): boolean {
-  const v = (value || '').trim()
-  if (!v) return false
-  if (isKeychainRef(v)) return false
-  return /^(bearer|basic|token)\s+\S/i.test(v) || /^mcp_[A-Za-z0-9_\-]{8,}$/.test(v)
-}
-
-/** 手动「存入钥匙串」时，这些头不值得进钥匙串。 */
-const NON_SECRET_HEADERS = new Set([
-  'accept',
-  'content-type',
-  'user-agent',
-  'mcp-session-id',
-])
-
-/** 该不该把这个请求头搬进钥匙串（手动操作用；已经是引用的不动）。 */
-export function isStorableHeader(name: string, value: string): boolean {
-  if (isKeychainRef(value)) return false
-  if (!(value || '').trim()) return false
-  if (NON_SECRET_HEADERS.has((name || '').trim().toLowerCase())) return false
-  return true
-}

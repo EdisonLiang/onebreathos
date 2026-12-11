@@ -1,7 +1,7 @@
 import { FileSystemAdapter, requestUrl } from 'obsidian'
 import type FreedivingOsPlugin from './main'
 import type { McpServerConfig, McpTransport } from './types'
-import { resolveHeaderSecrets } from './keychain'
+import { resolveHeaderSecrets } from './secretStore'
 import { nodeRequire as nodeRequireBridge } from './nodeBridge'
 
 export type McpConnStatus =
@@ -23,6 +23,26 @@ export type McpSessionState = {
   tools: McpToolInfo[]
   connectedAt: string | null
   transport: McpTransport | null
+}
+
+/**
+ * SSE endpoint 等待器。
+ *
+ * endpointWait 在 Promise executor 里赋值，TypeScript 的控制流分析会把它
+ * 在闭包外窄化成 null（`?.` 分支变成 never）。走参数化 helper 把窄化挡在
+ * 外面，运行时行为完全不变。
+ */
+type EndpointWaiter = {
+  resolve: (u: string) => void
+  reject: (e: Error) => void
+}
+
+function settleEndpoint(w: EndpointWaiter | null, url: string): void {
+  w?.resolve(url)
+}
+
+function failEndpoint(w: EndpointWaiter | null, err: Error): void {
+  w?.reject(err)
 }
 
 type JsonRpcId = string | number
@@ -365,10 +385,7 @@ class SseSession extends McpTransportSession {
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
     let buf = ''
-    let endpointWait: {
-      resolve: (u: string) => void
-      reject: (e: Error) => void
-    } | null = null
+    let endpointWait: EndpointWaiter | null = null
     const endpointPromise = new Promise<string>((resolve, reject) => {
       endpointWait = { resolve, reject }
       setTimeout(() => reject(new Error('SSE endpoint timeout')), 12000)
@@ -388,7 +405,7 @@ class SseSession extends McpTransportSession {
             if (event.event === 'endpoint' && event.data) {
               const abs = resolveUrl(this.url, event.data.trim())
               this.messageUrl = abs
-              endpointWait?.resolve(abs)
+              settleEndpoint(endpointWait, abs)
               endpointWait = null
             } else if (
               (event.event === 'message' || !event.event) &&
@@ -404,7 +421,10 @@ class SseSession extends McpTransportSession {
         }
       } catch (e) {
         if ((e as Error)?.name === 'AbortError') return
-        endpointWait?.reject(e instanceof Error ? e : new Error(String(e)))
+        failEndpoint(
+          endpointWait,
+          e instanceof Error ? e : new Error(String(e)),
+        )
         for (const [, p] of this.pending) {
           p.reject(e instanceof Error ? e : new Error(String(e)))
         }
@@ -676,7 +696,7 @@ export class McpRuntime {
         request: async () => {
           throw new Error('disconnected')
         },
-      } as McpTransportSession,
+      } as unknown as McpTransportSession,
       state: live.state,
     })
     if (!opts?.silent) this.emit()
@@ -730,8 +750,9 @@ export class McpRuntime {
     }
     const url = resolveMcpTokens(this.plugin, cfg.url.trim())
     if (!url) throw new Error('url required')
-    // 头里的 keychain:// 引用在连接这一刻才换成真实值 —— 真实密钥不进 data.json
-    const headers = resolveHeaderSecrets({ ...(cfg.headers || {}) })
+    // 头里的 obsidian-secret:// / keychain:// 引用在连接这一刻才换成真实值 ——
+    // 真实密钥不进 data.json
+    const headers = resolveHeaderSecrets(this.plugin.app, { ...(cfg.headers || {}) })
     if (cfg.transport === 'http') {
       const session = new HttpSession(url, headers)
       await session.connect()

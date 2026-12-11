@@ -2,25 +2,35 @@
  * 明文密钥自动迁移。
  *
  * 插件配置会跟着 Obsidian 库被 iCloud 同步 —— 明文 bearer 放在里面等于躺在云端。
- * 启动时扫一遍 MCP 服务器的请求头，把看着像密钥的值搬进 macOS 钥匙串，
- * 配置里只留 `keychain://<service>/<account>` 引用。
+ * 启动时扫一遍 MCP 服务器的请求头：
+ * - 明文 → 搬进密钥存储（首选 Obsidian 自带钥匙串，回落到 macOS 登录钥匙串）
+ * - 旧的 `keychain://` 引用 → 尝试升级成 `obsidian-secret://`（尽力而为，失败保留原样）
  *
  * 搬不动的（比如钥匙串锁了、没授权）就保持原样，不阻断启动 —— 宁可先能用着。
  */
+import { isKeychainRef, parseKeychainRef, readKeychainItem } from './keychain'
 import {
-  formatKeychainRef,
-  keychainSupported,
+  isSecretRef,
   looksLikeSecret,
-  writeKeychainItem,
-} from './keychain'
+  readSecretRefValue,
+  secretBackend,
+  secretSlot,
+  stripAuthScheme,
+  writeSecret,
+  writeSecretRefValue,
+} from './secretStore'
 import type FreedivingOsPlugin from './main'
 
 export type SecretMigrationResult = {
-  /** 搬进钥匙串的条目数 */
+  /** 搬进密钥存储的条目数 */
   migrated: number
+  /** 从 macOS 钥匙串升级到 Obsidian 钥匙串的条目数 */
+  upgraded: number
+  /** 把已存的 "Bearer xxx" 改回裸 token 的条目数 */
+  normalized: number
   /** 搬不动的条目数 */
   skipped: number
-  /** 钥匙串不可用（不是 macOS / 没有 security） */
+  /** 密钥存储不可用（Obsidian 太老且没有 macOS 钥匙串） */
   unsupported: boolean
   /** 给人看的提示 */
   note: string
@@ -31,14 +41,17 @@ export async function migratePlaintextSecrets(
 ): Promise<SecretMigrationResult> {
   const result: SecretMigrationResult = {
     migrated: 0,
+    upgraded: 0,
+    normalized: 0,
     skipped: 0,
     unsupported: false,
     note: '',
   }
 
-  if (!keychainSupported()) {
+  const backend = secretBackend(plugin.app)
+  if (backend === 'none') {
     result.unsupported = true
-    result.note = '本机没有可用的 macOS 钥匙串，明文密钥保持原样。'
+    result.note = '本机没有可用的密钥存储，明文密钥保持原样。'
     return result
   }
 
@@ -48,16 +61,56 @@ export async function migratePlaintextSecrets(
   for (const server of servers) {
     const headers = server.headers || {}
     for (const [name, value] of Object.entries(headers)) {
-      if (!looksLikeSecret(value)) continue
-      // service 用服务器 id：改显示名不影响，引用不会失效
-      const service = server.id
-      try {
-        writeKeychainItem(service, name, value)
-        headers[name] = formatKeychainRef(service, name)
-        result.migrated += 1
-        changed = true
-      } catch {
-        result.skipped += 1
+      // 1) 明文 → 密钥存储
+      if (looksLikeSecret(value)) {
+        try {
+          headers[name] = writeSecret(
+            plugin.app,
+            backend,
+            secretSlot(server.id, name),
+            value,
+          )
+          result.migrated += 1
+          changed = true
+        } catch {
+          result.skipped += 1
+        }
+        continue
+      }
+
+      // 2) 旧的 macOS 钥匙串引用 → Obsidian 钥匙串（尽力而为）
+      if (backend === 'obsidian' && isKeychainRef(value)) {
+        const ref = parseKeychainRef(value)
+        if (!ref) continue
+        try {
+          const secret = readKeychainItem(ref.service, ref.account)
+          headers[name] = writeSecret(
+            plugin.app,
+            backend,
+            secretSlot(server.id, name),
+            secret,
+          )
+          result.upgraded += 1
+          changed = true
+        } catch {
+          // 读不到旧的（钥匙串锁了 / 授权没过）就保留原引用，不阻断启动
+        }
+        continue
+      }
+
+      // 3) 已存的 "Bearer xxx" → 裸 token（认证方案改由插件在发送时后台拼）
+      //    引用本身不动，只把钥匙串里存的值原地改写一次。
+      if (isSecretRef(value)) {
+        try {
+          const current = readSecretRefValue(plugin.app, value)
+          if (!current) continue
+          const bare = stripAuthScheme(name, current)
+          if (bare === current) continue
+          writeSecretRefValue(plugin.app, value, bare)
+          result.normalized += 1
+        } catch {
+          // 读不到 / 写不进去就保持原样，不阻断启动
+        }
       }
     }
   }
@@ -67,9 +120,13 @@ export async function migratePlaintextSecrets(
   }
 
   if (result.migrated > 0) {
-    result.note = `已把 ${result.migrated} 个密钥搬进 macOS 钥匙串，配置里只留引用。`
+    result.note = `已把 ${result.migrated} 个密钥搬进密钥存储，配置里只留引用。`
+  } else if (result.upgraded > 0) {
+    result.note = `已把 ${result.upgraded} 个密钥升级到 Obsidian 钥匙串。`
+  } else if (result.normalized > 0) {
+    result.note = `已把 ${result.normalized} 个密钥值改成裸 token（认证方案在发送时自动补）。`
   } else if (result.skipped > 0) {
-    result.note = `有 ${result.skipped} 个密钥没能写进钥匙串，仍以明文留在配置里。`
+    result.note = `有 ${result.skipped} 个密钥没能写进密钥存储，仍以明文留在配置里。`
   }
 
   return result

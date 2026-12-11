@@ -14,7 +14,7 @@ export const DESK_KEYS: ThemeDesk[] = ['stack', 'island', 'seam', 'off']
 
 export const SKIN_KEYS: ThemeSkin[] = ['default', 'parchment']
 
-/** 语宙 DESKS — 叠纸 / 浮岛 / 中缝 / 关闭 (zh fallback labels) */
+/** 一息 DESKS — 叠纸 / 浮岛 / 中缝 / 关闭 (zh fallback labels) */
 export const DESK_OPTIONS: [ThemeDesk, string][] = [
   ['stack', '叠纸'],
   ['island', '浮岛'],
@@ -80,7 +80,7 @@ export class ThemeController {
     return this.plugin.data.motionEffects !== false
   }
 
-  /** Active desk shell key, or null when chrome-off / desk off (语宙 applyDocument). */
+  /** Active desk shell key, or null when chrome-off / desk off (一息 applyDocument). */
   activeDesk(): ThemeDesk | null {
     const desk = this.desk()
     if (!this.isEnabled() || desk === 'off') return null

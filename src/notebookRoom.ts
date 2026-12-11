@@ -1,6 +1,9 @@
 import type { App, TFile } from 'obsidian'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
 import { loadBookshelfNotes, type FoBookshelfNote } from './notes'
+import { isReadableSchema } from './schema'
+import { licenseGate } from './license'
+import { FO_SCHEMA } from './types'
 
 export const NOTEBOOK_META = `${FOLDERS.notebook}/_categories.json`
 
@@ -54,7 +57,7 @@ export type ShelfReadingNote = {
   hasThought: boolean
 }
 
-/** FO domain cats (语宙 读书/观影… → training domains + reading) */
+/** FO domain cats (一息 读书/观影… → training domains + reading) */
 export const DEFAULT_CATEGORIES: NotebookCategory[] = [
   { id: 'reading', title: '读书笔记' },
   { id: 'training', title: '训练笔记' },
@@ -125,6 +128,7 @@ export async function saveNotebookCategories(
   app: App,
   categories: NotebookCategory[],
 ): Promise<void> {
+  if (!licenseGate('saveCategories')) return
   await ensureNotebookFolder(app)
   const body = JSON.stringify({ version: 1, categories }, null, 2)
   const existing = app.vault.getAbstractFileByPath(NOTEBOOK_META)
@@ -189,6 +193,7 @@ function buildNoteFile(
     ? `\n> ${note.excerpt.trim().replace(/\n/g, '\n> ')}\n`
     : ''
   return `---
+fo_schema: ${FO_SCHEMA}
 fo_type: notebook_note
 fo_id: ${note.id}
 category: ${note.categoryId}
@@ -253,6 +258,12 @@ export async function listNotebookNotes(app: App): Promise<NotebookNote[]> {
     try {
       const raw = await app.vault.read(file)
       const { fm, body } = parseFrontmatter(raw)
+      if (!isReadableSchema(fm)) {
+        console.warn(
+          `[freediving-os] 跳过 schema 过新的笔记: ${file.path} (${String(fm.fo_schema ?? '')})`,
+        )
+        continue
+      }
       if (fm.fo_type && fm.fo_type !== 'notebook_note') continue
       const id =
         typeof fm.fo_id === 'string' && fm.fo_id ? fm.fo_id : file.basename
@@ -324,7 +335,8 @@ export async function createNotebookNote(
     annId?: string | null
     excerpt?: string | null
   },
-): Promise<NotebookNote> {
+): Promise<NotebookNote | null> {
+  if (!licenseGate('newNotebookNote')) return null
   await ensureNotebookFolder(app)
   const now = new Date().toISOString()
   const id = newId('nb')
@@ -354,7 +366,8 @@ export async function createNotebookNote(
 export async function saveNotebookNote(
   app: App,
   note: NotebookNote,
-): Promise<NotebookNote> {
+): Promise<NotebookNote | null> {
+  if (!licenseGate('saveNotebookNote')) return null
   const updated: NotebookNote = {
     ...note,
     categoryId: normalizeCategoryId(note.categoryId),
@@ -378,6 +391,7 @@ export async function deleteNotebookNote(
   app: App,
   note: NotebookNote,
 ): Promise<void> {
+  if (!licenseGate('deleteNotebookNote')) return
   const existing = app.vault.getAbstractFileByPath(note.path)
   if (existing) await app.vault.trash(existing, true)
 }
@@ -521,6 +535,7 @@ export async function updateShelfAnnotationThought(
   annId: string,
   thought: string,
 ): Promise<boolean> {
+  if (!licenseGate('updateAnnotation')) return false
   const file = app.vault.getAbstractFileByPath(shelfPath)
   if (!file || !('extension' in file)) return false
   const nextThought = thought.trim()
@@ -578,6 +593,7 @@ export async function updateShelfAnnotationThought(
 export async function syncShelfAnnotationsToNotebook(
   app: App,
 ): Promise<{ created: number; updated: number }> {
+  if (!licenseGate('syncAnnotations')) return { created: 0, updated: 0 }
   const indexed = indexShelfReadingNotes(app).filter((n) => n.hasThought)
   if (!indexed.length) return { created: 0, updated: 0 }
   const existing = await listNotebookNotes(app)

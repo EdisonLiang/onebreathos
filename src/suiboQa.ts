@@ -3,8 +3,9 @@
  * Local vault JSON first; answers filled via MCP `ask` on demand.
  */
 import type FreedivingOsPlugin from './main'
-import { DIVEBUDDY_MCP_ID } from './dictMcp'
+import { kbServerId } from './dictMcp'
 import { FOLDERS } from './paths'
+import { licenseGate } from './license'
 
 export const SUIBO_QA_PATH = `${FOLDERS.dictCache}/suibo-qa.json`
 
@@ -39,43 +40,43 @@ export type SuiboQaCache = {
 /** Research / open questions harvested from DiveBuddy (store docs/divebuddy-kb-questions.md). */
 const SEED: Array<{ q: string; source: string }> = [
   {
-    source: 'ep092890.pdf',
+    source: '内置种子',
     q: '在最大屏气期间，心脏产生了什么感觉信息？这些信息如何有助于控制心血管系统从而最终允许对严重的血氧下降产生耐受？',
   },
   {
-    source: 'ep092890.pdf',
+    source: '内置种子',
     q: '在窒息突破点之前、屏气终止之前，迷走神经活动的心脏调制是否发生变化？特别是在可能伴有或不伴有心动过缓的时期。',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '精英闭气潜水员的呼吸肌力量是否比非潜水员更大？',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '一次最大屏气是否会引发呼吸肌疲劳？',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '精英闭气潜水员的呼吸肌是否具有更强的抗疲劳特性？这可能是使他们在这项运动中取得成功的重要特征。',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '精英闭气潜水员的肺和/或胸壁顺应性是否比非潜水员更大？这可能影响他们在屏气停止前吸入大量气体的能力。',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '呼吸肌是否通过生理或心理生理机制——例如严重低氧血症、头晕或极度呼吸困难——在最大屏气的终止中发挥作用？如果有的话，其作用是什么？',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '在停止屏气潜水活动后，潜水员中对低氧血症的钝化肺血管反应是否仍然存在？',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '屏气潜水员在衰老过程中肺功能如何变化？反复发生的"肺部挤压"事件是否会导致肺气肿等长期问题？',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '鉴于潜水员对肺泡低氧的肺血管收缩反应减弱，屏气训练能否作为肺动脉高压的治疗干预手段？',
   },
   {
@@ -131,55 +132,55 @@ const SEED: Array<{ q: string; source: string }> = [
     q: '在这些人群中，人口统计学的混杂效应对可能的遗传适应信号还有哪些影响？',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '精英自由潜水员的呼吸肌力量如何？',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '最大屏气是否会引发呼吸肌疲劳？',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '优秀闭气潜水员的呼吸肌是否具有抗疲劳特性？',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '闭气潜水员的肺和/或胸壁顺应性是否发生改变？',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '在停止潜水活动后，这种对低氧反应的减弱是否持续存在？',
   },
   {
-    source: 'ep091346.pdf',
+    source: '内置种子',
     q: '如果反复发生肺部挤压，可能会导致肺气肿等长期问题吗？',
   },
   {
-    source: 's10645-020-09373-y.pdf',
+    source: '内置种子',
     q: '男性和女性在冒险行为方面是否存在差异？',
   },
   {
-    source: 's10645-020-09373-y.pdf',
+    source: '内置种子',
     q: '观察到的行为能否推广到现实世界的决策中？',
   },
   {
-    source: 's10645-020-09373-y.pdf',
+    source: '内置种子',
     q: '如果感觉寻求的回报足够大，女性是否像男性一样愿意接受这些活动相关的风险？',
   },
   {
-    source: 'ep092890.pdf',
+    source: '内置种子',
     q: '确认心房受体的身份必须依赖于对心脏的侵入性研究，或者至少使用插入心房或肺静脉的气球导管对感受野进行离散的机械刺激。',
   },
   {
-    source: 'ep092890.pdf',
+    source: '内置种子',
     q: '这种记录是否由牵拉感受器活动在保持瓣膜关闭的乳头肌中占主导地位？',
   },
   {
-    source: 'ep092890.pdf',
+    source: '内置种子',
     q: '甚至不清楚是否存在这样的末梢。',
   },
   {
-    source: 'ep092890.pdf',
+    source: '内置种子',
     q: '我们尚不清楚检测到心脏调制活动的多单位位点是由传入轴突、传出轴突还是两者共同构成。',
   },
   {
@@ -187,23 +188,23 @@ const SEED: Array<{ q: string; source: string }> = [
     q: '这种气压伤的长期影响尚不确定，需要进行纵向研究以评估累积性肺损伤。',
   },
   {
-    source: 'jp291367.pdf',
+    source: '内置种子',
     q: '建立功能相关性仍是一个关键问题。',
   },
   {
-    source: 'jp291367.pdf',
+    source: '内置种子',
     q: '这些分子适应是否带来有意义的生理优势？',
   },
   {
-    source: 'jp291367.pdf',
+    source: '内置种子',
     q: '微血管适应在肌肉灌注受限条件下（即屏气期间）的功能表达如何？',
   },
   {
-    source: 'jp291367.pdf',
+    source: '内置种子',
     q: '这些适应是否在屏气潜水员的运动中导致可测量的肌肉氧合动力学或恢复差异？',
   },
   {
-    source: 'jp291367.pdf',
+    source: '内置种子',
     q: '支撑这些适应的分子通路仍有待确定。',
   },
   {
@@ -351,6 +352,7 @@ export async function saveSuiboQa(
   plugin: FreedivingOsPlugin,
   cache: SuiboQaCache,
 ): Promise<void> {
+  if (!licenseGate('cacheQa', { quiet: true })) return
   const folder = FOLDERS.dictCache
   if (!(await plugin.app.vault.adapter.exists(folder))) {
     await plugin.app.vault.adapter.mkdir(folder)
@@ -424,9 +426,9 @@ export async function hydrateSuiboAnswer(
   if (!item) return null
   if (item.answer.trim()) return item
 
-  if (!plugin.mcp.isConnected(DIVEBUDDY_MCP_ID)) {
+  if (!plugin.mcp.isConnected(kbServerId(plugin))) {
     try {
-      await plugin.mcp.connect(DIVEBUDDY_MCP_ID)
+      await plugin.mcp.connect(kbServerId(plugin))
     } catch {
       return item
     }
@@ -439,7 +441,7 @@ export async function hydrateSuiboAnswer(
       args.kb_id = kbId
       args.knowledge_base_id = kbId
     }
-    const raw = await plugin.mcp.callTool(DIVEBUDDY_MCP_ID, 'ask', args)
+    const raw = await plugin.mcp.callTool(kbServerId(plugin), 'ask', args)
     const text = stripAskNoise(plugin.mcp.toolText(raw))
     if (!text.trim()) return item
     item.answer = text
@@ -503,7 +505,7 @@ async function listAllKbDocuments(
   let page = 1
   const pageSize = 100
   for (;;) {
-    const raw = await plugin.mcp.callTool(DIVEBUDDY_MCP_ID, 'list_documents', {
+    const raw = await plugin.mcp.callTool(kbServerId(plugin), 'list_documents', {
       knowledge_base_id: kbId,
       page,
       page_size: pageSize,
@@ -586,8 +588,8 @@ export async function syncSuiboQaFromKb(
   },
 ): Promise<SuiboQaCache> {
   await ensureSuiboQa(plugin)
-  if (!plugin.mcp.isConnected(DIVEBUDDY_MCP_ID)) {
-    await plugin.mcp.connect(DIVEBUDDY_MCP_ID)
+  if (!plugin.mcp.isConnected(kbServerId(plugin))) {
+    await plugin.mcp.connect(kbServerId(plugin))
   }
   const kbId = plugin.dictCatalog.kbId
   if (!kbId) throw new Error('DiveBuddy knowledge base id missing — sync wiki first')
@@ -631,7 +633,7 @@ export async function syncSuiboQaFromKb(
 
     let text = ''
     try {
-      const raw = await plugin.mcp.callTool(DIVEBUDDY_MCP_ID, 'ask', args)
+      const raw = await plugin.mcp.callTool(kbServerId(plugin), 'ask', args)
       text = plugin.mcp.toolText(raw)
       const sid = text.match(/session_id:\s*([a-f0-9-]{16,})/i)?.[1]
       if (sid) sessionId = sid

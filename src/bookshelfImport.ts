@@ -2,6 +2,7 @@ import { App, Modal, Notice, TFile } from 'obsidian'
 import { extractEpubCoverToVault } from './bookshelfCover'
 import { FO_SCHEMA } from './types'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
+import { licenseGate } from './license'
 import { t } from './i18n'
 
 /** Formats mirrored from reference shelf import, plus PDF. */
@@ -215,80 +216,222 @@ async function extractEpubText(buf: ArrayBuffer): Promise<string> {
 }
 
 /** Best-effort PDF text: literal strings + FlateDecode streams when zlib is available. */
-function extractPdfText(buf: ArrayBuffer): string {
-  const bytes = new Uint8Array(buf)
-  const parts: string[] = []
+/** bytes → latin1 字符串（1 字节 1 字符，偏移量与字节一一对应）。 */
+function toLatin1(bytes: Uint8Array): string {
   const chunk = 0x4000
+  const parts: string[] = []
   for (let i = 0; i < bytes.length; i += chunk) {
     const slice = bytes.subarray(i, Math.min(i + chunk, bytes.length))
     let s = ''
     for (let j = 0; j < slice.length; j++) s += String.fromCharCode(slice[j]!)
     parts.push(s)
   }
-  const raw = parts.join('')
+  return parts.join('')
+}
 
+/** 解 PDF 字面量的反斜杠转义。 */
+function decodePdfLiteral(s: string): string {
+  let out = ''
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]!
+    if (c !== '\\') {
+      out += c
+      continue
+    }
+    const n = s[++i]
+    if (n === undefined) break
+    switch (n) {
+      case 'n': out += '\n'; break
+      case 'r': out += '\r'; break
+      case 't': out += '\t'; break
+      case 'b': out += '\b'; break
+      case 'f': out += '\f'; break
+      case '(': out += '('; break
+      case ')': out += ')'; break
+      case '\\': out += '\\'; break
+      case '\n': break
+      default: {
+        if (n >= '0' && n <= '7') {
+          let oct = n
+          while (oct.length < 3) {
+            const d = s[i + 1]
+            if (d === undefined || d < '0' || d > '7') break
+            oct += d
+            i++
+          }
+          out += String.fromCharCode(parseInt(oct, 8))
+        } else {
+          out += n
+        }
+      }
+    }
+  }
+  return out
+}
+
+/** PDF 文本串可能是 PDFDocEncoding，也可能是 UTF-16BE（带 BOM）。 */
+function decodePdfString(s: string): string {
+  if (s.length >= 2 && s.charCodeAt(0) === 0xfe && s.charCodeAt(1) === 0xff) {
+    let out = ''
+    for (let i = 2; i + 1 < s.length; i += 2) {
+      const code = (s.charCodeAt(i) << 8) | s.charCodeAt(i + 1)
+      if (code === 0) continue
+      out += String.fromCharCode(code)
+    }
+    return out
+  }
+  return s
+}
+
+/** 这段字面量像不像人话 —— CID 字体的字面量是二进制字形号，不是文字。 */
+function looksTextual(s: string): boolean {
+  if (!s.length) return false
+  let good = 0
+  for (const ch of s) {
+    const c = ch.codePointAt(0)!
+    if (
+      (c >= 0x20 && c <= 0x7e) ||
+      c === 0x0a ||
+      c === 0x09 ||
+      (c >= 0x4e00 && c <= 0x9fff) ||
+      (c >= 0x3000 && c <= 0x303f) ||
+      (c >= 0xff00 && c <= 0xffef)
+    ) {
+      good++
+    }
+  }
+  return good / s.length >= 0.8
+}
+
+/**
+ * 从 content stream 里抠出显示出来的文字。
+ *
+ * 只在 BT..ET 文本块里取字符串；块外的（注释、元数据）不要。
+ * 十六进制串只在能解出可打印字符时收 —— 否则就是 CID 字形号。
+ */
+function textFromContentStream(content: string): string {
+  const out: string[] = []
+  const btRe = /BT([\s\S]*?)ET/g
+  let m: RegExpExecArray | null
+  while ((m = btRe.exec(content))) {
+    const block = m[1]!
+    const tokRe =
+      /\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]*>|\bTJ\b|\bTj\b|\bTd\b|\bTD\b|\bT\*/g
+    let t: RegExpExecArray | null
+    let pending: string[] = []
+    while ((t = tokRe.exec(block))) {
+      const tok = t[0]
+      if (tok.startsWith('(')) {
+        const s = decodePdfString(decodePdfLiteral(tok.slice(1, -1)))
+        if (looksTextual(s)) pending.push(s)
+      } else if (tok.startsWith('<')) {
+        const hex = tok.slice(1, -1).replace(/\s+/g, '')
+        if (hex.length % 2 === 0 && hex.length >= 4) {
+          let s = ''
+          let ok = true
+          for (let i = 0; i < hex.length; i += 2) {
+            const code = parseInt(hex.slice(i, i + 2), 16)
+            if (code === 0) {
+              ok = false
+              break
+            }
+            s += String.fromCharCode(code)
+          }
+          if (ok && looksTextual(s)) pending.push(s)
+        }
+      } else if (tok === 'Td' || tok === 'TD' || tok === 'T*') {
+        if (pending.length) {
+          out.push(pending.join(''))
+          pending = []
+          out.push('\n')
+        }
+      }
+    }
+    if (pending.length) out.push(pending.join(''))
+    out.push('\n')
+  }
+  return out.join('')
+}
+
+/**
+ * PDF 文本抽取。
+ *
+ * 只解 content stream、只取文本显示算子里的字符串 —— 早期版本在整份文件的
+ * latin1 串上扫 `(...)` 字面量，真实 PDF 抽出来 60% 是二进制垃圾。
+ * 现在只解 FlateDecode/未压缩的内容流，并对 CID 字体的二进制字面量做可读性过滤。
+ *
+ * 导出以便离线测试（scripts/verify-pdf-extract.mjs）。
+ */
+export function extractPdfText(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf)
+  const raw = toLatin1(bytes)
   const texts: string[] = []
-  const litRe = /\((?:\\.|[^\\)])*\)/g
-  let lm: RegExpExecArray | null
-  while ((lm = litRe.exec(raw))) {
-    let s = lm[0].slice(1, -1)
-    s = s
-      .replace(/\\n/g, '\n')
-      .replace(/\\r/g, '')
-      .replace(/\\t/g, '\t')
-      .replace(/\\\(/g, '(')
-      .replace(/\\\)/g, ')')
-      .replace(/\\\\/g, '\\')
-      .replace(/\\\d{1,3}/g, '')
-    if (/[\u4e00-\u9fffA-Za-z]{2,}/.test(s)) texts.push(s)
+
+  // 1) Info 字典里的元数据（不压缩，直接可读；可能是 UTF-16BE）
+  for (const key of ['Title', 'Author', 'Subject', 'Keywords']) {
+    const re = new RegExp(`/${key}\\s*\\((?:\\\\.|[^\\\\()])*\\)`)
+    const hit = re.exec(raw)
+    if (!hit) continue
+    const lit = hit[0].slice(hit[0].indexOf('(') + 1, hit[0].lastIndexOf(')'))
+    const val = decodePdfString(decodePdfLiteral(lit)).trim()
+    if (val) texts.push(`${key}: ${val}`)
   }
 
+  // 2) content stream：按 obj 边界切；FlateDecode 就解，没滤镜就用原文
   const req = getNodeRequire()
+  let inflate: ((data: Uint8Array) => Uint8Array) | null = null
   if (req) {
     try {
       const zlib = req('zlib') as {
         inflateSync: (data: Buffer) => Buffer
+        inflateRawSync: (data: Buffer) => Buffer
       }
       const BufferCtor = (req('buffer') as { Buffer: typeof Buffer }).Buffer
-      const streamRe = /stream\r?\n([\s\S]*?)endstream/g
-      let sm: RegExpExecArray | null
-      while ((sm = streamRe.exec(raw))) {
-        const body = sm[1] || ''
-        if (!/FlateDecode/.test(raw.slice(Math.max(0, sm.index - 200), sm.index))) {
-          continue
-        }
-        const bin = BufferCtor.alloc(body.length)
-        for (let i = 0; i < body.length; i++) bin[i] = body.charCodeAt(i) & 0xff
+      inflate = (data) => {
+        const b = BufferCtor.from(data)
         try {
-          const inflated = zlib.inflateSync(bin)
-          const decoded = inflated.toString('latin1')
-          const inner = decoded.match(/\((?:\\.|[^\\)])*\)/g) || []
-          for (const lit of inner) {
-            let s = lit.slice(1, -1)
-            s = s
-              .replace(/\\n/g, '\n')
-              .replace(/\\r/g, '')
-              .replace(/\\\(/g, '(')
-              .replace(/\\\)/g, ')')
-              .replace(/\\\\/g, '\\')
-            if (/[\u4e00-\u9fffA-Za-z]{2,}/.test(s)) texts.push(s)
-          }
-          const bt = decoded.match(/BT[\s\S]*?ET/g) || []
-          for (const block of bt) {
-            const plain = block.replace(/[^\x20-\x7E\u4e00-\u9fff\n]/g, ' ')
-            if (/[\u4e00-\u9fffA-Za-z]{4,}/.test(plain)) texts.push(plain)
-          }
+          return new Uint8Array(zlib.inflateSync(b))
         } catch {
-          /* skip undecodable stream */
+          return new Uint8Array(zlib.inflateRawSync(b))
         }
       }
     } catch {
-      /* no zlib */
+      inflate = null
     }
   }
 
-  const joined = texts.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
-  return joined
+  const streamRe = /(\d+)\s+(\d+)\s+obj([\s\S]{0,800}?)stream\r?\n/g
+  let sm: RegExpExecArray | null
+  while ((sm = streamRe.exec(raw))) {
+    const dict = sm[3]!
+    const start = sm.index + sm[0].length
+    const endIdx = raw.indexOf('endstream', start)
+    if (endIdx < 0) continue
+    let content: string
+    if (/FlateDecode/.test(dict)) {
+      if (!inflate) continue
+      try {
+        content = toLatin1(inflate(bytes.subarray(start, endIdx)))
+      } catch {
+        continue
+      }
+    } else if (/\/Filter/.test(dict)) {
+      continue // 图像 / CCITT 等其它滤镜，不是文本流
+    } else {
+      content = raw.slice(start, endIdx)
+    }
+    // 解出来得像内容流才收：要有真正的文本块 + 文本算子
+    if (!/BT[\s\S]{0,200000}?ET/.test(content)) continue
+    if (!/\bT[jJ]\b/.test(content)) continue
+    const t = textFromContentStream(content)
+    if (t.trim()) texts.push(t)
+  }
+
+  return texts
+    .join('\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
 }
 
 async function extractText(
@@ -355,7 +498,8 @@ export async function importShelfFile(
   app: App,
   file: File,
   onStatus?: (status: ShelfImportRow['status']) => void,
-): Promise<{ notePath: string; title: string; format: string }> {
+): Promise<{ notePath: string; title: string; format: string } | null> {
+  if (!licenseGate('importShelf')) return null
   if (file.size > MAX_BYTES) throw new Error('文件超过 256 MB 上限')
   const format = extOf(file.name)
   if (!SHELF_IMPORT_EXTENSIONS.includes(format as (typeof SHELF_IMPORT_EXTENSIONS)[number])) {
@@ -485,6 +629,13 @@ export class BookshelfImportModal extends Modal {
           row.status = st
           this.render()
         })
+        if (!result) {
+          // 未授权 —— 闸门已经提示过了，这里标成失败并说明原因。
+          row.status = '失败'
+          row.detail = '需要激活授权'
+          row.file = undefined
+          return
+        }
         row.status = '已导入'
         row.detail = result.notePath
         row.notePath = result.notePath

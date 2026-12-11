@@ -77,7 +77,7 @@ function coverHost(sizer: Element): Element {
 }
 
 /**
- * 语宙-like Markdown cover: show image from frontmatter cover / 封面 / banner / 横幅
+ * 一息-like Markdown cover: show image from frontmatter cover / 封面 / banner / 横幅
  * at the top of reading view when「Markdown 封面」is enabled.
  */
 export class CoverController {
@@ -149,7 +149,7 @@ export class CoverController {
         return
       }
       if (
-        preview.closest(
+        preview?.closest(
           '.internal-embed, .markdown-embed, .popover, .hover-popover',
         )
       ) {
