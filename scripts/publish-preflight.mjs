@@ -14,6 +14,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const FAIL = []
@@ -349,6 +350,22 @@ else {
 }
 console.log('')
 console.log('=== 提交时填这段（community.obsidian.md → Add a plugin）===')
+
+// repo 填法固定为 <GitHub 用户名>/<仓库名>，直接从 origin 远端推导，避免手抄错
+let repoSlug = ''
+try {
+  const remote = execFileSync('git', ['config', '--get', 'remote.origin.url'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  }).trim()
+  const m = remote.match(/github\.com[/:]([^/]+)\/([^/]+?)(?:\.git)?$/)
+  if (m) repoSlug = `${m[1]}/${m[2]}`
+} catch {
+  /* 没有 git 或没有 origin —— 留给下面的兜底提示 */
+}
+if (repoSlug) ok(`仓库 slug：${repoSlug}`)
+else warn('推不出 origin 远端的仓库 slug，提交时手动填 <GitHub 用户名>/<仓库名>')
+
 console.log(
   JSON.stringify(
     {
@@ -356,7 +373,7 @@ console.log(
       name: manifest.name || '<name>',
       description: manifest.description || '<description>',
       author: manifest.author || '<author>',
-      repo: '<GitHub 用户名>/<仓库名>',
+      repo: repoSlug || '<GitHub 用户名>/<仓库名>',
     },
     null,
     2,
