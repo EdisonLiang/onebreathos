@@ -147,7 +147,7 @@ export function bindAbilityGraphInteraction(
     }
     const motionOff =
       opts?.motionOff?.() ||
-      document.body.classList.contains('fo-motion-off') ||
+      activeDocument.body.classList.contains('fo-motion-off') ||
       !!stage.closest('.fo-motion-off') ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -160,7 +160,7 @@ export function bindAbilityGraphInteraction(
       }
       paintEdges()
     }
-    raf = requestAnimationFrame(tick)
+    raf = window.requestAnimationFrame(tick)
   }
 
   const onPointerDown = (ev: PointerEvent) => {
@@ -175,8 +175,8 @@ export function bindAbilityGraphInteraction(
       panning = false
       pointerId = ev.pointerId
       stage.setPointerCapture(ev.pointerId)
-      nodeEl.style.cursor = 'grabbing'
       stage.classList.add('is-dragging-node')
+      nodeEl.classList.add('is-dragging')
       ev.preventDefault()
       return
     }
@@ -221,7 +221,7 @@ export function bindAbilityGraphInteraction(
   const endPointer = (ev: PointerEvent) => {
     if (pointerId != null && ev.pointerId !== pointerId) return
     if (dragNode) {
-      dragNode.el.style.cursor = 'grab'
+      dragNode.el.classList.remove('is-dragging')
     }
     dragNode = null
     panning = false
@@ -280,9 +280,7 @@ export function bindAbilityGraphInteraction(
     panX = 0
     panY = 0
     zoom = 1
-    for (const n of nodes) {
-      // keep dragged homes; only reset camera
-    }
+    // 拖拽过的节点保留各自的位置，只重置镜头
     applyWorld()
     syncZoomLabel()
   }
@@ -309,11 +307,11 @@ export function bindAbilityGraphInteraction(
 
   applyWorld()
   syncZoomLabel()
-  raf = requestAnimationFrame(tick)
+  raf = window.requestAnimationFrame(tick)
 
   function destroy() {
     alive = false
-    cancelAnimationFrame(raf)
+    window.cancelAnimationFrame(raf)
     stage.removeEventListener('pointerdown', onPointerDown)
     stage.removeEventListener('pointermove', onPointerMove)
     stage.removeEventListener('pointerup', endPointer)

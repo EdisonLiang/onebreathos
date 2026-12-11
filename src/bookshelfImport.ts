@@ -94,7 +94,7 @@ function decodeUtf8(bytes: Uint8Array): string {
     return new TextDecoder('utf-8', { fatal: false }).decode(bytes)
   } catch {
     let s = ''
-    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]!)
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i])
     return s
   }
 }
@@ -163,7 +163,7 @@ async function readZipEntries(buf: ArrayBuffer): Promise<ZipEntry[]> {
 
 async function extractDocxText(buf: ArrayBuffer): Promise<string> {
   const entries = await readZipEntries(buf)
-  const doc = entries.find((e) => e.name === 'word/document.xml')
+  const doc = entries.find((e) => e.name === 'word/activeDocument.xml')
   if (!doc) return ''
   return stripHtml(decodeUtf8(doc.data).replace(/<\/w:p>/g, '\n'))
 }
@@ -196,8 +196,8 @@ async function extractEpubText(buf: ArrayBuffer): Promise<string> {
     /<item[^>]+href\s*=\s*["']([^"']+)["'][^>]*(?:media-type\s*=\s*["'][^"']*html[^"']*["'])?/gi
   let m: RegExpExecArray | null
   while ((m = itemRe.exec(opfXml))) {
-    const href = m[1]!
-    if (/\.(xhtml|html|htm)$/i.test(href) || /html/i.test(m[0]!)) {
+    const href = m[1]
+    if (/\.(xhtml|html|htm)$/i.test(href) || /html/i.test(m[0])) {
       hrefs.push(opfDir + href.replace(/^\.\//, ''))
     }
   }
@@ -223,7 +223,7 @@ function toLatin1(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i += chunk) {
     const slice = bytes.subarray(i, Math.min(i + chunk, bytes.length))
     let s = ''
-    for (let j = 0; j < slice.length; j++) s += String.fromCharCode(slice[j]!)
+    for (let j = 0; j < slice.length; j++) s += String.fromCharCode(slice[j])
     parts.push(s)
   }
   return parts.join('')
@@ -233,7 +233,7 @@ function toLatin1(bytes: Uint8Array): string {
 function decodePdfLiteral(s: string): string {
   let out = ''
   for (let i = 0; i < s.length; i++) {
-    const c = s[i]!
+    const c = s[i]
     if (c !== '\\') {
       out += c
       continue
@@ -314,7 +314,7 @@ function textFromContentStream(content: string): string {
   const btRe = /BT([\s\S]*?)ET/g
   let m: RegExpExecArray | null
   while ((m = btRe.exec(content))) {
-    const block = m[1]!
+    const block = m[1]
     const tokRe =
       /\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]*>|\bTJ\b|\bTj\b|\bTd\b|\bTD\b|\bT\*/g
     let t: RegExpExecArray | null
@@ -403,7 +403,7 @@ export function extractPdfText(buf: ArrayBuffer): string {
   const streamRe = /(\d+)\s+(\d+)\s+obj([\s\S]{0,800}?)stream\r?\n/g
   let sm: RegExpExecArray | null
   while ((sm = streamRe.exec(raw))) {
-    const dict = sm[3]!
+    const dict = sm[3]
     const start = sm.index + sm[0].length
     const endIdx = raw.indexOf('endstream', start)
     if (endIdx < 0) continue
@@ -575,12 +575,12 @@ export class BookshelfImportModal extends Modal {
 
   private async choose() {
     if (this.running) return
-    const input = document.createElement('input')
+    const input = createEl('input')
     input.type = 'file'
     input.accept = SHELF_IMPORT_ACCEPT
     input.multiple = true
-    input.style.display = 'none'
-    document.body.appendChild(input)
+    input.hidden = true
+    activeDocument.body.appendChild(input)
     const files = await new Promise<FileList | null>((resolve) => {
       input.onchange = () => resolve(input.files)
       input.oncancel = () => resolve(null)

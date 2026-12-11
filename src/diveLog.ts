@@ -106,7 +106,7 @@ function tagAll(xml: string, tag: string): string[] {
   const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'g')
   const out: string[] = []
   let m: RegExpExecArray | null
-  while ((m = re.exec(xml)) !== null) out.push(m[1]!.trim())
+  while ((m = re.exec(xml)) !== null) out.push(m[1].trim())
   return out
 }
 
@@ -117,7 +117,7 @@ function tagOne(xml: string, tag: string): string | null {
 function attrOf(xml: string, tag: string, attr: string): string | null {
   const re = new RegExp(`<${tag}\\s[^>]*${attr}="([^"]*)"`, 'i')
   const m = re.exec(xml)
-  return m ? m[1]! : null
+  return m ? m[1] : null
 }
 
 function parseDurationMaybe(raw: string | null): number | null {
@@ -143,7 +143,7 @@ export function keySamples(
   const out: DiveSample[] = []
   for (let i = 0; i < maxPoints; i++) {
     const idx = Math.round((i * (samples.length - 1)) / (maxPoints - 1))
-    out.push(samples[idx]!)
+    out.push(samples[idx])
   }
   return out
 }
@@ -187,12 +187,12 @@ export function primaryDiveSamples(
   if (cur) segs.push(cur)
   if (!segs.length) return samples
   segs.sort((a, b) => b.max - a.max)
-  const main = segs[0]!
-  let i0 = samples.indexOf(main.pts[0]!)
-  let i1 = samples.indexOf(main.pts[main.pts.length - 1]!)
+  const main = segs[0]
+  let i0 = samples.indexOf(main.pts[0])
+  let i1 = samples.indexOf(main.pts[main.pts.length - 1])
   if (i0 < 0 || i1 < 0) return main.pts
-  while (i0 > 0 && samples[i0 - 1]!.depthM >= 0.4) i0--
-  while (i1 < samples.length - 1 && samples[i1 + 1]!.depthM >= 0.4) i1++
+  while (i0 > 0 && samples[i0 - 1].depthM >= 0.4) i0--
+  while (i1 < samples.length - 1 && samples[i1 + 1].depthM >= 0.4) i1++
   if (i0 > 0) i0--
   if (i1 < samples.length - 1) i1++
 
@@ -200,28 +200,28 @@ export function primaryDiveSamples(
   if (target != null && target > 0) {
     let maxIdx = i0
     for (let i = i0; i <= i1; i++) {
-      if (samples[i]!.depthM > samples[maxIdx]!.depthM) maxIdx = i
+      if (samples[i].depthM > samples[maxIdx].depthM) maxIdx = i
     }
-    const maxT = samples[maxIdx]!.timeSec
+    const maxT = samples[maxIdx].timeSec
     // Expand until span covers bottom_time (native cadence, no sparsify).
     while (
       i0 > 0 &&
-      samples[i1]!.timeSec - samples[i0]!.timeSec < target
+      samples[i1].timeSec - samples[i0].timeSec < target
     ) {
       i0--
     }
     while (
       i1 < samples.length - 1 &&
-      samples[i1]!.timeSec - samples[i0]!.timeSec < target
+      samples[i1].timeSec - samples[i0].timeSec < target
     ) {
       i1++
     }
     // Prefer centering on max depth if still short on one side.
-    const span = samples[i1]!.timeSec - samples[i0]!.timeSec
+    const span = samples[i1].timeSec - samples[i0].timeSec
     if (span + 1 < target) {
       const half = target / 2
-      while (i0 > 0 && maxT - samples[i0]!.timeSec < half) i0--
-      while (i1 < samples.length - 1 && samples[i1]!.timeSec - maxT < half) i1++
+      while (i0 > 0 && maxT - samples[i0].timeSec < half) i0--
+      while (i1 < samples.length - 1 && samples[i1].timeSec - maxT < half) i1++
     }
   }
 
@@ -238,7 +238,7 @@ export function primaryDiveSamples(
 export function annotateSampleTiming(samples: DiveSample[]): DiveSample[] {
   return samples.map((s, i, arr) => {
     if (i === 0) return { ...s, sampleDtSec: s.sampleDtSec }
-    const dt = s.timeSec - arr[i - 1]!.timeSec
+    const dt = s.timeSec - arr[i - 1].timeSec
     return {
       ...s,
       sampleDtSec: Number.isFinite(dt) && dt > 0 ? dt : s.sampleDtSec,
@@ -253,7 +253,7 @@ export function deriveSampleRateHz(samples: DiveSample[]): number | null {
     .filter((d): d is number => d != null && d > 0)
   if (!dts.length) return null
   const sorted = [...dts].sort((a, b) => a - b)
-  const mid = sorted[Math.floor(sorted.length / 2)]!
+  const mid = sorted[Math.floor(sorted.length / 2)]
   if (!(mid > 0)) return null
   return Number((1 / mid).toFixed(3))
 }
@@ -334,7 +334,7 @@ export function parseUddf(xml: string, sourceFile: string): ParseResult {
     const attrs = m[1] || ''
     if (/\btype="/i.test(attrs) && !/\bid="/i.test(attrs)) continue // skip divemode-like
     const idMatch = /\bid="([^"]*)"/.exec(attrs)
-    diveSpans.push({ id: idMatch?.[1] || `dive-${diveSpans.length}`, body: m[2]! })
+    diveSpans.push({ id: idMatch?.[1] || `dive-${diveSpans.length}`, body: m[2] })
   }
 
   // Fallback: some stubs omit id=
@@ -342,7 +342,7 @@ export function parseUddf(xml: string, sourceFile: string): ParseResult {
     const loose = /<dive(?:\s[^>]*)?>([\s\S]*?)<\/dive>/gi
     let lm: RegExpExecArray | null
     while ((lm = loose.exec(xml)) !== null) {
-      diveSpans.push({ id: `dive-${diveSpans.length}`, body: lm[1]! })
+      diveSpans.push({ id: `dive-${diveSpans.length}`, body: lm[1] })
     }
   }
 
@@ -403,17 +403,17 @@ export function parseUddf(xml: string, sourceFile: string): ParseResult {
           depthM: Math.max(
             0,
             usePressure
-              ? (rawDepth[i]! - base) * UDDF_PRESSURE_UNIT_TO_M
-              : rawDepth[i]! > 200
-                ? rawDepth[i]! / 1000
-                : rawDepth[i]!,
+              ? (rawDepth[i] - base) * UDDF_PRESSURE_UNIT_TO_M
+              : rawDepth[i] > 200
+                ? rawDepth[i] / 1000
+                : rawDepth[i],
           ),
         })),
       )
       // Approximate vertical speed from depth Δ / time Δ when UDDF has no speed tag.
       for (let i = 1; i < diveSamples.length; i++) {
-        const a = diveSamples[i - 1]!
-        const b = diveSamples[i]!
+        const a = diveSamples[i - 1]
+        const b = diveSamples[i]
         const dt = b.timeSec - a.timeSec
         if (dt > 0 && b.ascentRateMps == null) {
           // depth increasing = descent; store signed m/s (positive = deeper)
@@ -515,7 +515,7 @@ export async function parseFit(
     temperatureUnit: 'celsius',
   })
   // Obsidian Electron: ArrayBuffer ok; Node Buffer also accepted by lib
-  const data = await parser.parseAsync(buffer as unknown as Buffer<ArrayBuffer>)
+  const data = await parser.parseAsync(buffer)
 
   const session = (data.sessions && data.sessions[0]) || null
   const summary = Array.isArray(data.dive_summary)
@@ -1128,9 +1128,7 @@ export function suggestSessionForDive(
 }
 
 function fm(file: TFile, app: App): Record<string, unknown> | undefined {
-  return app.metadataCache.getFileCache(file)?.frontmatter as
-    | Record<string, unknown>
-    | undefined
+  return app.metadataCache.getFileCache(file)?.frontmatter
 }
 
 export function loadDiveLogs(app: App): FoDiveLog[] {

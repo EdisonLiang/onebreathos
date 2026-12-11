@@ -35,7 +35,7 @@ function hourKey(isoTimes: string[], targetMs: number): number {
   let best = 0
   let bestDiff = Infinity
   for (let i = 0; i < isoTimes.length; i++) {
-    const t = Date.parse(isoTimes[i]!)
+    const t = Date.parse(isoTimes[i])
     if (!Number.isFinite(t)) continue
     const diff = Math.abs(t - targetMs)
     if (diff < bestDiff) {
@@ -125,12 +125,12 @@ export function weatherCodeLabel(
     99: 'Heavy thunderstorm · hail',
   }
   const table = lang === 'zh' ? zh : en
-  if (table[c]) return table[c]!
+  if (table[c]) return table[c]
   // nearest lower known bucket
   const keys = Object.keys(table)
     .map(Number)
     .sort((a, b) => a - b)
-  let pick = keys[0]!
+  let pick = keys[0]
   for (const k of keys) {
     if (k <= c) pick = k
   }

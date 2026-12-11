@@ -150,7 +150,7 @@ export default class FreedivingOsPlugin extends Plugin {
   resourceCatalogueExpanded: string[] = []
   resourceCatalogueFilter = ''
   /** Catalogue tab (dictionary only; tips/mine removed) */
-  resourceCatalogueTab: 'dict' = 'dict'
+  resourceCatalogueTab = 'dict' as const
   /** Left 目录索引 selection: `all` or L1 group id */
   resourceCatalogueSideId: string = 'all'
   /** When set, right pane lists entries for this L1/L2 key (before reader) */
@@ -296,13 +296,10 @@ export default class FreedivingOsPlugin extends Plugin {
     })
   }
 
-  async onunload() {
-    await this.mcp.onunload()
+  onunload() {
+    void this.mcp.onunload()
     this.coverController.destroy()
     this.themeController.clear()
-    this.app.workspace.detachLeavesOfType(VIEW_TYPE_FO_SIDEBAR)
-    this.app.workspace.detachLeavesOfType(VIEW_TYPE_FO_MAIN)
-    this.app.workspace.detachLeavesOfType(VIEW_TYPE_FO_READER)
   }
 
   /** Open in-app warm-paper reader for a local-shelf note. */

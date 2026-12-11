@@ -2322,8 +2322,8 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-reader-selmenu {
   position: absolute;
   left: 50%;
-  bottom: 1.25rem;
-  transform: translateX(-50%);
+  bottom: var(--fo-selmenu-bottom, 1.25rem);
+  transform: var(--fo-selmenu-transform, translateX(-50%));
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -2353,6 +2353,21 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   text-align: left;
   cursor: pointer;
   box-shadow: none;
+}
+
+/* epub.js 的正文面板：整体不吃指针，只有划线/高亮组要能 hover */
+.fo-reader-pane {
+  z-index: 2;
+  pointer-events: none;
+}
+.fo-reader-pane [class^="fo-ul--"] {
+  pointer-events: auto;
+}
+.fo-reader-pane [class^="fo-ul--"] rect {
+  pointer-events: all;
+}
+.fo-reader-pane [class^="fo-ul--"] line {
+  pointer-events: stroke;
 }
 .fo-reader-selmenu-item:hover,
 .fo-reader-selmenu-item:focus-visible {
@@ -2614,6 +2629,8 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 }
 .fo-reader-ul-tip {
   position: absolute;
+  left: 0;
+  top: 0;
   z-index: 30;
   max-width: min(20rem, 72%);
   min-width: 10rem;
@@ -7200,6 +7217,9 @@ body.fo-motion-off .fo-os-root :is(
 .fo-ag-node {
   cursor: grab;
 }
+.fo-ag-node.is-dragging {
+  cursor: grabbing !important;
+}
 .fo-ag-hit {
   cursor: grab;
 }
@@ -8049,4 +8069,47 @@ button.fo-nb-edit-thought.is-saving {
 
 .fo-license-notice__go:hover {
   background: color-mix(in srgb, var(--fo-paper, #f4efe6) 88%, #fff);
+}
+
+/* ===== Leaflet 瓦片修正 ==================================================
+ * Leaflet 自带的样式表由构建脚本拼在本文件前面（见 esbuild.config.mjs）。
+ * 这里只补它跟 Obsidian 全局样式的冲突：Obsidian 的 img{max-width:100%}
+ * 会把 256×256 的瓦片压扁，所以要用 !important 顶回去。
+ */
+.fo-leaflet-hardened-tile {
+  max-width: none !important;
+  max-height: none !important;
+  width: 256px !important;
+  height: 256px !important;
+  min-width: 256px !important;
+  min-height: 256px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+.leaflet-container img.leaflet-tile,
+.leaflet-container .leaflet-tile,
+.leaflet-tile-pane img,
+.leaflet-tile-container img,
+img.leaflet-tile {
+  max-width: none !important;
+  max-height: none !important;
+  width: 256px !important;
+  height: 256px !important;
+  min-width: 256px !important;
+  min-height: 256px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  box-sizing: content-box !important;
+}
+.fo-dive-location-map .leaflet-container {
+  position: absolute !important;
+  inset: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: #dfe8df !important;
 }

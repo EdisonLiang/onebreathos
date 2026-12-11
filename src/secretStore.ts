@@ -185,7 +185,7 @@ export function looksLikeSecret(value: string): boolean {
   const v = (value || '').trim()
   if (!v) return false
   if (isSecretRef(v)) return false
-  return /^(bearer|basic|token)\s+\S/i.test(v) || /^mcp_[A-Za-z0-9_\-]{8,}$/.test(v)
+  return /^(bearer|basic|token)\s+\S/i.test(v) || /^mcp_[A-Za-z0-9_-]{8,}$/.test(v)
 }
 
 /** 手动「存入钥匙串」时，这些头不值得进钥匙串。 */

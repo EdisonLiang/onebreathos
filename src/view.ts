@@ -19,6 +19,8 @@ import {
 } from 'chart.js'
 import type FreedivingOsPlugin from './main'
 import { getFoLocale, roomLabel, syncLocaleFromObsidian, t } from './i18n'
+import { confirmFo, promptFo } from './dialogs'
+import { parseSvg } from './svg'
 import { BookshelfImportModal } from './bookshelfImport'
 import {
   DiveLocationMapModal,
@@ -867,7 +869,7 @@ function normalizeCatalogueMarkdownImages(body: string): string {
       let title = ''
       const titled = rest.match(/^([\s\S]*?)\s+("([^"]*)"|'([^']*)')\s*$/)
       if (titled) {
-        rest = titled[1]!.trim()
+        rest = titled[1].trim()
         title = titled[3] || titled[4] || ''
       }
       const url = rest
@@ -988,9 +990,9 @@ export class FreedivingMainView extends ItemView {
         }
       }
     }
-    requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
       restore()
-      requestAnimationFrame(restore)
+      window.requestAnimationFrame(restore)
     })
   }
 
@@ -1556,7 +1558,7 @@ export class FreedivingMainView extends ItemView {
         card.createDiv({ cls: 'fo-set-safety', text: `安全 · ${set.safety}` })
         card.addEventListener('click', async () => {
           this.plugin.data.activeSessionId = session.id
-          ;(session as FoSession).current_set_index = i
+          ;(session).current_set_index = i
           await this.plugin.saveSettings()
           this.render()
         })
@@ -1927,11 +1929,16 @@ export class FreedivingMainView extends ItemView {
       cls: 'fo-feeling-card' + (f.hatched ? ' is-hatched' : ''),
     })
     if (f.hatched) {
-      card.createDiv({
-        cls: 'fo-shui-ling',
-        attr: { 'aria-hidden': 'true' },
-      }).innerHTML =
-        '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="9" ry="10" fill="none" stroke="#2a4a55" stroke-width="1.2"/><path d="M16 6c2.5 3 4 6.5 4 9.5S18.2 22 16 22s-4-3.5-4-6.5S13.5 9 16 6z" fill="#8b2e2e" opacity="0.85"/><circle cx="13.5" cy="16" r="1.1" fill="#f3f0e8"/><circle cx="18.5" cy="16" r="1.1" fill="#f3f0e8"/></svg>'
+      card
+        .createDiv({
+          cls: 'fo-shui-ling',
+          attr: { 'aria-hidden': 'true' },
+        })
+        .replaceChildren(
+          parseSvg(
+            '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="9" ry="10" fill="none" stroke="#2a4a55" stroke-width="1.2"/><path d="M16 6c2.5 3 4 6.5 4 9.5S18.2 22 16 22s-4-3.5-4-6.5S13.5 9 16 6z" fill="#8b2e2e" opacity="0.85"/><circle cx="13.5" cy="16" r="1.1" fill="#f3f0e8"/><circle cx="18.5" cy="16" r="1.1" fill="#f3f0e8"/></svg>',
+          ),
+        )
     }
     this.mountTrackPill(card, track)
     card.createEl('p', { cls: 'fo-feeling-card-text', text: f.text })
@@ -2942,12 +2949,12 @@ export class FreedivingMainView extends ItemView {
   }
 
   private async pickAndImportDiveLogs(btn: HTMLButtonElement) {
-    const input = document.createElement('input')
+    const input = createEl('input')
     input.type = 'file'
     input.accept = '.fit,.uddf,.FIT,.UDDF'
     input.multiple = true
-    input.style.display = 'none'
-    document.body.appendChild(input)
+    input.hidden = true
+    activeDocument.body.appendChild(input)
 
     const files = await new Promise<FileList | null>((resolve) => {
       input.onchange = () => resolve(input.files)
@@ -3627,10 +3634,10 @@ export class FreedivingMainView extends ItemView {
         'aria-label': t('notebook.searchAria'),
       },
     })
-    ;(searchInput as HTMLInputElement).value = q
+    ;(searchInput).value = q
     search.createEl('kbd', { text: t('notebook.searchKbd') })
     const applySearch = () => {
-      this.plugin.notebookQuery = (searchInput as HTMLInputElement).value
+      this.plugin.notebookQuery = (searchInput).value
       void this.renderNotebook(main)
     }
     searchInput.addEventListener('change', applySearch)
@@ -3665,11 +3672,15 @@ export class FreedivingMainView extends ItemView {
       })
       .addEventListener('click', () => {
         void (async () => {
-          const name = window.prompt(t('notebook.catNamePh'), '')
-          if (!name?.trim()) return
+          const name = await promptFo(
+            this.app,
+            t('notebook.addCategory'),
+            t('notebook.catNamePh'),
+          )
+          if (!name) return
           const next: NotebookCategory[] = [
             ...categories,
-            { id: newId('cat'), title: name.trim().slice(0, 24) },
+            { id: newId('cat'), title: name.slice(0, 24) },
           ]
           await saveNotebookCategories(this.app, next)
           this.plugin.openRoom('notebook')
@@ -3750,7 +3761,7 @@ export class FreedivingMainView extends ItemView {
     }
     projSel.value = projFilter
     projSel.addEventListener('change', () => {
-      this.plugin.notebookProjectFilter = projSel.value as typeof projFilter
+      this.plugin.notebookProjectFilter = projSel.value
       this.plugin.notebookSelectedId = null
       void this.renderNotebook(main)
     })
@@ -3937,10 +3948,10 @@ export class FreedivingMainView extends ItemView {
           placeholder: t('notebook.searchInItem'),
         },
       })
-      ;(inSearch as HTMLInputElement).value = this.plugin.notebookDetailQuery
+      ;(inSearch).value = this.plugin.notebookDetailQuery
       inSearch.addEventListener('change', () => {
         this.plugin.notebookDetailQuery = (
-          inSearch as HTMLInputElement
+          inSearch
         ).value
         void this.renderNotebook(main)
       })
@@ -4135,7 +4146,7 @@ export class FreedivingMainView extends ItemView {
         maxlength: '300',
       },
     })
-    ;(titleInput as HTMLTextAreaElement).value = note.title
+    ;(titleInput).value = note.title
     const acts = headRow.createDiv({ cls: 'fo-nb-detail-acts' })
     if (note.shelfPath) {
       acts
@@ -4155,8 +4166,9 @@ export class FreedivingMainView extends ItemView {
         attr: { type: 'button' },
       })
       .addEventListener('click', () => {
-        if (!window.confirm(t('notebook.deleteConfirm'))) return
         void (async () => {
+          const ok = await confirmFo(this.app, t('notebook.deleteConfirm'))
+          if (!ok) return
           await deleteNotebookNote(this.app, note)
           this.plugin.notebookSelectedId = null
           new Notice(t('notebook.deleted'))
@@ -4215,7 +4227,7 @@ export class FreedivingMainView extends ItemView {
         'aria-label': t('notebook.thoughtLabel'),
       },
     })
-    ;(bodyInput as HTMLTextAreaElement).value = note.body
+    ;(bodyInput).value = note.body
 
     const tagsHost = detail.createDiv({ cls: 'fo-nb-tags' })
     const renderTags = () => {
@@ -4275,9 +4287,9 @@ export class FreedivingMainView extends ItemView {
     let saveTimer: number | null = null
     const persist = async () => {
       note.title =
-        (titleInput as HTMLTextAreaElement).value.trim() ||
+        (titleInput).value.trim() ||
         t('notebook.kindScratch')
-      note.body = (bodyInput as HTMLTextAreaElement).value
+      note.body = (bodyInput).value
       note.projectId = noteProj.value || null
       const saved = await saveNotebookNote(this.app, note)
       Object.assign(note, saved)
@@ -4362,7 +4374,7 @@ export class FreedivingMainView extends ItemView {
           const subId = `${path[0]}::${path[1]}`
           let sub = l1.subs.find((s) => s.id === subId)
           if (!sub) {
-            sub = { id: subId, label: path[1]!, nodes: [] }
+            sub = { id: subId, label: path[1], nodes: [] }
             l1.subs.push(sub)
           }
           sub.nodes.push(n)
@@ -4562,11 +4574,11 @@ export class FreedivingMainView extends ItemView {
         'aria-label': t('resources.catalogueFilterPh'),
       },
     })
-    ;(filterInput as HTMLInputElement).value =
+    ;(filterInput).value =
       this.plugin.resourceCatalogueFilter
     const applyFilter = () => {
       this.plugin.resourceCatalogueFilter = (
-        filterInput as HTMLInputElement
+        filterInput
       ).value
       this.refreshResourcesInPlace()
     }
@@ -4871,7 +4883,7 @@ export class FreedivingMainView extends ItemView {
     const foot = reader.createDiv({ cls: 'fo-rl-catalogue-meta' })
     if (backlinks.length) {
       const row = foot.createDiv({ cls: 'fo-rl-catalogue-meta-row' })
-      row.createEl('span', {
+      row.createSpan({
         cls: 'fo-rl-catalogue-meta-label',
         text: t('resources.catalogueBacklinks'),
       })
@@ -4887,7 +4899,7 @@ export class FreedivingMainView extends ItemView {
     }
     if (sources.length) {
       const row = foot.createDiv({ cls: 'fo-rl-catalogue-meta-row' })
-      row.createEl('span', {
+      row.createSpan({
         cls: 'fo-rl-catalogue-meta-label',
         text: t('resources.catalogueSources'),
       })
@@ -4989,7 +5001,7 @@ export class FreedivingMainView extends ItemView {
       }
       if (!slug) continue
       const label = (a.textContent || slug.split('/').pop() || slug).trim()
-      const btn = document.createElement('button')
+      const btn = createEl('button')
       btn.type = 'button'
       btn.className = 'fo-wiki-link'
       btn.textContent = label
@@ -5085,7 +5097,7 @@ export class FreedivingMainView extends ItemView {
       results.find((e) => e.id === this.plugin.resourceSelectedId) ??
       results[0] ??
       dictAll[0] ??
-      DICT_ENTRIES[0]!
+      DICT_ENTRIES[0]
     this.plugin.resourceSelectedId = selected.id
     // Prefer DiveBuddy MCP Q&A cache for 随波 spines; coach tips as fallback.
     void this.ensureSuiboShelf()
@@ -5176,7 +5188,7 @@ export class FreedivingMainView extends ItemView {
       .addEventListener('click', () => {
         if (!tipPool.length) return
         const day = new Date().getDate() % tipPool.length
-        this.plugin.resourceDrawnId = tipPool[day]!.id
+        this.plugin.resourceDrawnId = tipPool[day].id
         void this.hydrateDrawnSuibo()
         this.refreshResourcesInPlace()
       })
@@ -5189,7 +5201,7 @@ export class FreedivingMainView extends ItemView {
         title: t('resources.qaSyncHint'),
       },
     })
-    ;(syncQaBtn as HTMLButtonElement).disabled = !!this.plugin.suiboSyncPromise
+    ;(syncQaBtn).disabled = !!this.plugin.suiboSyncPromise
     syncQaBtn.addEventListener('click', () => {
       void this.syncSuiboFromKb()
     })
@@ -5252,7 +5264,7 @@ export class FreedivingMainView extends ItemView {
       text: t('resources.reshuffle'),
       attr: { type: 'button' },
     })
-    ;(reshuffleBtn as HTMLButtonElement).disabled = tipPool.length <= SHELF
+    ;(reshuffleBtn).disabled = tipPool.length <= SHELF
     reshuffleBtn.addEventListener('click', () => {
       const step = Math.max(1, this.plugin.resourceShelfCapacity || SHELF)
       const next = shelfOff + step
@@ -5352,11 +5364,11 @@ export class FreedivingMainView extends ItemView {
           ? `${shelfOff + 1}—${shelfOff + count} / ${tipPool.length}`
           : '0 / 0',
       )
-      ;(reshuffleBtn as HTMLButtonElement).disabled = tipPool.length <= count
+      ;(reshuffleBtn).disabled = tipPool.length <= count
     }
 
     // After layout, remeasure and refill so the row is flush edge-to-edge.
-    requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
       if (!track.isConnected) return
       const next = measureShelf()
       if (
@@ -5513,7 +5525,7 @@ export class FreedivingMainView extends ItemView {
       })
       .addEventListener('click', () => {
         const pool = dictAll.length ? dictAll : DICT_ENTRIES
-        const pick = pool[Math.floor(Math.random() * pool.length)]!
+        const pick = pool[Math.floor(Math.random() * pool.length)]
         this.plugin.resourceSelectedId = pick.id
         this.plugin.resourceDictCardHidden = false
         this.refreshResourcesInPlace()
@@ -5655,7 +5667,7 @@ export class FreedivingMainView extends ItemView {
           new Notice(t('resources.drawerEmpty'))
           return
         }
-        const pick = pool[Math.floor(Math.random() * pool.length)]!
+        const pick = pool[Math.floor(Math.random() * pool.length)]
         this.plugin.resourceQuery = ''
         this.plugin.resourceMcpHits = null
         this.plugin.resourceMcpHitsQuery = ''
@@ -5793,7 +5805,7 @@ export class FreedivingMainView extends ItemView {
           )
           const pick = (pool.length ? pool : dictAll)[
             Math.floor(Math.random() * (pool.length ? pool.length : dictAll.length))
-          ]!
+          ]
           this.plugin.resourceSelectedId = pick.id
           this.plugin.resourceDictCardHidden = false
           void this.hydrateSelectedDict()
@@ -5856,7 +5868,7 @@ export class FreedivingMainView extends ItemView {
         autocomplete: 'off',
       },
     })
-    ;(searchInput as HTMLInputElement).value = q
+    ;(searchInput).value = q
     const submitBtn = searchForm.createEl('button', {
       cls: 'fo-rl-search-submit',
       text: t('resources.searchBtn'),
@@ -5865,12 +5877,12 @@ export class FreedivingMainView extends ItemView {
     void submitBtn
     searchForm.addEventListener('submit', (ev) => {
       ev.preventDefault()
-      this.plugin.resourceQuery = (searchInput as HTMLInputElement).value
+      this.plugin.resourceQuery = (searchInput).value
       this.plugin.resourceDictSearchPage = 1
       this.refreshResourcesInPlace()
     })
     searchInput.addEventListener('change', () => {
-      this.plugin.resourceQuery = (searchInput as HTMLInputElement).value
+      this.plugin.resourceQuery = (searchInput).value
     })
 
     const filters = searchSec.createDiv({ cls: 'fo-rl-search-filters' })
@@ -5888,7 +5900,7 @@ export class FreedivingMainView extends ItemView {
     }
     catSelect.value = cat
     catSelect.addEventListener('change', () => {
-      const v = catSelect.value as string | '全部'
+      const v = catSelect.value
       this.plugin.resourceCategory = v
       this.plugin.resourceDictGroup = v
       this.plugin.resourceDictSearchPage = 1
@@ -6223,7 +6235,7 @@ export class FreedivingMainView extends ItemView {
     pack.rings.forEach((ring, i) => {
       ringsSvg += `<circle cx="160" cy="160" r="${ringRadius(i)}" fill="none" stroke="${RING_STROKE[ring.tone]}" stroke-width="${i === 2 ? 1.6 : 1.2}" stroke-dasharray="${ringDash(i, ring.progress)}" transform="rotate(-90 160 160)" opacity="0.85"/>`
     })
-    stage.createDiv({ cls: 'fo-planet-svg-wrap' }).innerHTML = `
+    const planetSvg = `
       <svg class="fo-planet-svg" viewBox="0 0 320 320" role="img" aria-label="三圈轨道：下水、专注、水灵">
         <circle cx="160" cy="160" r="148" class="fo-planet-orbit-guide" fill="none" stroke="rgba(28,36,32,0.12)" stroke-width="1"/>
         ${ringsSvg}
@@ -6231,6 +6243,9 @@ export class FreedivingMainView extends ItemView {
         <text x="160" y="156" text-anchor="middle" class="fo-planet-core-label" fill="#1c2420" font-size="18" font-weight="700">水</text>
         <text x="160" y="176" text-anchor="middle" class="fo-planet-core-sub" fill="#5c6b64" font-size="14">灵</text>
       </svg>`
+    stage
+      .createDiv({ cls: 'fo-planet-svg-wrap' })
+      .replaceChildren(parseSvg(planetSvg))
     const legend = stage.createEl('ul', { cls: 'fo-planet-ring-legend' })
     for (const ring of pack.rings) {
       const li = legend.createEl('li', { attr: { 'data-tone': ring.tone } })
@@ -6514,14 +6529,18 @@ export class FreedivingMainView extends ItemView {
       cls: 'fo-ability-graph-stage',
       attr: { 'data-fo-ability-graph-stage': '1' },
     })
-    stage.innerHTML = abilityGraphSvg(graph, {
-      motor: t('ability.motorCol'),
-      ans: t('ability.ansCol'),
-      lv: (n) => t('ability.level', { n }),
-    })
+    stage.replaceChildren(
+      parseSvg(
+        abilityGraphSvg(graph, {
+          motor: t('ability.motorCol'),
+          ans: t('ability.ansCol'),
+          lv: (n) => t('ability.level', { n }),
+        }),
+      ),
+    )
     bindAbilityGraphInteraction(stage, graph, {
       motionOff: () =>
-        document.body.classList.contains('fo-motion-off') ||
+        activeDocument.body.classList.contains('fo-motion-off') ||
         !!this.containerEl.closest('.fo-motion-off') ||
         !this.plugin.themeController.motionEffects(),
     })

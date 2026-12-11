@@ -769,6 +769,7 @@ export const zh: FoMessages = {
     startSpecial: '专项训练',
     startLong: '长期训练',
     cancel: '取消',
+    confirm: '确定',
     create: '创建',
     switchProject: '切换项目',
     noProjects: '尚无项目。',

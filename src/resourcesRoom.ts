@@ -254,5 +254,5 @@ export function drawJinnang(excludeId?: string): JinnangTip {
   const pool = excludeId
     ? JINNANG_TIPS.filter((t) => t.id !== excludeId)
     : JINNANG_TIPS
-  return pool[Math.floor(Math.random() * pool.length)]!
+  return pool[Math.floor(Math.random() * pool.length)]
 }

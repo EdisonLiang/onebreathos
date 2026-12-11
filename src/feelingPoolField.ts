@@ -63,7 +63,7 @@ export function bindFeelingPoolField(
     cls: string,
     attrs?: Record<string, string>,
   ) => {
-    const node = document.createElement(tag)
+    const node = createEl(tag)
     if (cls) node.className = cls
     if (attrs) {
       for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v)
@@ -84,13 +84,13 @@ export function bindFeelingPoolField(
       { state: '放一放', label: '放一放', cls: 'is-later' },
     ]
   for (const item of legendItems) {
-    const chip = document.createElement('span')
+    const chip = createSpan()
     chip.className = `fo-pool-legend-item ${item.cls}`
     chip.setAttribute('data-fo-pool-state', item.state)
-    const dot = document.createElement('span')
+    const dot = createSpan()
     dot.className = 'fo-pool-legend-dot'
     dot.setAttribute('aria-hidden', 'true')
-    const lab = document.createElement('span')
+    const lab = createSpan()
     lab.textContent = item.label
     chip.appendChild(dot)
     chip.appendChild(lab)
@@ -442,12 +442,12 @@ export function bindFeelingPoolField(
     const animate = !paused && motionOn && !reducedMotion(host)
     if (animate) fieldClock += delta
     draw(animate)
-    if (animate) raf = requestAnimationFrame(tick)
+    if (animate) raf = window.requestAnimationFrame(tick)
   }
 
   const kick = () => {
     if (disposed || raf) return
-    raf = requestAnimationFrame(tick)
+    raf = window.requestAnimationFrame(tick)
   }
 
   const onPointerMove = (ev: PointerEvent) => {
@@ -489,7 +489,7 @@ export function bindFeelingPoolField(
   return {
     destroy() {
       disposed = true
-      if (raf) cancelAnimationFrame(raf)
+      if (raf) window.cancelAnimationFrame(raf)
       raf = 0
       ro?.disconnect()
       host.removeEventListener('pointermove', onPointerMove)

@@ -131,7 +131,7 @@ export class CoverController {
     const sourcePath = scalar(context.sourcePath).trim()
     if (!sourcePath) return
     const cache = this.plugin.app.metadataCache.getCache(sourcePath)
-    const frontmatter = cache?.frontmatter as Record<string, unknown> | undefined
+    const frontmatter = cache?.frontmatter
     if (!frontmatter) return
 
     const rawCover = firstDefined(frontmatter, COVER_KEYS)
@@ -144,7 +144,7 @@ export class CoverController {
       const previewSizer = preview?.querySelector('.markdown-preview-sizer')
       if (!previewSizer) {
         if (attempt < 20) {
-          requestAnimationFrame(() => place(attempt + 1))
+          window.requestAnimationFrame(() => place(attempt + 1))
         }
         return
       }
@@ -274,7 +274,7 @@ export class CoverController {
       const sizer = preview.querySelector('.markdown-preview-sizer')
       if (!sizer) return
       const cache = this.plugin.app.metadataCache.getCache(path)
-      const frontmatter = cache?.frontmatter as Record<string, unknown> | undefined
+      const frontmatter = cache?.frontmatter
       if (!frontmatter) return
       const rawCover = firstDefined(frontmatter, COVER_KEYS)
       const coverUrl = this.resolveCoverUrl(rawCover, path)

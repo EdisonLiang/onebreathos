@@ -26,7 +26,7 @@ const DEFAULT_DESK: ThemeDesk = 'stack'
 const DEFAULT_SKIN: ThemeSkin = 'default'
 
 /**
- * Applies appearance flags to document.body + FO leaves.
+ * Applies appearance flags to activeDocument.body + FO leaves.
  * Mirrors desk / paperLines / motionEffects / themeSkin wiring.
  *
  * Default skin = Freediving warm paper
@@ -88,7 +88,7 @@ export class ThemeController {
   }
 
   applyAll(): void {
-    const body = document.body
+    const body = activeDocument.body
     if (!body) return
 
     // FO chrome class always on; chrome-off gates Obsidian shell tint
@@ -151,7 +151,7 @@ export class ThemeController {
   }
 
   clear(): void {
-    const body = document.body
+    const body = activeDocument.body
     if (!body) return
     body.classList.remove(
       BODY_THEME_CLASS,

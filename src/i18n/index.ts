@@ -19,6 +19,9 @@ export function resolveObsidianLocale(lang?: string): FoLocale {
 }
 
 function safeGetLanguage(): string {
+  // getLanguage() 是 Obsidian 1.8.7 才有的 API；更老的版本上它根本不存在，
+  // 直接调用会抛 TypeError，所以先做特性检测再兜底。
+  if (typeof getLanguage !== 'function') return 'en'
   try {
     return getLanguage() || 'en'
   } catch {
@@ -56,7 +59,7 @@ export function t(
   const parts = path.split('.')
   let cur: unknown = pack
   for (const p of parts) {
-    if (cur && typeof cur === 'object' && p in (cur as object)) {
+    if (cur && typeof cur === 'object' && p in (cur)) {
       cur = (cur as Record<string, unknown>)[p]
     } else {
       return path

@@ -31,14 +31,14 @@ const outDir = join(ROOT, 'dist', `release-${version}`)
 const sources = [
   ['dist/main.js', 'main.js'],
   ['manifest.json', 'manifest.json'],
-  ['styles.css', 'styles.css'],
+  ['dist/styles.css', 'styles.css'],
 ]
 
 // 产物是不是比源码旧？
-// 只看**进 bundle 的东西**：src/ 与 esbuild 配置。
+// 只看**进 bundle 的东西**：src/ 与 esbuild 配置，以及 styles.css（构建时会拼进 dist）。
 // README / scripts/ 不进产物，改了它们不需要重建 —— 把它们算进来会误报。
 let newest = 0
-for (const f of ['src', 'esbuild.config.mjs']) {
+for (const f of ['src', 'esbuild.config.mjs', 'styles.css']) {
   const p = join(ROOT, f)
   if (!existsSync(p)) continue
   const walk = (d) => {
@@ -51,9 +51,15 @@ for (const f of ['src', 'esbuild.config.mjs']) {
   if (statSync(p).isDirectory()) walk(p)
   else newest = Math.max(newest, statSync(p).mtimeMs)
 }
-if (statSync(join(ROOT, 'dist/main.js')).mtimeMs < newest) {
-  console.error('✗ dist/main.js 比源码旧 —— 先跑 npm run build')
-  process.exit(1)
+for (const artifact of ['dist/main.js', 'dist/styles.css']) {
+  if (!existsSync(join(ROOT, artifact))) {
+    console.error(`✗ 缺少 ${artifact} —— 先跑 npm run build`)
+    process.exit(1)
+  }
+  if (statSync(join(ROOT, artifact)).mtimeMs < newest) {
+    console.error(`✗ ${artifact} 比源码旧 —— 先跑 npm run build`)
+    process.exit(1)
+  }
 }
 
 mkdirSync(outDir, { recursive: true })

@@ -152,8 +152,8 @@ function parseFrontmatter(raw: string): {
   for (const line of block.split('\n')) {
     const m = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/)
     if (!m) continue
-    const key = m[1]!
-    let val: unknown = m[2]!.trim()
+    const key = m[1]
+    let val: unknown = m[2].trim()
     if (val === '[]' || val === 'null') val = val === 'null' ? null : []
     else if (
       typeof val === 'string' &&
@@ -210,7 +210,7 @@ ${titleLine}${excerptBlock}${note.body.trim()}\n`
 function titleFromBody(body: string, fmTitle?: string): string {
   if (fmTitle) return fmTitle
   const m = body.match(/^#\s+(.+)$/m)
-  if (m) return m[1]!.trim().slice(0, 120)
+  if (m) return m[1].trim().slice(0, 120)
   const first = body
     .split('\n')
     .map((l) => l.trim())
@@ -231,9 +231,9 @@ function extractExcerpt(body: string): { excerpt: string | null; rest: string } 
   const lines = body.split('\n')
   const quotes: string[] = []
   let i = 0
-  while (i < lines.length && (lines[i]!.startsWith('>') || lines[i]!.trim() === '')) {
-    if (lines[i]!.startsWith('>')) {
-      quotes.push(lines[i]!.replace(/^>\s?/, ''))
+  while (i < lines.length && (lines[i].startsWith('>') || lines[i].trim() === '')) {
+    if (lines[i].startsWith('>')) {
+      quotes.push(lines[i].replace(/^>\s?/, ''))
     }
     i++
   }
@@ -459,9 +459,7 @@ export function loadShelfExcerpts(
 ): NotebookShelfExcerpt[] {
   const file = app.vault.getAbstractFileByPath(shelfPath)
   if (!file || !('extension' in file)) return []
-  const meta = app.metadataCache.getFileCache(file as TFile)?.frontmatter as
-    | Record<string, unknown>
-    | undefined
+  const meta = app.metadataCache.getFileCache(file as TFile)?.frontmatter
   const raw = meta?.fo_annotations
   if (!Array.isArray(raw)) return []
   const out: NotebookShelfExcerpt[] = []

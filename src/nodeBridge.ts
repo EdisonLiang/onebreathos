@@ -6,7 +6,7 @@
  */
 export function nodeRequire(id: string): unknown {
   // Obsidian desktop exposes Node require in the Electron renderer / plugin sandbox.
-  const g = globalThis as unknown as {
+  const g = window as unknown as {
     require?: (id: string) => unknown
     electronRequire?: (id: string) => unknown
   }

@@ -241,7 +241,7 @@ else {
 
 /* ---------------------------------------------------------------- 产物就绪 */
 
-for (const f of ['dist/main.js', 'styles.css']) {
+for (const f of ['dist/main.js', 'dist/styles.css', 'styles.css']) {
   if (has(f)) ok(`产物就绪：${f}`)
   else fail(`缺产物 ${f}（先跑 npm run build）`)
 }
@@ -287,10 +287,11 @@ const scanTargets = [
   ...walkAll(join(ROOT, 'src')).filter((f) => f.endsWith('.ts')),
   ...walkAll(join(ROOT, 'scripts')).filter((f) => f.endsWith('.mjs')),
   join(ROOT, 'styles.css'),
+  join(ROOT, 'dist/styles.css'),
   join(ROOT, 'README.md'),
   join(ROOT, 'manifest.json'),
   join(ROOT, 'update-feed.json'),
-]
+].filter((f) => existsSync(f))
 
 let privacyHits = 0
 for (const p of privatePatterns) {

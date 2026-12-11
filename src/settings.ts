@@ -28,8 +28,8 @@ export function installSettingsNavChrome(plugin: FreedivingOsPlugin): void {
 
   const patch = () => {
     const modal =
-      document.querySelector('.modal.mod-settings') ||
-      document.querySelector('.vertical-tabs-container')
+      activeDocument.querySelector('.modal.mod-settings') ||
+      activeDocument.querySelector('.vertical-tabs-container')
     if (!modal) return
 
     const navItems = Array.from(
@@ -89,7 +89,7 @@ export function installSettingsNavChrome(plugin: FreedivingOsPlugin): void {
   const origOpen = setting.open.bind(setting)
   setting.open = (...args: unknown[]) => {
     const result = origOpen(...args)
-    requestAnimationFrame(patch)
+    window.requestAnimationFrame(patch)
     window.setTimeout(patch, 40)
     window.setTimeout(patch, 160)
     window.setTimeout(patch, 400)
@@ -101,7 +101,7 @@ export function installSettingsNavChrome(plugin: FreedivingOsPlugin): void {
   if (origTab) {
     setting.openTabById = (id: string) => {
       const result = origTab(id)
-      requestAnimationFrame(patch)
+      window.requestAnimationFrame(patch)
       window.setTimeout(patch, 40)
       return result
     }
@@ -131,7 +131,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
     containerEl.empty()
     containerEl.addClass('fo-plugin-settings-panel')
 
-    containerEl.createEl('h2', { text: t('brandFull') })
+    new Setting(containerEl).setName(t('brandFull')).setHeading()
     containerEl.createEl('p', {
       cls: 'setting-item-description',
       text: t('settingsBlurb'),
@@ -168,7 +168,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
       const tabs = Array.from(
         nav.querySelectorAll<HTMLButtonElement>('.fo-settings-page-tab'),
       )
-      const index = tabs.indexOf(document.activeElement as HTMLButtonElement)
+      const index = tabs.indexOf(activeDocument.activeElement as HTMLButtonElement)
       if (index < 0) return
       const map: Record<string, number> = {
         ArrowRight: index + 1,
@@ -415,6 +415,8 @@ export class FreedivingSettingTab extends PluginSettingTab {
 
     // Bound to Obsidian app language — no independent FO locale picker.
     const appLang = (() => {
+      // getLanguage() 需要 Obsidian 1.8.7+；旧版本上没有这个 API。
+      if (typeof getLanguage !== 'function') return getFoLocale()
       try {
         return getLanguage()
       } catch {

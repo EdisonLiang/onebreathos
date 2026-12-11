@@ -55,9 +55,7 @@ function yamlEscape(value: string): string {
 }
 
 function fm(file: TFile, app: App): Record<string, unknown> | undefined {
-  return app.metadataCache.getFileCache(file)?.frontmatter as
-    | Record<string, unknown>
-    | undefined
+  return app.metadataCache.getFileCache(file)?.frontmatter
 }
 
 /** 同一个文件只警告一次，避免刷屏。 */

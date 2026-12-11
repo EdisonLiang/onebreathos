@@ -14,7 +14,7 @@
 ## 仓库结构
 
 ```
-src/                  插件源码（40 个 .ts，约 26.6k 行）
+src/                  插件源码（44 个 .ts，约 27k 行）
   main.ts             插件入口：注册 View / SettingTab / 房间
   types.ts            数据契约（FoProject / FoSession / FoFeeling …）
   schema.ts           frontmatter 契约闸门：版本解析 + 读端过滤
@@ -25,25 +25,34 @@ src/                  插件源码（40 个 .ts，约 26.6k 行）
   bookshelfReader.ts  epubjs 阅读器 + 划线注释
   diveLog.ts          FIT / UDDF 解析 + 剖面图
   mcpRuntime.ts       stdio / SSE / HTTP 三种 transport 的 JSON-RPC
+  license.ts          授权状态机 + MCP 握手 + 写入口闸门
+  licenseUi.ts        授权面板（设置页与插件内设置弹窗共用）
+  dialogs.ts          通用确认框 / 输入框（不用 window.confirm、window.prompt）
+  svg.ts              SVG 字符串 → DOM 节点（不写 innerHTML）
 demo/                 puppeteer 截图脚本（开发用，不参与构建）
 scripts/
   install-to-vault.mjs  把构建产物装进 vault 的插件目录
   migrate-vault.mjs     vault 数据迁移（幂等，默认 dry-run）
-vendor/               第三方许可证（JSZip MIT / epub.js BSD-2）
-styles.css            手写样式（Obsidian 自动注入，不参与构建）
+vendor/               第三方许可证（JSZip MIT / epub.js BSD-2 / Leaflet BSD-2）
+styles.css            手写样式源文件；构建时与 leaflet.css 拼成 dist/styles.css
 ```
 
 ## 开发
 
 ```bash
 npm install
-npm run build          # → dist/main.js（先过 typecheck 门禁）
+npm run build          # → dist/main.js + dist/styles.css（先过 typecheck 门禁）
 npm run install:vault  # → 装进 vault 的 .obsidian/plugins/freediving-os/
 npm run ship           # build + install
 npm run dev            # esbuild watch
 npm run typecheck      # tsc --noEmit
 npm run verify         # = typecheck，作为门禁单独跑
 ```
+
+> **dist/styles.css 是拼出来的**：`leaflet.css`（第三方，BSD-2）+ 仓库根的 `styles.css`。
+> 插件不再运行时往 `<head>` 塞 `<style>` —— Obsidian 的插件规范不允许，
+> 社区目录的自动审核也会判 `no-forbidden-elements`。要改样式，改根目录那个
+> `styles.css`，别直接改 `dist/`。
 
 > **typecheck 现在是门禁**：`npm run build` 会先跑 `prebuild` → typecheck，
 > 有类型错就构建不出来。2026-12 起基线是 **0 个错误**（此前积压 20 个，
@@ -221,6 +230,19 @@ security find-generic-password -s <service> -a <account> -w   # 读回来验证
 - 服务端明确拒绝（401/403）→ 立刻降级，不等宽限期走完。
 - 网络不通、端点 5xx → **不降级**，宽限期内照常可用（这就是宽限的意义）。
 
+### 披露（社区目录要求逐条对应）
+
+Obsidian 的开发者政策规定：下面这几项只要存在，就必须在 README 里**写明**。
+
+| 项目 | 本插件的情况 |
+|---|---|
+| 需要账号才能用完整功能 | **是** —— 完整功能要用 DiveBuddy 账号的激活码；未激活是只读演示（见上） |
+| 需要付费才能用完整功能 | 本插件自身不收费、不设价格。激活码来自 DiveBuddy 服务，其订阅与获取方式以 DiveBuddy 的说明为准 |
+| 网络请求 | **是** —— 见「网络请求」章节：Open-Meteo / OpenStreetMap / unpkg，以及**你自己填**的 MCP 端点 |
+| 读写 vault 之外的文件 | **是** —— 激活码存系统钥匙串（Obsidian 自带钥匙串优先，macOS 钥匙串回落），密文不落在 vault 里 |
+| 客户端遥测 | **无** —— 不上报任何使用数据 |
+| 动态广告 / 混淆代码 | **无** —— 产物是未混淆的一手代码 |
+
 ### 状态机
 
 | 状态 | 含义 | 能不能写 |
@@ -352,8 +374,40 @@ git push origin <version>
 1. 用 Obsidian 账号登录
 2. 绑定 GitHub 账号（目录靠这个验证仓库归属）
 3. Add your plugin，填 `id` / `name` / `description` / `author` / `repo`
+4. 选付费档位：**Free / Optional payments / Paid**。Obsidian 自己不收款，
+   档位只是告诉用户「这插件要不要花钱、钱在哪花」。
+5. 提交后**自动审核**（2026-05 起的新目录：ESLint 扫描器 + 构建复现校验 + 安全评分卡，
+   几分钟出结果）。它会读**默认分支 HEAD** 的 `manifest.json` 和**该版本 tag 的 Release 资产**，
+   还会从源码重新构建一遍比对 —— 所以 **tag 必须和 manifest.version 完全一致**，
+   且 tag 指向的提交必须能复现出 Release 里那个 `main.js`。
 
 自动审核会给出待修项，改完发新版本 release 即可，不用重开 PR。
+
+#### 扫描器会查什么（用官方 eslint 规则集）
+
+审核用的就是 `eslint-plugin-obsidianmd` 的 recommended 配置，可以本地跑：
+
+```bash
+npm i -D eslint@9 @typescript-eslint/parser@8 @typescript-eslint/eslint-plugin@8 eslint-plugin-obsidianmd
+# eslint.config.mjs 用官方推荐写法，然后从工程根跑 eslint .
+```
+
+必须从**工程根**跑：它按文件名匹配 `package.json` / `manifest.json` / `LICENSE` 一起查，
+`eslint src` 只会扫源码，那些检查会静默失效。
+
+它盯得比较紧的几条（本项目已处理）：
+
+- `no-unsupported-api` —— 用了比 `minAppVersion` 更新的 API（`getLanguage` 要 1.8.7，
+  `Modal.setTitle` 要 1.5.1）。要么抬 `minAppVersion`，要么做特性检测。
+- `no-forbidden-elements` —— 不许自己创建 `<style>`（CSS 走 `styles.css`）。
+- `no-unsanitized/property` —— 不许写 `innerHTML`（SVG 用 `DOMParser` 解析）。
+- `no-static-styles-assignment` —— 固定值不许写行内样式，走 CSS 类。
+- `prefer-active-doc` / `prefer-window-timers` —— 用 `activeDocument` / `window.setTimeout`，
+  弹窗与分屏里才不出错。
+- `no-misused-promises` / `no-floating-promises` —— Promise 得 await 或标 `void`。
+
+剩下 200 来条是类型系统的（`no-base-to-string`、`no-unsafe-member-access` 等），
+不阻塞上架，但要改就是一次大重构，建议单独排期。
 
 ### 分发前要知道的
 

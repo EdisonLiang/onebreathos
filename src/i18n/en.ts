@@ -785,6 +785,7 @@ export const en = {
     startSpecial: 'Focused training',
     startLong: 'Long-term training',
     cancel: 'Cancel',
+    confirm: 'Confirm',
     create: 'Create',
     switchProject: 'Switch project',
     noProjects: 'No projects yet.',

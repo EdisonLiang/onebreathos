@@ -1,69 +1,18 @@
 /**
  * Bundled Leaflet for Obsidian — no CDN.
  * Imperative tile hardening beats Obsidian `img { max-width: 100% }`.
+ *
+ * Leaflet 的样式表不再运行时注入 <style>：Obsidian 的插件规范不允许插件自己
+ * 往 <head> 里塞样式（社区目录的自动审核会判 no-forbidden-elements）。现在改为
+ * 构建时把 leaflet.css 拼进插件自己的 styles.css（见 esbuild.config.mjs）。
  */
 import L from 'leaflet'
-import leafletCss from 'leaflet/dist/leaflet.css'
-
-const TILE_FIX = `
-/* OneBreath·OS Leaflet tile fix — must win over Obsidian img{max-width:100%} */
-.leaflet-container img.leaflet-tile,
-.leaflet-container .leaflet-tile,
-.leaflet-tile-pane img,
-.leaflet-tile-container img,
-img.leaflet-tile {
-  max-width: none !important;
-  max-height: none !important;
-  width: 256px !important;
-  height: 256px !important;
-  min-width: 256px !important;
-  min-height: 256px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: none !important;
-  box-sizing: content-box !important;
-}
-.fo-dive-location-map .leaflet-container {
-  position: absolute !important;
-  inset: 0 !important;
-  width: auto !important;
-  height: auto !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: none !important;
-  background: #dfe8df !important;
-}
-`
-
-let cssReady = false
-
-export function ensureLeafletCss(): void {
-  if (cssReady && document.querySelector('style[data-fo-leaflet-bundled]')) return
-  let el = document.querySelector(
-    'style[data-fo-leaflet-bundled]',
-  ) as HTMLStyleElement | null
-  if (!el) {
-    el = document.createElement('style')
-    el.setAttribute('data-fo-leaflet-bundled', '1')
-    document.head.appendChild(el)
-  }
-  // Append at end of head so we load after Obsidian/theme sheets
-  el.textContent = `${leafletCss}\n${TILE_FIX}`
-  document.head.appendChild(el)
-  cssReady = true
-}
 
 /** Force each tile img to 256×256 ignoring Obsidian max-width. */
 export function hardenTileImage(img: HTMLElement): void {
-  img.style.setProperty('max-width', 'none', 'important')
-  img.style.setProperty('max-height', 'none', 'important')
-  img.style.setProperty('width', '256px', 'important')
-  img.style.setProperty('height', '256px', 'important')
-  img.style.setProperty('min-width', '256px', 'important')
-  img.style.setProperty('min-height', '256px', 'important')
-  img.style.setProperty('padding', '0', 'important')
-  img.style.setProperty('margin', '0', 'important')
-  img.style.setProperty('border', '0', 'important')
+  // 样式写在 styles.css 的 .fo-leaflet-hardened-tile 里（带 !important，
+  // 顶得过 Obsidian 全局的 img{max-width:100%}）。
+  img.addClass('fo-leaflet-hardened-tile')
 }
 
 export function hardenAllTiles(root: ParentNode): void {
@@ -101,10 +50,9 @@ export function bindTileHardening(map: L.Map): () => void {
 }
 
 export function getLeaflet(): typeof L {
-  ensureLeafletCss()
   // Fix default marker icons when bundling (webpack/esbuild path issue)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  delete (L.Icon.Default.prototype as any)._getIconUrl
+  const proto = L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown }
+  delete proto._getIconUrl
   L.Icon.Default.mergeOptions({
     iconRetinaUrl:
       'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
@@ -113,5 +61,3 @@ export function getLeaflet(): typeof L {
   })
   return L
 }
-
-export { L }

@@ -25,7 +25,6 @@ import {
 } from './diveLog'
 import {
   bindTileHardening,
-  ensureLeafletCss,
   getLeaflet,
   hardenAllTiles,
   type FoLeafletMap,
@@ -1017,7 +1016,7 @@ function waitForMapBox(el: HTMLElement, tries = 60): Promise<void> {
         return
       }
       n += 1
-      requestAnimationFrame(tick)
+      window.requestAnimationFrame(tick)
     }
     tick()
   })
@@ -1078,12 +1077,7 @@ export class DiveLocationMapModal extends Modal {
     const map = this.map
     if (!map) return
     const host = map.getContainer()
-    host.style.position = 'absolute'
-    host.style.inset = '0'
-    host.style.width = 'auto'
-    host.style.height = 'auto'
-    host.style.margin = '0'
-    host.style.padding = '0'
+    // 尺寸/定位由 styles.css 的 .fo-dive-location-map .leaflet-container 负责
     try {
       map.invalidateSize({ animate: false, pan: false })
       hardenAllTiles(host)
@@ -1105,9 +1099,9 @@ export class DiveLocationMapModal extends Modal {
       const id = window.setTimeout(() => this.refreshMapSize(), ms)
       this.sizeTimers.push(id)
     }
-    requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
       this.refreshMapSize()
-      requestAnimationFrame(() => this.refreshMapSize())
+      window.requestAnimationFrame(() => this.refreshMapSize())
     })
   }
 
@@ -1120,7 +1114,7 @@ export class DiveLocationMapModal extends Modal {
     ;(window as unknown as { __foDiveMapModal?: DiveLocationMapModal }).__foDiveMapModal =
       this
     // Obsidian modal open animation — wait before measuring
-    modalEl.style.transform = 'none'
+    // 宽高/内边距由 styles.css 的 .fo-dive-location-map 负责
     contentEl.createEl('h2', { text: t('diveLogs.locationMapTitle') })
     contentEl.createEl('p', {
       cls: 'fo-lede',
@@ -1173,31 +1167,31 @@ export class DiveLocationMapModal extends Modal {
 
     void (async () => {
       try {
-        ensureLeafletCss()
         // Let Obsidian modal layout/animation settle
         await new Promise<void>((r) => window.setTimeout(() => r(), 120))
-        await new Promise<void>((r) => requestAnimationFrame(() => r()))
+        await new Promise<void>((r) => window.requestAnimationFrame(() => r()))
         const L = getLeaflet()
-        mapEl.style.width = '100%'
-        mapEl.style.padding = '0'
-        mapEl.style.boxSizing = 'border-box'
-        // Prefer a tall pane (~70vh / 420–520px); never leave a ribbon-height map
+        // 高度用 JS 兜底（视口高度受限时的下限），CSS 里的
+        // .fo-dive-location-map 规则负责最终呈现。
         const vh = window.innerHeight || 800
         const targetH = Math.max(
           420,
           Math.min(520, Math.round(vh * 0.7), Math.round(mapEl.getBoundingClientRect().height || 0) || 480),
         )
-        mapEl.style.minHeight = `${Math.max(420, targetH)}px`
-        mapEl.style.height = `${targetH}px`
+        mapEl.setCssProps({
+          'min-height': `${Math.max(420, targetH)}px`,
+          height: `${targetH}px`,
+        })
         await waitForMapBox(mapEl)
-        await new Promise<void>((r) => requestAnimationFrame(() => r()))
+        await new Promise<void>((r) => window.requestAnimationFrame(() => r()))
         if (mapEl.clientWidth < 120) {
-          mapEl.style.width = `${Math.max(480, modalEl.clientWidth - 24)}px`
+          mapEl.setCssProps({
+            width: `${Math.max(480, modalEl.clientWidth - 24)}px`,
+          })
           await waitForMapBox(mapEl)
         }
         if (mapEl.clientHeight < 400) {
-          mapEl.style.minHeight = '420px'
-          mapEl.style.height = '480px'
+          // 最小高度由 styles.css 的 .fo-dive-location-map（min-height: 420px）保证
           await waitForMapBox(mapEl)
         }
         const zoom = this.dive.lat != null ? 11 : 5

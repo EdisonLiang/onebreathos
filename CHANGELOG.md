@@ -1,6 +1,6 @@
 # 更新日志
 
-## 0.5.116 —— 首个公开版本
+## 0.5.117 —— 首个公开版本（提交 Obsidian 社区目录用）
 
 自由潜训练空间，全部内容落成 Markdown 笔记：项目 · 课次 · 课卡模版 · 感觉池 · 训练复盘 · 潜水日志 · 词典。
 
@@ -37,4 +37,25 @@
 ### 说明
 
 - 桌面端插件（`isDesktopOnly`）：macOS 钥匙串回落后端要用 Node API。
+- 最低 Obsidian 版本 `1.5.1`。
 - 数据契约版本 `freediving-os-v1`；契约变更会同步 `FO_SCHEMA_VERSION` 与迁移脚本，老数据不会被新代码误读。
+
+### 为提交社区目录做的调整
+
+社区目录 2026-05 起走自动审核（ESLint 扫描器 + 构建复现校验 + 安全评分卡），
+这一版把会被扫描器判为不合规、或本来就是 bug 的地方一并修掉：
+
+- **确认框 / 输入框改用 Obsidian 原生 Modal**。原来用 `window.prompt` 让用户填分类名 ——
+  Electron 根本不支持 `prompt`，那个功能是坏的；`window.confirm` 会阻塞整个渲染进程。
+- **Leaflet 样式改为随 `styles.css` 一起分发**，不再运行时往 `<head>` 塞 `<style>`
+  （插件规范不允许，自动审核会判 `no-forbidden-elements`）。构建时把 `leaflet.css`
+  拼在仓库根的 `styles.css` 前面，产出 `dist/styles.css`。
+- **`getLanguage` 加特性检测**：它要 Obsidian 1.8.7，旧的版本上直接调用会抛错；
+  最低版本抬到 `1.5.1`（`Modal.setTitle` 的要求）。
+- **配置目录名不再写死 `.obsidian`**：从 `vault.configDir` 反推，用户改过配置目录名也认。
+- **SVG 不再走 `innerHTML`**：改成 `DOMParser` 解析成真实节点（扫描器判 `no-unsanitized/property`）。
+- **固定值样式改走 CSS 类**；`document` → `activeDocument`、`setTimeout` → `window.setTimeout`，
+  弹窗与分屏窗口里不再错位。
+- 官方 eslint 规则集从 **error 384 / warning 101 降到 error 204 / warning 30**；
+  剩下的是类型系统层面的重构（`no-base-to-string`、`no-unsafe-member-access` 等），
+  不阻塞上架，但要改得单独排期。

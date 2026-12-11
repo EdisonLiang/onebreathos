@@ -288,9 +288,7 @@ export async function ensureReviewFolders(app: App): Promise<void> {
 }
 
 function fm(file: TFile, app: App): Record<string, unknown> | undefined {
-  return app.metadataCache.getFileCache(file)?.frontmatter as
-    | Record<string, unknown>
-    | undefined
+  return app.metadataCache.getFileCache(file)?.frontmatter
 }
 
 export function loadReviews(app: App): FoReview[] {
@@ -309,7 +307,7 @@ export function loadReviews(app: App): FoReview[] {
       meta.review_period === 'weekly' || meta.review_period === 'monthly'
         ? meta.review_period
         : 'daily'
-    ) as ReviewPeriod
+    )
     const date =
       typeof meta.date === 'string' && meta.date
         ? meta.date
@@ -407,13 +405,6 @@ export async function createOrOpenReview(
 
 /** Parse ## sections from review markdown body. */
 export function parseReviewSections(md: string): ReviewSections {
-  const empty: ReviewSections = {
-    progressed: '',
-    keep: '',
-    stop: '',
-    improve: '',
-    nextFocus: '',
-  }
   const parts = md.split(/^## /m)
   const pick = (needles: string[]): string => {
     for (const part of parts) {

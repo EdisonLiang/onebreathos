@@ -47,7 +47,7 @@ const zipOut = join(outDir, zipName)
 const files = [
   ['dist/main.js', 'main.js'],
   ['manifest.json', 'manifest.json'],
-  ['styles.css', 'styles.css'],
+  ['dist/styles.css', 'styles.css'],
 ]
 
 for (const [from] of files) {

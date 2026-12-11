@@ -31,7 +31,7 @@ export async function extractEpubCoverToVault(
     await book.ready
     const coverUrl = await book.coverUrl()
     if (!coverUrl) {
-      await book.destroy()
+      book.destroy()
       return null
     }
     const res = await fetch(coverUrl)

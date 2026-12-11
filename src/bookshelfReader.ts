@@ -11,6 +11,7 @@ import type { Book, NavItem, Rendition } from 'epubjs'
 import JSZip from 'jszip'
 import type FreedivingOsPlugin from './main'
 import { t } from './i18n'
+import { confirmFo } from './dialogs'
 import { createFeelingNote } from './notes'
 import { licenseGate } from './license'
 import { newId } from './paths'
@@ -265,9 +266,7 @@ async function loadReaderPayload(
   const file = plugin.app.vault.getAbstractFileByPath(notePath)
   if (!(file instanceof TFile)) return null
   const raw = await plugin.app.vault.read(file)
-  const meta = plugin.app.metadataCache.getFileCache(file)?.frontmatter as
-    | Record<string, unknown>
-    | undefined
+  const meta = plugin.app.metadataCache.getFileCache(file)?.frontmatter
   const title =
     (typeof meta?.title === 'string' && meta.title) || file.basename
   const format =
@@ -342,7 +341,7 @@ function flattenToc(items: NavItem[], depth = 0): { label: string; href: string;
 
 function resolveTheme(theme: PaperTheme): Exclude<PaperTheme, 'auto'> {
   if (theme !== 'auto') return theme
-  return document.body.classList.contains('theme-dark') ? 'night' : 'soft'
+  return activeDocument.body.classList.contains('theme-dark') ? 'night' : 'soft'
 }
 
 export class BookshelfReaderView extends ItemView {
@@ -427,7 +426,7 @@ export class BookshelfReaderView extends ItemView {
       if (state.title) this.title = state.title
       await this.loadAndRender()
     }
-    return super.setState(state as never, result as never)
+    return super.setState(state, result as never)
   }
 
   async onOpen() {
@@ -583,7 +582,6 @@ export class BookshelfReaderView extends ItemView {
   private applyTypoToRendition() {
     if (!this.rendition) return
     const paper = resolveTheme(this.prefs.theme)
-    const { bg, fg } = PAPER[paper]
     for (const name of ['paper', 'soft', 'night'] as const) {
       const p = PAPER[name]
       this.rendition.themes.register(`fo-${name}`, {
@@ -821,14 +819,13 @@ export class BookshelfReaderView extends ItemView {
         )?.manager?.views?._views || []
       for (const v of views) {
         const pane = v.pane?.element || v.element?.querySelector?.(':scope > svg')
-        if (pane instanceof HTMLElement || (pane as SVGElement | null)) {
+        if (pane) {
+          // HTMLElement 与 SVGElement 都支持 addClass，不用再判类型。
           const el = pane as HTMLElement
-          el.style.zIndex = '2'
-          // none on root; underline groups re-enable for hover
-          el.style.pointerEvents = 'none'
+          el.addClass('fo-reader-pane')
         }
         const iframe = v.element?.querySelector?.('iframe') as HTMLElement | null
-        if (iframe) iframe.style.position = iframe.style.position || 'relative'
+        if (iframe) iframe.setCssProps({ position: iframe.style.position || 'relative' })
       }
     } catch {
       /* ignore */
@@ -851,14 +848,11 @@ export class BookshelfReaderView extends ItemView {
           const el = g as SVGElement & { foTipBound?: boolean }
           if (el.foTipBound) return
           el.foTipBound = true
-          el.style.pointerEvents = 'auto'
           el.querySelectorAll('rect').forEach((rect) => {
             rect.setAttribute('fill', 'transparent')
-            ;(rect as SVGElement).style.pointerEvents = 'all'
           })
-          el.querySelectorAll('line').forEach((line) => {
-            ;(line as SVGElement).style.pointerEvents = 'stroke'
-          })
+          /* 命中区域（group / rect / line 的 pointer-events）交给
+             .fo-reader-pane 的 CSS 规则处理。 */
           const show = (ev: Event) => {
             const id = el.getAttribute('data-id') || ''
             const cfi = el.getAttribute('data-epubcfi') || ''
@@ -929,8 +923,6 @@ export class BookshelfReaderView extends ItemView {
     tip.removeClass('is-hidden')
     const stageBox = stage.getBoundingClientRect()
     const pad = 10
-    tip.style.left = '0px'
-    tip.style.top = '0px'
     // measure then place near cursor inside stage
     const tw = tip.offsetWidth || 220
     const th = tip.offsetHeight || 80
@@ -970,17 +962,19 @@ export class BookshelfReaderView extends ItemView {
     if (left < 8) left = 8
     if (top + mh > stageBox.height - 8) top = Math.max(8, stageBox.height - mh - 8)
     if (top < 8) top = 8
-    menu.style.left = `${Math.round(left)}px`
-    menu.style.top = `${Math.round(top)}px`
-    menu.style.bottom = 'auto'
-    menu.style.right = 'auto'
-    menu.style.transform = 'none'
+    menu.setCssProps({
+      left: `${Math.round(left)}px`,
+      top: `${Math.round(top)}px`,
+      // 自定义属性不算静态样式：底边与位移交给 CSS 变量覆盖。
+      '--fo-selmenu-bottom': 'auto',
+      '--fo-selmenu-transform': 'none',
+    })
   }
 
   private showSelectionBar() {
     if (!this.selectionBar || !this.pending) return
     this.selectionBar.removeClass('is-hidden')
-    requestAnimationFrame(() => this.positionSelectionMenu())
+    window.requestAnimationFrame(() => this.positionSelectionMenu())
   }
 
   private hideSelectionBar() {
@@ -1520,7 +1514,7 @@ export class BookshelfReaderView extends ItemView {
         ann.kind === 'note'
           ? t('bookshelf.readerDeleteNoteConfirm')
           : t('bookshelf.readerDeleteHighlightConfirm')
-      if (!window.confirm(label)) return false
+      if (!(await confirmFo(this.app, label))) return false
     }
     this.hideUnderlineTip()
     this.annotations = this.annotations.filter((a) => a.id !== id)
@@ -1554,7 +1548,7 @@ export class BookshelfReaderView extends ItemView {
     if (!s) return ''
     // Keep only the balanced epubcfi(...) token (drops trailing corruption like "x").
     const m = s.match(/^epubcfi\(.*\)/)
-    if (m) return m[0]!
+    if (m) return m[0]
     return s
   }
 
@@ -1656,18 +1650,11 @@ export class BookshelfReaderView extends ItemView {
         if (el) {
           const html = el as HTMLElement
           html.classList.add('fo-jump-flash')
-          // Pale yellow only — no border/outline (inline !important beats EPUB CSS).
+          // Pale yellow only — no border/outline. 具体样式由注入到 EPUB 文档里的
+          // .fo-jump-flash 规则负责（带 !important，压得住 EPUB 自带样式）。
           if (html.dataset.foJumpBg == null) {
             html.dataset.foJumpBg = html.style.background || ''
           }
-          html.style.setProperty(
-            'background',
-            'rgba(255, 243, 176, 0.9)',
-            'important',
-          )
-          html.style.setProperty('outline', 'none', 'important')
-          html.style.setProperty('box-shadow', 'none', 'important')
-          html.style.setProperty('border', 'none', 'important')
           try {
             html.scrollIntoView({
               block: 'center',
@@ -1771,7 +1758,7 @@ export class BookshelfReaderView extends ItemView {
       seen.add(candidate)
       try {
         await this.withTimeout(
-          this.rendition.display(candidate) as Promise<unknown>,
+          this.rendition.display(candidate),
           8000,
           'jump',
         )
@@ -2049,7 +2036,7 @@ export class BookshelfReaderView extends ItemView {
 
     try {
       await this.withTimeout(
-        rendition.started as Promise<unknown>,
+        rendition.started,
         6000,
         'started',
       )
@@ -2087,7 +2074,7 @@ export class BookshelfReaderView extends ItemView {
     // (it may still be empty before the first section displays).
     if (manager?.container) {
       viewer.querySelectorAll('.epub-container').forEach((el) => {
-        if (el !== manager!.container) el.remove()
+        if (el !== manager.container) el.remove()
       })
     }
     if (this.book !== book || this.rendition !== rendition) return
@@ -2123,7 +2110,7 @@ export class BookshelfReaderView extends ItemView {
           (c) =>
             href &&
             (href.includes(c.href) ||
-              c.href.includes(href.split('#')[0]!)),
+              c.href.includes(href.split('#')[0])),
         )?.label ||
         href ||
         t('bookshelf.readerChapter')
@@ -2158,7 +2145,7 @@ export class BookshelfReaderView extends ItemView {
 
     const displayTarget = async (target?: string) => {
       await this.withTimeout(
-        rendition.display(target) as Promise<unknown>,
+        rendition.display(target),
         10000,
         target ? 'display-target' : 'display',
       )
@@ -2215,7 +2202,7 @@ export class BookshelfReaderView extends ItemView {
     const bindScrollProgress = () => {
       const container = (epubManager(rendition)?.container ||
         viewer.querySelector('.epub-container:not(:empty)') ||
-        viewer.querySelector('.epub-container')) as HTMLElement | null
+        viewer.querySelector('.epub-container'))
       if (
         !container ||
         (container as HTMLElement & { foProgBound?: boolean }).foProgBound
@@ -2674,7 +2661,7 @@ export class BookshelfReaderView extends ItemView {
     this.mountNoteDialog(stage)
     this.mountInspirationDialog(stage)
 
-    this.registerDomEvent(document, 'pointerdown', (e) => {
+    this.registerDomEvent(activeDocument, 'pointerdown', (e) => {
       if (this.noteDialog?.open || this.inspDialog?.open) return
       if (!this.selectionBar || this.selectionBar.hasClass('is-hidden')) return
       if (this.selectionBar.contains(e.target as Node)) return
@@ -2780,7 +2767,7 @@ export class BookshelfReaderView extends ItemView {
         this.notePath,
         this,
       )
-      requestAnimationFrame(() => this.updateScrollProgress())
+      window.requestAnimationFrame(() => this.updateScrollProgress())
     }
   }
 }

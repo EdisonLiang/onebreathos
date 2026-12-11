@@ -269,22 +269,22 @@ function asCache(raw: unknown): SuiboQaCache | null {
   const items: SuiboQaItem[] = o.items
     .map((it, i) => {
       if (!it || typeof it !== 'object') return null
-      const q = String((it as SuiboQaItem).question || '').trim()
+      const q = String((it).question || '').trim()
       if (!q) return null
       const id =
-        String((it as SuiboQaItem).id || '').trim() ||
+        String((it).id || '').trim() ||
         `sq-${String(i + 1).padStart(3, '0')}`
-      const knowledgeId = String((it as SuiboQaItem).knowledgeId || '').trim()
+      const knowledgeId = String((it).knowledgeId || '').trim()
       return {
         id,
         spine:
-          String((it as SuiboQaItem).spine || '').trim() ||
+          String((it).spine || '').trim() ||
           spineLabel(q, i),
         question: q,
-        answer: String((it as SuiboQaItem).answer || ''),
-        source: String((it as SuiboQaItem).source || ''),
+        answer: String((it).answer || ''),
+        source: String((it).source || ''),
         knowledgeId: knowledgeId || undefined,
-        answeredAt: (it as SuiboQaItem).answeredAt,
+        answeredAt: (it).answeredAt,
       }
     })
     .filter(Boolean) as SuiboQaItem[]
@@ -462,7 +462,7 @@ export function drawSuiboQa(
     ? items.filter((t) => t.id !== excludeId)
     : items.slice()
   if (!pool.length) return null
-  return pool[Math.floor(Math.random() * pool.length)]!
+  return pool[Math.floor(Math.random() * pool.length)]
 }
 
 type KbDoc = {
@@ -651,7 +651,7 @@ export async function syncSuiboQaFromKb(
     const sections = text.split(/^#{1,3}\s+/m).slice(1)
     if (sections.length >= Math.min(2, batch.length)) {
       for (let s = 0; s < batch.length; s++) {
-        const doc = batch[s]!
+        const doc = batch[s]
         const section = sections[s] || ''
         const qs = parseQuestionLines(section).slice(0, 3)
         for (const q of qs) {
@@ -674,7 +674,7 @@ export async function syncSuiboQaFromKb(
       // Flat list — distribute 3 per doc in order
       const qs = parseQuestionLines(text)
       for (let s = 0; s < batch.length; s++) {
-        const doc = batch[s]!
+        const doc = batch[s]
         const slice = qs.slice(s * 3, s * 3 + 3)
         for (const q of slice) {
           seq += 1
@@ -696,7 +696,7 @@ export async function syncSuiboQaFromKb(
       questions: generated.length,
     })
     // gentle pacing for rate limits
-    await new Promise((r) => setTimeout(r, 400))
+    await new Promise((r) => window.setTimeout(r, 400))
   }
 
   const prior = plugin.suiboQa.items || []

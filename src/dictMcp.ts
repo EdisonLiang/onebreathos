@@ -4,7 +4,6 @@ import { FOLDERS, sanitizeFileName } from './paths'
 import { licenseGate } from './license'
 import {
   DICT_ENTRIES,
-  type DictCategory,
   type DictEntry,
 } from './resourcesRoom'
 
@@ -203,7 +202,7 @@ function staticNodes(): WikiNode[] {
 function sanitize(s: string): string {
   return String(s || '')
     .replace(/Bearer\s+[A-Za-z0-9_\-./+=]+/gi, 'Bearer ***')
-    .replace(/mcp_[A-Za-z0-9_\-]+/g, 'mcp_***')
+    .replace(/mcp_[A-Za-z0-9_-]+/g, 'mcp_***')
 }
 
 function parseJsonish(text: string): unknown {
@@ -290,8 +289,8 @@ export function nodeCategoryId(n: WikiNode): string {
 
 export function nodeCategoryLabel(n: WikiNode): string {
   const path = n.categoryPath
-  if (path && path.length >= 2) return path[1]!
-  if (path && path.length === 1) return path[0]!
+  if (path && path.length >= 2) return path[1]
+  if (path && path.length === 1) return path[0]
   return n.menuId
 }
 
@@ -458,7 +457,7 @@ function nodeToEntry(n: WikiNode): DictEntry {
     id: n.id,
     title: n.title,
     en: n.slug.toUpperCase().slice(0, 42),
-    category: (cat as DictCategory) || group,
+    category: (cat) || group,
     tags: ['wiki', 'DiveBuddy', ...pathTags],
     scene: group,
     body: n.body || n.summary,
@@ -575,7 +574,7 @@ async function applyPageCacheToCatalog(
 ): Promise<void> {
   const idx = plugin.dictCatalog.nodes.findIndex((n) => n.id === nodeId)
   if (idx < 0) return
-  const prev = plugin.dictCatalog.nodes[idx]!
+  const prev = plugin.dictCatalog.nodes[idx]
   plugin.dictCatalog.nodes[idx] = {
     ...prev,
     title: page.title || prev.title,
@@ -1052,7 +1051,7 @@ export function parseWikiPage(text: string): {
   // Keep [[slug|label]] for inline wiki links; strip other XML tags.
   const body = contentRaw
     .replace(/<\/?(?:wiki_page|metadata|relationships|sources|source|summary|content|body|markdown|text|article|links_to|linked_from|link|type|aliases|knowledge_base_id)(?:\s[^>]*)?>/gi, '')
-    .replace(/<\/?[^>\[]+>/g, '')
+    .replace(/<[^>[]+>/g, '')
     .replace(/\s+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
@@ -1066,7 +1065,7 @@ export function parseWikiPage(text: string): {
   )
   const sourceIds = [
     ...(text.matchAll(/<source\b[^>]*knowledge_id="([^"]+)"/gi) || []),
-  ].map((m) => m[1]!)
+  ].map((m) => m[1])
   const sources: WikiRef[] = sourceIds.map((id) => {
     const fromBack = linkedFrom.find(
       (r) =>
@@ -1102,7 +1101,7 @@ function parseWikiRelList(blob: string): WikiRef[] {
     /\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\](?:\s*\(([^)]*)\))?/g
   let m: RegExpExecArray | null
   while ((m = re.exec(blob))) {
-    const slug = m[1]!.trim()
+    const slug = m[1].trim()
     if (!slug) continue
     const paren = (m[3] || '').trim()
     const label = (m[2] || '').trim()
@@ -1134,7 +1133,7 @@ export function parseInlineWikiLinks(body: string): WikiRef[] {
   const re = /\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\]/g
   let m: RegExpExecArray | null
   while ((m = re.exec(body))) {
-    const slug = m[1]!.trim()
+    const slug = m[1].trim()
     if (!slug) continue
     out.push({
       slug,
@@ -1291,9 +1290,9 @@ function buildConceptSubcatTree(g: WikiIndexGroup): {
     if (!slug) continue
     let path = normalizeCategoryPath(p)
     if (!path.length) path = ['未分类']
-    const groupId = path[0]!
+    const groupId = path[0]
     const categoryId =
-      path.length >= 2 ? `${path[0]}::${path[1]}` : path[0]!
+      path.length >= 2 ? `${path[0]}::${path[1]}` : path[0]
     const id = `mcp:wiki:${slug}`
     if (nodeIds.has(id)) continue
     nodeIds.add(id)
@@ -1413,7 +1412,7 @@ async function fetchWikiIndexUncapped(
       groupItems(concept).length < (concept.total || 0) &&
       concept.next_cursor != null
         ? concept
-        : pending[0]!
+        : pending[0]
     const cursorVal = String(lead.next_cursor)
     const keysToTry: Array<(typeof cursorKeys)[number]> = cursorKey
       ? [cursorKey]
@@ -1475,7 +1474,7 @@ function parseWikiSearchPages(text: string): HarvestedWikiPage[] {
   for (const block of blocks) {
     const link = block.match(/<link>\[\[([^|\]]+)(?:\|([^\]]*))?\]\]/i)
     if (!link) continue
-    const slug = link[1]!.trim()
+    const slug = link[1].trim()
     if (!slug.startsWith('concept/')) continue
     const title = (link[2] || slug).trim()
     const summary = (
@@ -1511,12 +1510,12 @@ async function harvestConceptPagesViaSearch(
     }
     const now = Date.now()
     if (now < cooldownUntil) {
-      await new Promise((r) => setTimeout(r, cooldownUntil - now))
+      await new Promise((r) => window.setTimeout(r, cooldownUntil - now))
     }
     let text = await call('wiki_search', args)
     if (/rate limit/i.test(text)) {
       cooldownUntil = Date.now() + 15000
-      await new Promise((r) => setTimeout(r, 15000))
+      await new Promise((r) => window.setTimeout(r, 15000))
       text = await call('wiki_search', args)
       if (/rate limit/i.test(text)) return []
     }
@@ -1671,64 +1670,6 @@ function parseWikiIndexFromGroups(groups: WikiIndexGroup[]): {
   return { menus, nodes }
 }
 
-function parseWikiIndexTree(text: string): {
-  menus: WikiMenu[]
-  nodes: Omit<WikiNode, 'body' | 'updatedAt'>[]
-} {
-  const json = parseJsonish(text) as {
-    pages?: WikiIndexItem[]
-    groups?: WikiIndexGroup[]
-  } | null
-
-  if (Array.isArray(json?.groups)) {
-    return parseWikiIndexFromGroups(json!.groups!)
-  }
-
-  const menus: WikiMenu[] = []
-  const nodes: Omit<WikiNode, 'body' | 'updatedAt'>[] = []
-  const nodeIds = new Set<string>()
-
-  if (Array.isArray(json?.pages)) {
-    for (const p of json!.pages!) {
-      const slug = (p.slug || p.title || '').trim()
-      if (!slug) continue
-      const mid = wikiTypeKey(p.type || 'concept')
-      const id = `mcp:wiki:${slug}`
-      if (nodeIds.has(id)) continue
-      nodeIds.add(id)
-      const path = normalizeCategoryPath(p)
-      if (!menus.some((m) => m.id === (path[0] || mid))) {
-        menus.push({
-          id: path[0] || mid,
-          title: path[0] || wikiMenuTitle(mid),
-        })
-      }
-      nodes.push({
-        id,
-        menuId: path[0] || mid,
-        categoryId: path.length >= 2 ? `${path[0]}::${path[1]}` : path[0],
-        categoryPath: path.length ? path : undefined,
-        slug,
-        title: p.title || slug,
-        summary: (p.summary || '').slice(0, 200),
-        knowledgeId: undefined,
-      })
-    }
-  }
-
-  if (hasConceptSubcatTaxonomy(nodes as WikiNode[])) {
-    return buildConceptSubcatTree({
-      type: 'concept',
-      items: nodes.map((n) => ({
-        slug: n.slug,
-        title: n.title,
-        summary: n.summary,
-        category_path: n.categoryPath,
-      })),
-    })
-  }
-  return { menus, nodes }
-}
 
 async function buildTreeFromDocuments(
   plugin: FreedivingOsPlugin,
@@ -2063,7 +2004,7 @@ async function patchNodeBody(
 ): Promise<void> {
   const idx = plugin.dictCatalog.nodes.findIndex((n) => n.id === nodeId)
   if (idx < 0) return
-  const prev = plugin.dictCatalog.nodes[idx]!
+  const prev = plugin.dictCatalog.nodes[idx]
   const plainPreview = patch.body
     .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
     .replace(/\[\[([^\]]+)\]\]/g, '$1')

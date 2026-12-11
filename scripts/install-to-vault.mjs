@@ -20,7 +20,7 @@ mkdirSync(dir, { recursive: true })
 
 const files = [
   ['dist/main.js', 'main.js'],
-  ['styles.css', 'styles.css'],
+  ['dist/styles.css', 'styles.css'],
   ['manifest.json', 'manifest.json'],
   ['update-feed.json', 'update-feed.json'],
 ]

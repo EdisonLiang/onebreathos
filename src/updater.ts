@@ -130,7 +130,7 @@ export class FoUpdater {
     const run = () => {
       void this.check({ silentCurrent: true, showNotice: true }).catch(() => {})
     }
-    this.plugin.registerInterval(window.setTimeout(run, 2500) as unknown as number)
+    this.plugin.registerInterval(window.setTimeout(run, 2500))
   }
 
   async check(opts?: {
@@ -198,7 +198,7 @@ export class FoUpdater {
       return null
     }
     this.hideNotice()
-    const doc = document
+    const doc = activeDocument
     const message = doc.createDocumentFragment()
     const text = doc.createElement('span')
     text.className = 'fo-update-notice__text'

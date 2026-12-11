@@ -84,9 +84,16 @@ function nodeRequire(id: string): unknown {
 function pluginAbsDir(plugin: FreedivingOsPlugin): string | null {
   const adapter = plugin.app.vault.adapter
   if (!(adapter instanceof FileSystemAdapter)) return null
-  const base = adapter.getBasePath()
-  const dir = plugin.manifest.dir || `.obsidian/plugins/${plugin.manifest.id}`
-  return `${base}/${dir}`.replace(/\\/g, '/')
+  // 配置目录可能被用户改名 —— 用 vault.configDir 拼插件目录，绝不写死 .obsidian
+  const configDir = plugin.app.vault.configDir
+    .replace(/\\/g, '/')
+    .replace(/\/+$/, '')
+  const dir = plugin.manifest.dir
+  if (dir && dir.includes('/')) {
+    const base = adapter.getBasePath().replace(/\\/g, '/').replace(/\/+$/, '')
+    return `${base}/${dir}`
+  }
+  return `${configDir}/plugins/${plugin.manifest.id}`
 }
 
 /** Resolve {{plugin}} token in command/args/url to plugin absolute dir. */
@@ -207,24 +214,24 @@ class StdioSession extends McpTransportSession {
     const id = this.allocId()
     const req: JsonRpcReq = { jsonrpc: '2.0', id, method, params }
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const timer = window.setTimeout(() => {
         this.pending.delete(id)
         reject(new Error(`timeout: ${method}`))
       }, 20000)
       this.pending.set(id, {
         resolve: (v) => {
-          clearTimeout(timer)
+          window.clearTimeout(timer)
           resolve(v)
         },
         reject: (e) => {
-          clearTimeout(timer)
+          window.clearTimeout(timer)
           reject(e)
         },
       })
       try {
         this.child!.stdin.write(JSON.stringify(req) + '\n')
       } catch (e) {
-        clearTimeout(timer)
+        window.clearTimeout(timer)
         this.pending.delete(id)
         reject(e instanceof Error ? e : new Error(String(e)))
       }
@@ -349,7 +356,7 @@ class HttpSession extends McpTransportSession {
 function sanitizeErrText(s: string): string {
   return String(s || '')
     .replace(/Bearer\s+[A-Za-z0-9_\-./+=]+/gi, 'Bearer ***')
-    .replace(/mcp_[A-Za-z0-9_\-]+/g, 'mcp_***')
+    .replace(/mcp_[A-Za-z0-9_-]+/g, 'mcp_***')
 }
 
 /**
@@ -388,7 +395,7 @@ class SseSession extends McpTransportSession {
     let endpointWait: EndpointWaiter | null = null
     const endpointPromise = new Promise<string>((resolve, reject) => {
       endpointWait = { resolve, reject }
-      setTimeout(() => reject(new Error('SSE endpoint timeout')), 12000)
+      window.setTimeout(() => reject(new Error('SSE endpoint timeout')), 12000)
     })
 
     this.readerDone = (async () => {
@@ -451,17 +458,17 @@ class SseSession extends McpTransportSession {
     const id = this.allocId()
     const body: JsonRpcReq = { jsonrpc: '2.0', id, method, params }
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const timer = window.setTimeout(() => {
         this.pending.delete(id)
         reject(new Error(`timeout: ${method}`))
       }, 20000)
       this.pending.set(id, {
         resolve: (v) => {
-          clearTimeout(timer)
+          window.clearTimeout(timer)
           resolve(v)
         },
         reject: (e) => {
-          clearTimeout(timer)
+          window.clearTimeout(timer)
           reject(e)
         },
       })
@@ -488,7 +495,7 @@ class SseSession extends McpTransportSession {
           }
         }
         if (res.status >= 400) {
-          clearTimeout(timer)
+          window.clearTimeout(timer)
           this.pending.delete(id)
           reject(new Error(`SSE POST ${res.status}`))
         }

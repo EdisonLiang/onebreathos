@@ -126,7 +126,7 @@ const defaultHttpProbe: LicenseHttpProbe = async ({
 export function sanitizeLicenseText(s: string): string {
   return String(s || '')
     .replace(/Bearer\s+[A-Za-z0-9_\-./+=]+/gi, 'Bearer ***')
-    .replace(/mcp_[A-Za-z0-9_\-]+/g, 'mcp_***')
+    .replace(/mcp_[A-Za-z0-9_-]+/g, 'mcp_***')
     .slice(0, 180)
 }
 
@@ -137,7 +137,7 @@ function tryJson(raw: string): Record<string, unknown> | null {
       return Array.isArray(parsed)
         ? ({
             batch: parsed,
-          } as unknown as Record<string, unknown>)
+          })
         : (parsed as Record<string, unknown>)
     }
   } catch {
@@ -610,7 +610,7 @@ export class FoLicense {
     const now = Date.now()
     if (now - this.noticeAt < 3000) return
     this.noticeAt = now
-    const doc = document
+    const doc = activeDocument
     const msg = doc.createDocumentFragment()
     msg.append(
       doc.createTextNode(t('license.lockedNotice', { action })),
@@ -847,11 +847,11 @@ export class FoLicense {
       void this.maybeRevalidate()
     }
     this.plugin.registerInterval(
-      window.setInterval(tick, LICENSE_RECHECK_MS) as unknown as number,
+      window.setInterval(tick, LICENSE_RECHECK_MS),
     )
     // 启动后先跑一次（等几秒，别跟 Obsidian 启动抢网络）。
     this.plugin.registerInterval(
-      window.setTimeout(tick, 5000) as unknown as number,
+      window.setTimeout(tick, 5000),
     )
   }
 
