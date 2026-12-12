@@ -281,6 +281,8 @@ export const en = {
     qaSyncProgress: 'Syncing {done}/{total} docs · {n} questions cached',
     qaSynced: 'Cached {n} questions across {docs} documents',
     qaSyncFail: 'Sync failed: {err}',
+    qaSyncUnauthorized:
+      'Not authorized · no usable activation code on this device — activate again in Settings → OneBreath·OS → License',
     todayWord: 'Word of the day',
     dictCatalogue: 'Resource index',
     catalogueTitle: 'Resource index',
@@ -359,6 +361,7 @@ export const en = {
     dictSyncing: 'Syncing dictionary from DiveBuddy…',
     dictSynced: 'Synced {n} entries to local cache',
     dictSyncFail: 'Sync failed · still using cache/seed',
+    dictSyncUnauthorized: 'Not authorized · no usable activation code on this device',
     wikiMenusAria: 'Wiki directory menus',
     wikiNodesAria: 'Category drawers',
     wikiNodesEmpty: 'No dictionary categories yet. Tap “Sync wiki” to pull.',

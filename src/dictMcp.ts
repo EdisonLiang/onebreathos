@@ -2,6 +2,7 @@ import type { App, TFile } from 'obsidian'
 import type FreedivingOsPlugin from './main'
 import { FOLDERS, sanitizeFileName } from './paths'
 import { licenseGate } from './license'
+import { isUnauthorizedError } from './authErrors'
 import {
   DICT_ENTRIES,
   type DictEntry,
@@ -151,6 +152,8 @@ export type DictCatalogState = {
   source: DictSourceKind
   status: 'idle' | 'loading' | 'ready' | 'error'
   error: string | null
+  /** 上次失败是不是「没授权」——界面据此显示「未授权」而不是技术细节 */
+  errorKind?: 'unauthorized' | 'other'
   kbId: string | null
   kbName: string | null
   menus: WikiMenu[]
@@ -767,11 +770,15 @@ async function runEnsureDictCatalog(
     return applyCache(plugin, tree, 'mcp')
   } catch (e) {
     const msg = sanitize(e instanceof Error ? e.message : String(e))
+    const kind: 'unauthorized' | 'other' = isUnauthorizedError(e)
+      ? 'unauthorized'
+      : 'other'
     // Prefer existing cache over static on sync failure
     const cached = await readWikiTreeCache(plugin.app)
     if (cached?.nodes?.length) {
       const st = applyCache(plugin, cached, 'cache')
       st.error = msg
+      st.errorKind = kind
       plugin.dictCatalog = st
       return st
     }
@@ -779,6 +786,7 @@ async function runEnsureDictCatalog(
       ...emptyDictCatalog(),
       status: 'error',
       error: msg,
+      errorKind: kind,
       source: 'static',
     }
     return plugin.dictCatalog

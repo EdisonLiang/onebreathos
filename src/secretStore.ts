@@ -12,6 +12,7 @@
  * 两种引用都要能读：老配置里的 `keychain://` 不会因为升级就失效。
  */
 import type { App } from 'obsidian'
+import { SecretUnavailableError } from './authErrors'
 import {
   formatKeychainRef,
   isKeychainRef,
@@ -161,7 +162,10 @@ export function resolveHeaderSecrets(
       }
       const value = readObsidianSecret(app, ref.id)
       if (!value) {
-        throw new Error(
+        // 读不到 = 这台设备上没有授权（激活码只落本机）——
+        // 界面要显示「未授权」，不是这句技术细节。
+        throw new SecretUnavailableError(
+          k,
           `请求头 ${k}：Obsidian 钥匙串里没有「${ref.id}」这一项（设置 → 钥匙串 里查看）`,
         )
       }
@@ -171,7 +175,18 @@ export function resolveHeaderSecrets(
       if (!ref) {
         throw new Error(`请求头 ${k} 的钥匙串引用格式不对：${v}`)
       }
-      out[k] = withAuthScheme(k, readKeychainItem(ref.service, ref.account))
+      try {
+        out[k] = withAuthScheme(k, readKeychainItem(ref.service, ref.account))
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e)
+        // 「没有这一项」= 这台设备上确实没有授权；
+        // 「钥匙串被锁 / 拒绝访问」是临时的访问问题 —— 那是另一回事，
+        // 别混成「未授权」，否则用户会去重新激活，而钥匙一解锁就好了。
+        if (/没有这一项/.test(msg)) {
+          throw new SecretUnavailableError(k, msg)
+        }
+        throw e
+      }
     } else {
       // 明文值：同样在后台补认证方案（裸 token 的 Authorization 头才发得出去）
       out[k] = withAuthScheme(k, v)

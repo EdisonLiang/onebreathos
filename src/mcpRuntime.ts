@@ -1,6 +1,7 @@
 import { FileSystemAdapter, requestUrl } from 'obsidian'
 import type FreedivingOsPlugin from './main'
 import type { McpServerConfig, McpTransport } from './types'
+import { McpAuthError } from './authErrors'
 import { resolveHeaderSecrets } from './secretStore'
 import { nodeRequire as nodeRequireBridge } from './nodeBridge'
 
@@ -308,7 +309,12 @@ class HttpSession extends McpTransportSession {
     const text = (res.text || '').trim()
     if (res.status >= 400) {
       // Never echo Authorization / bearer material from bodies
-      throw new Error(`HTTP ${res.status}: ${sanitizeErrText(text.slice(0, 180))}`)
+      const detail = sanitizeErrText(text.slice(0, 180))
+      // 401/403 = 服务端说凭证不对 —— 界面要显示「未授权」
+      if (res.status === 401 || res.status === 403) {
+        throw new McpAuthError(res.status, detail)
+      }
+      throw new Error(`HTTP ${res.status}: ${detail}`)
     }
     // SSE-style body: pick last data: JSON line
     if (text.includes('data:')) {
@@ -386,6 +392,9 @@ class SseSession extends McpTransportSession {
       signal: this.abort.signal,
     })
     if (!res.ok || !res.body) {
+      if (res.status === 401 || res.status === 403) {
+        throw new McpAuthError(res.status, 'SSE open failed')
+      }
       throw new Error(`SSE open failed: HTTP ${res.status}`)
     }
 
@@ -497,6 +506,10 @@ class SseSession extends McpTransportSession {
         if (res.status >= 400) {
           window.clearTimeout(timer)
           this.pending.delete(id)
+          if (res.status === 401 || res.status === 403) {
+            reject(new McpAuthError(res.status, 'SSE POST'))
+            return
+          }
           reject(new Error(`SSE POST ${res.status}`))
         }
       }, reject)

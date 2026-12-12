@@ -165,6 +165,7 @@ import {
   type SidebarTab,
 } from './types'
 import { licenseAllowsRoom } from './license'
+import { isUnauthorizedError } from './authErrors'
 
 Chart.register(
   LineController,
@@ -4603,6 +4604,8 @@ export class FreedivingMainView extends ItemView {
               ? t('resources.dictSynced', {
                   n: String(this.plugin.dictCatalog.nodes.length),
                 })
+              : this.plugin.dictCatalog.errorKind === 'unauthorized'
+              ? t('resources.dictSyncUnauthorized')
               : t('resources.dictSyncFail'),
           )
           this.refreshResourcesInPlace()
@@ -6126,10 +6129,14 @@ export class FreedivingMainView extends ItemView {
         }
         return cache
       } catch (e) {
+        // 没授权（激活码不在这台设备上 / 服务端拒绝）——
+        // 显示「未授权」，别把钥匙串那句技术细节甩给用户。
         new Notice(
-          t('resources.qaSyncFail', {
-            err: e instanceof Error ? e.message : String(e),
-          }),
+          isUnauthorizedError(e)
+            ? t('resources.qaSyncUnauthorized')
+            : t('resources.qaSyncFail', {
+                err: e instanceof Error ? e.message : String(e),
+              }),
         )
         throw e
       } finally {

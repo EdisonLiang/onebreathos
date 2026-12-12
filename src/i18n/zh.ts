@@ -279,6 +279,8 @@ export const zh: FoMessages = {
     qaSyncProgress: '同步中 {done}/{total} 篇 · 已缓存 {n} 题',
     qaSynced: '已缓存 {n} 题（覆盖 {docs} 篇文献）',
     qaSyncFail: '同步失败：{err}',
+    qaSyncUnauthorized:
+      '未授权 · 这台设备上没有可用的激活码 —— 请到「设置 → 一息·OS → 授权」重新激活',
     todayWord: '今日荐词',
     dictCatalogue: '资料目录',
     catalogueTitle: '资料目录',
@@ -355,6 +357,7 @@ export const zh: FoMessages = {
     dictSyncing: '正在从 DiveBuddy 同步词典…',
     dictSynced: '已同步 {n} 个词条到本地缓存',
     dictSyncFail: '同步失败 · 仍用本地缓存/种子',
+    dictSyncUnauthorized: '未授权 · 这台设备上没有可用的激活码',
     wikiMenusAria: 'Wiki 目录菜单',
     wikiNodesAria: '分类抽屉',
     wikiNodesEmpty: '词典暂无分类。可点「同步 wiki」拉取。',
