@@ -145,6 +145,33 @@ if (/\beval\s*\(/.test(srcText) || /new\s+Function\s*\(/.test(srcText))
 else ok('没有 eval / new Function')
 
 /* ------------------------------------------------------------------ */
+/* 产物侧的动态代码 / script 注入检查                                  */
+/*                                                                     */
+/* 上面那条只查 src/。第三方依赖会带进 src/ 之外的东西，所以还要查    */
+/* **构建产物**：社区目录的扫描器是静态的，看见 createElement("script") */
+/* 就判 **CODE OBFUSCATION: Error**（错误会挡住提交，警告不会）。     */
+/*                                                                     */
+/* 我们靠 scripts/patch-vendor.mjs 把那几处可证明不可达的死代码删掉    */
+/* —— 见那里的说明。这道闸门是为了防止将来升级依赖时它悄悄回来。      */
+/* ------------------------------------------------------------------ */
+if (has('dist/main.js')) {
+  const bundle = read('dist/main.js')
+  const scriptEls = (bundle.match(/createElement\(\s*["'`]script["'`]/g) || []).length
+  const dynCode = (bundle.match(/new\s+Function\s*\(/g) || []).length
+  const evals = (bundle.match(/\beval\s*\(/g) || []).length
+  if (scriptEls === 0) ok('产物里没有 createElement("script")（社区目录 CODE OBFUSCATION 闸门）')
+  else
+    fail(
+      `产物里有 ${scriptEls} 处 createElement("script") —— 会被社区目录判成 CODE OBFUSCATION: Error。` +
+        `多半是依赖升级带进来的，查 scripts/patch-vendor.mjs。`,
+    )
+  if (dynCode === 0 && evals === 0) ok('产物里没有 eval / new Function')
+  else fail(`产物里有 ${dynCode} 处 new Function / ${evals} 处 eval —— 社区目录禁止动态代码执行`)
+} else {
+  warn('dist/main.js 不存在，跳过产物侧检查（先 npm run build）')
+}
+
+/* ------------------------------------------------------------------ */
 /* 外联域名盘点 —— 提交社区目录时要披露「插件跟哪些服务器通信」        */
 /* ------------------------------------------------------------------ */
 const domains = new Set()

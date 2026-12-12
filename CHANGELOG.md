@@ -1,5 +1,56 @@
 # 更新日志
 
+## 0.5.119 —— 面向社区目录的一版：去掉产物里的动态代码，README 改英文
+
+功能与数据格式**没有变化**。这一版是为了让插件能进 Obsidian 社区目录。
+
+### 自动审核判 CODE OBFUSCATION: Error —— 那是**会挡住提交**的一档
+
+社区目录的扫描器是**静态**的：它看见产物里有 `createElement("script")` 就判
+**CODE OBFUSCATION: Error**（警告不挡提交，错误挡）。我们产物里有 12 处，
+全部来自第三方依赖里**可证明不可达**的死代码：
+
+| 来源 | 为什么不可达 |
+|---|---|
+| jszip 内联的两个 polyfill（asap 变体 + setimmediate）里的 IE 6–8 回落分支 | Chromium / Electron 里 `process`、`postMessage`、`MessageChannel` 至少有一个在，这条分支永远不会被选中 |
+| 同上，`new Function("" + callback)` | 只在回调**不是函数**时触发，jszip 传的一律是函数 |
+| epub.js `Contents.addScript()` | epub.js 自己从头到尾没调用过它 |
+| epub.js `Rendition.injectScript()` | 只在 `settings.script` 被设了才注册 hook；我们 `renderTo()` 只传 `allowScriptedContent: false`、**不传 `script`** |
+
+处理办法是**在构建期把死代码删掉**（`scripts/patch-vendor.mjs`），不是改行为。
+每一处替换都带断言：命中数不是 1 就让构建失败 —— 依赖升级导致片段变了，
+必须重新核对，不允许放宽断言蒙混过去。
+
+产物里现在 `createElement("script")` **0 处**、`new Function` **0 处**、`eval(` **0 处**。
+
+### 顺带：产物小了 367 KB
+
+- jszip 之前被打进去**两份**（我们的 `import 'jszip'` 走 browser 字段落到
+  `dist/jszip.min.js`，epub.js 的 `import 'jszip/dist/jszip'` 落到 `dist/jszip.js`），
+  现在两条路径统一到 `dist/jszip.min.js`。
+- localforage 只有 epub.js 的 `Book.store()` 会用，而我们从不设 `settings.store` ——
+  换成 `vendor/stubs/localforage-stub.js`。
+- `main.js`：2 964 963 → 2 597 420 字节（−12.4%）。
+
+### README 改成英文
+
+社区目录以英文为主，扫描器会判「README 里没有英文」。现在：
+
+- `README.md` —— **英文**，面向目录读者：功能、安装、激活与可选付费、
+  数据不出库、外联域名清单、第三方署名、许可证。
+- `README.zh-CN.md` —— 原中文版**原样保留**（仓库结构、钥匙串后端、
+  授权状态机、vault 迁移、PDF 抽取那些细节都在这里）。
+
+顺带补齐目录要求的披露：需要账号、需要网络、读写 vault 之外的文件、
+无遥测、无广告、代码未混淆；以及各第三方库的版本与许可证
+（`vendor/licenses/` 补了 chart.js / fit-file-parser / xmldom 三份）。
+
+### 新增一道发布闸门
+
+`npm run preflight` 现在会检查**构建产物**（不只是 `src/`）里有没有
+`createElement("script")` / `eval` / `new Function` —— 防止将来升级依赖时
+它悄悄回来。
+
 ## 0.5.118 —— 授权页收口成唯一一页 + 激活即生成 DiveBuddy MCP 条目
 
 授权流程收口：用户只填一个激活码，剩下的插件自己办。

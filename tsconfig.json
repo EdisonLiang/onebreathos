@@ -14,5 +14,5 @@
     "strictNullChecks": true,
     "lib": ["DOM", "DOM.Iterable", "ES2020"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "vendor/**/*.js"]
 }
