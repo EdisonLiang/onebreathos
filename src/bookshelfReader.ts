@@ -10,10 +10,10 @@ import ePub from 'epubjs'
 import type { Book, NavItem, Rendition } from 'epubjs'
 import JSZip from 'jszip'
 import type FreedivingOsPlugin from './main'
-import { t } from './i18n'
+import { roomLabel, t } from './i18n'
 import { confirmFo } from './dialogs'
 import { createFeelingNote } from './notes'
-import { licenseGate } from './license'
+import { licenseAllowsRoom, licenseGate } from './license'
 import { newId } from './paths'
 
 export const VIEW_TYPE_FO_READER = 'freediving-os-reader'
@@ -542,6 +542,13 @@ export class BookshelfReaderView extends ItemView {
   }
 
   private async loadAndRender() {
+    // 阅读器属于「周期工具」那一组 —— 未激活时不开。
+    // Obsidian 会在重启后恢复上一个 leaf，这条路也要拦。
+    if (!licenseAllowsRoom('bookshelf')) {
+      new Notice(t('license.lockedNotice', { action: roomLabel('bookshelf') }))
+      this.leaf.detach()
+      return
+    }
     const payload = await loadReaderPayload(this.plugin, this.notePath)
     if (!payload) {
       new Notice(t('bookshelf.readerMissing'))

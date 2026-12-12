@@ -309,6 +309,11 @@ export const ROOM_DEFS: {
   nav: RoomNav
   /** Kept for older call sites that meant「当前项目工具」 */
   current?: boolean
+  /**
+   * 要激活码才能用 —— 「周期工具」这一组（本地书架 / 笔记本 / 锦囊）。
+   * 未激活时：入口不显示，openRoom 也进不去。
+   */
+  licenseGated?: boolean
   label: string
   hint: string
 }[] = [
@@ -322,10 +327,20 @@ export const ROOM_DEFS: {
   { id: 'ability', section: 'daily', nav: 'both', current: true, label: '能力画像', hint: '技巧 · 考核 · 进度' },
   { id: 'review', section: 'daily', nav: 'current', current: true, label: '训练复盘', hint: '日 / 周 / 月 · 潜水日志' },
   // `logs` room removed from sidebar — dive logs nest under 训练复盘 (review tab).
-  { id: 'bookshelf', section: 'tools', nav: 'overview', label: '本地书架', hint: '阅读 · 笔记' },
-  { id: 'notebook', section: 'tools', nav: 'overview', label: '笔记本', hint: '笔记 · 分类 · 检索' },
-  { id: 'resources', section: 'tools', nav: 'overview', label: '锦囊', hint: '词典 · 随波' },
+  { id: 'bookshelf', section: 'tools', nav: 'overview', licenseGated: true, label: '本地书架', hint: '阅读 · 笔记' },
+  { id: 'notebook', section: 'tools', nav: 'overview', licenseGated: true, label: '笔记本', hint: '笔记 · 分类 · 检索' },
+  { id: 'resources', section: 'tools', nav: 'overview', licenseGated: true, label: '锦囊', hint: '词典 · 随波' },
 ]
+
+/**
+ * 这个房间是不是「周期工具」那一组（要激活码才能用）。
+ *
+ * 判据写在 ROOM_DEFS 上 —— 以后往「周期工具」里加东西，
+ * 记得一并标 `licenseGated: true`，否则它会漏出未激活用户的视野。
+ */
+export function roomNeedsLicense(room: Room): boolean {
+  return ROOM_DEFS.find((r) => r.id === room)?.licenseGated === true
+}
 
 export function roomInNav(
   room: (typeof ROOM_DEFS)[number],

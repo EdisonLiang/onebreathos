@@ -62,7 +62,12 @@ import {
   type Room,
 } from './types'
 import { FoUpdater } from './updater'
-import { FoLicense, internalWrite, licenseGate } from './license'
+import {
+  FoLicense,
+  internalWrite,
+  licenseAllowsRoom,
+  licenseGate,
+} from './license'
 import { McpRuntime } from './mcpRuntime'
 import {
   BookshelfReaderView,
@@ -207,6 +212,11 @@ export default class FreedivingOsPlugin extends Plugin {
     // 授权：读回记录算出状态，之后每 24h 静默复验一次。
     this.license.hydrate()
     this.license.scheduleAutoCheck()
+    // 上次停在「周期工具」那一组，而现在没激活 —— 落回总看板，别开天窗。
+    if (!licenseAllowsRoom(this.data.room)) {
+      this.data.room = 'home'
+      void this.saveSettings()
+    }
 
     this.addCommand({
       id: 'check-updates',
@@ -304,6 +314,11 @@ export default class FreedivingOsPlugin extends Plugin {
 
   /** Open in-app warm-paper reader for a local-shelf note. */
   async openBookshelfReader(notePath: string) {
+    // 阅读器属于「周期工具」那一组 —— 未激活时不开。
+    if (!licenseAllowsRoom('bookshelf')) {
+      licenseGate('openTools')
+      return
+    }
     await openBookshelfReader(this, notePath)
   }
 
@@ -469,6 +484,12 @@ export default class FreedivingOsPlugin extends Plugin {
   }
 
   async openRoom(room: Room) {
+    // 「周期工具」那一组（本地书架 / 笔记本 / 锦囊）要激活码 ——
+    // 未激活时入口不显示，这里也不让进。
+    if (!licenseAllowsRoom(room)) {
+      licenseGate('openTools')
+      return
+    }
     // Legacy / deep-link: standalone 潜水日志 → 训练复盘 · 潜水日志 tab
     if (room === 'logs') {
       this.data.room = 'review'

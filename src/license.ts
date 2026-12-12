@@ -31,7 +31,8 @@ import {
   writeSecret,
   type SecretSlot,
 } from './secretStore'
-import type { FoLicenseRecord } from './types'
+import type { FoLicenseRecord, Room } from './types'
+import { roomNeedsLicense } from './types'
 
 /** 离线宽限：验证成功后仍可离线使用 30 天。 */
 export const LICENSE_GRACE_MS = 30 * 24 * 60 * 60 * 1000
@@ -481,6 +482,7 @@ const ACTION_LABEL_KEYS = {
   saveAnnotations: 'license.actions.saveAnnotations',
   cacheDict: 'license.actions.cacheDict',
   cacheQa: 'license.actions.cacheQa',
+  openTools: 'license.actions.openTools',
 } as const
 
 /** 会被闸门拦住的动作。 */
@@ -508,6 +510,23 @@ export function licenseGate(
 ): boolean {
   if (!currentLicense) return true
   return currentLicense.requireAction(t(ACTION_LABEL_KEYS[action]), opts)
+}
+
+/**
+ * 这个房间现在能不能进。
+ *
+ * 「周期工具」那一组（本地书架 / 笔记本 / 锦囊）要激活码：
+ * - 本地书架 / 笔记本的写操作本来就靠写闸门拦；
+ * - 锦囊（词典 · 随波）走 MCP，那个 `Authorization` 就是激活码 ——
+ *   没激活码根本连不上。
+ *
+ * 所以未激活时这一组**既不显示入口，也不让进**（`openRoom` 会拦）。
+ * 其余房间不设限 —— 未激活是只读演示，不是残废版。
+ */
+export function licenseAllowsRoom(room: Room): boolean {
+  if (!roomNeedsLicense(room)) return true
+  if (!currentLicense) return true
+  return currentLicense.isActive()
 }
 
 /* ------------------------------------------------------------------ */
@@ -823,6 +842,8 @@ export class FoLicense {
     this.syncMcpEntry(url, keyRef, token)
     await this.plugin.saveSettings()
     this.setStatus(this.statusFor(record))
+    // 授权状态变了 → 侧边栏 / 总览页要重画（「周期工具」那一组这时才出现）。
+    this.plugin.rerenderOs()
     return result
   }
 
@@ -874,6 +895,8 @@ export class FoLicense {
       this.plugin.data.license = next
       await this.plugin.saveSettings()
       this.setStatus(this.statusFor(next))
+      // 被拒 → 「周期工具」那一组要收回去，重画一次。
+      this.plugin.rerenderOs()
       if (!opts?.silent) new Notice(result.message)
       return result
     }

@@ -592,6 +592,7 @@ export const zh: FoMessages = {
     badgeUnlicensed: '未激活',
     openHint: '打不开设置窗口 —— 请从 Obsidian 设置里找到「一息·OS」',
     actions: {
+      openTools: '打开周期工具',
       newTemplate: '新建课卡模板',
       newProject: '新建训练项目',
       newSession: '新建课次',

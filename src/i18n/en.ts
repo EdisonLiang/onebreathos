@@ -604,6 +604,7 @@ export const en = {
     openHint:
       'Could not open the settings window — find “OneBreath·OS” in Obsidian settings',
     actions: {
+      openTools: 'Open the cycle tools',
       newTemplate: 'Create a lesson-card template',
       newProject: 'Create a training project',
       newSession: 'Create a session',

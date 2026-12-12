@@ -164,6 +164,7 @@ import {
   type Room,
   type SidebarTab,
 } from './types'
+import { licenseAllowsRoom } from './license'
 
 Chart.register(
   LineController,
@@ -388,19 +389,23 @@ export class FreedivingSidebarView extends ItemView {
     )) {
       this.roomButton(daily, room.id, roomLabel(room.id), room.hint)
     }
-    body.createEl('h3', {
-      cls: 'fo-nav-heading',
-      text: t('sections.tools'),
-      attr: { 'data-fo-overview-tools-heading': '1' },
-    })
-    const tools = body.createDiv({
-      cls: 'fo-room-nav',
-      attr: { 'data-fo-overview-tools': '1' },
-    })
-    for (const room of ROOM_DEFS.filter(
+    // 「周期工具」这一组要激活码 —— 未激活时整组不出现（连标题也不摆）。
+    const toolsRooms = ROOM_DEFS.filter(
       (r) => r.section === 'tools' && roomInNav(r, 'overview'),
-    )) {
-      this.roomButton(tools, room.id, roomLabel(room.id), room.hint)
+    ).filter((r) => licenseAllowsRoom(r.id))
+    if (toolsRooms.length) {
+      body.createEl('h3', {
+        cls: 'fo-nav-heading',
+        text: t('sections.tools'),
+        attr: { 'data-fo-overview-tools-heading': '1' },
+      })
+      const tools = body.createDiv({
+        cls: 'fo-room-nav',
+        attr: { 'data-fo-overview-tools': '1' },
+      })
+      for (const room of toolsRooms) {
+        this.roomButton(tools, room.id, roomLabel(room.id), room.hint)
+      }
     }
   }
 
@@ -548,18 +553,40 @@ export class FreedivingSidebarView extends ItemView {
   private renderFiles(body: HTMLElement) {
     body.createEl('h3', { cls: 'fo-nav-heading', text: t('sections.folders') })
     const list = body.createDiv({ cls: 'fo-file-list' })
-    const entries: { label: string; path: string; icon: string }[] = [
+    const entries: {
+      label: string
+      path: string
+      icon: string
+      /** 属于「周期工具」那一组 —— 未激活时这一行不摆 */
+      room?: 'bookshelf' | 'notebook' | 'resources'
+    }[] = [
       { label: FOLDERS.projects, path: FOLDERS.projects, icon: 'folder' },
       { label: FOLDERS.abilityRoot, path: FOLDERS.abilityRoot, icon: 'folder' },
       { label: FOLDERS.templates, path: FOLDERS.templates, icon: 'folder' },
       { label: FOLDERS.feelings, path: FOLDERS.feelings, icon: 'folder' },
       { label: '50-能力画像.md', path: '50-能力画像.md', icon: 'file-text' },
-      { label: FOLDERS.resources, path: FOLDERS.resources, icon: 'folder' },
-      { label: FOLDERS.bookshelf, path: FOLDERS.bookshelf, icon: 'folder' },
-      { label: FOLDERS.notebook, path: FOLDERS.notebook, icon: 'folder' },
+      {
+        label: FOLDERS.resources,
+        path: FOLDERS.resources,
+        icon: 'folder',
+        room: 'resources',
+      },
+      {
+        label: FOLDERS.bookshelf,
+        path: FOLDERS.bookshelf,
+        icon: 'folder',
+        room: 'bookshelf',
+      },
+      {
+        label: FOLDERS.notebook,
+        path: FOLDERS.notebook,
+        icon: 'folder',
+        room: 'notebook',
+      },
       { label: FOLDERS.generated, path: FOLDERS.generated, icon: 'folder' },
     ]
     for (const e of entries) {
+      if (e.room && !licenseAllowsRoom(e.room)) continue
       const row = list.createEl('button', {
         cls: 'fo-tree-item',
         attr: { type: 'button' },
@@ -1025,7 +1052,13 @@ export class FreedivingMainView extends ItemView {
     root.addClass('fo-native-main')
 
     const main = root.createDiv({ cls: 'fo-main' })
-    const room = this.plugin.data.room
+    let room = this.plugin.data.room
+    // 停在「周期工具」那一组、而授权已经没了（宽限过了 / 被拒）—— 落回总看板。
+    if (!licenseAllowsRoom(room)) {
+      room = 'home'
+      this.plugin.data.room = 'home'
+      void this.plugin.saveSettings()
+    }
     switch (room) {
       case 'home':
         this.renderHome(main)
@@ -1069,112 +1102,13 @@ export class FreedivingMainView extends ItemView {
     this.mountPaper(root)
   }
 
-  private renderHome(main: HTMLElement) {
-    const project = this.plugin.getActiveProject()
-    const session = this.plugin.getActiveSession()
-    const sessions = this.plugin.visibleSessions()
-    const cap = this.plugin.capability
-    const { body, toolbar } = openPage(main, {
-      room: 'home',
-      eyebrow: roomLabel('home'),
-      title: '训练空间地图',
-      lede: project
-        ? `当前项目「${project.title}」· ${project.project_type}`
-        : '先创建或切换训练项目，再布置课卡。',
-      stats: [
-        { value: String(sessions.length), label: '课次' },
-        { value: `${cap.completeness}%`, label: '能力' },
-        {
-          value: project ? project.project_type.replace('AIDA', 'A') : '—',
-          label: '类型',
-        },
-      ],
-      withToolbar: true,
-    })
-
-    /* Shortcut strip — 总览: no desk / cabin / review */
-    if (toolbar) {
-      const strip = ROOM_DEFS.filter(
-        (r) =>
-          roomInNav(r, 'overview') &&
-          r.id !== 'home' &&
-          (r.section === 'daily' || r.section === 'tools'),
-      ).map((r) => ({
-        label: roomLabel(r.id),
-        room: r.id,
-        icon: ROOM_ICONS[r.id],
-      }))
-      for (const item of strip) {
-        const btn = toolbar.createEl('button', {
-          cls: 'fo-page-tool',
-          attr: { type: 'button', 'data-fo-home-tool': item.room },
-        })
-        const ic = btn.createSpan({ cls: 'fo-page-tool-icon' })
-        setIcon(ic, item.icon)
-        btn.createSpan({ text: item.label })
-        btn.addEventListener('click', () => this.plugin.openRoom(item.room))
-      }
-    }
-
-    /* 训练周期 — aggregate ALL projects */
-    const cyclesSec = openSection(body, {
-      no: '01',
-      title: t('overview.cyclesTitle'),
-      id: 'fo-home-cycles',
-    })
-    const cycles = cyclesSec.body
-    cycles.addClass('fo-overview-cycles')
-    cycles.setAttr('data-fo-overview-cycles', '1')
-    cycles.createEl('p', { cls: 'fo-lede', text: t('overview.cyclesLede') })
-    const projects = this.plugin.projects.filter((p) => p.status !== 'archived')
-    if (!projects.length) {
-      cycles.createDiv({ cls: 'fo-empty', text: t('overview.cyclesEmpty') })
-    } else {
-      const list = cycles.createDiv({ cls: 'fo-overview-cycle-list' })
-      for (const p of projects) {
-        const sess = this.plugin.sessions.filter((s) => s.project_id === p.id)
-        const dates = sess.map((s) => s.date).filter(Boolean).sort()
-        const row = list.createDiv({
-          cls:
-            'fo-overview-cycle-row' +
-            (p.id === project?.id ? ' is-active' : ''),
-          attr: { 'data-fo-cycle-project': p.id },
-        })
-        row.createDiv({
-          cls: 'fo-overview-cycle-thumb',
-          text: p.project_type.replace('AIDA', 'A').slice(0, 3),
-        })
-        const copy = row.createDiv({ cls: 'fo-overview-cycle-copy' })
-        copy.createDiv({ cls: 'fo-overview-cycle-title', text: p.title })
-        copy.createDiv({
-          cls: 'fo-overview-cycle-meta',
-          text: [
-            p.project_type,
-            t('overview.cycleSessions', { n: sess.length }),
-            dates.length
-              ? t('overview.cycleSpan', {
-                  from: dates[0],
-                  to: dates[dates.length - 1],
-                })
-              : t('project.noSessions'),
-          ].join(' · '),
-        })
-        const open = row.createEl('button', {
-          cls: 'fo-btn fo-btn-ghost',
-          text: t('overview.cycleOpen'),
-          attr: { type: 'button' },
-        })
-        open.addEventListener('click', async () => {
-          this.plugin.data.activeProjectId = p.id
-          this.plugin.data.activeSessionId = sess[0]?.id ?? null
-          this.plugin.data.sidebarTab = 'current'
-          await this.plugin.saveSettings()
-          this.plugin.openRoom('desk')
-        })
-      }
-    }
-
-    /* 本地书架 + 锦囊 — overview library strip */
+  /**
+   * 总览页的「本地书架 + 锦囊」那一块。
+   *
+   * 单独拎出来是因为它整个要激活码 —— 未激活时调用方直接不渲染，
+   * 连这一节的标题（02）都不摆。
+   */
+  private renderLibraryStrip(body: HTMLElement) {
     const shelfNotes = loadBookshelfNotes(this.app)
     const librarySec = openSection(body, {
       no: '02',
@@ -1255,10 +1189,124 @@ export class FreedivingMainView extends ItemView {
         e.stopPropagation()
         openRes()
       })
+  }
+
+  private renderHome(main: HTMLElement) {
+    const project = this.plugin.getActiveProject()
+    const session = this.plugin.getActiveSession()
+    const sessions = this.plugin.visibleSessions()
+    const cap = this.plugin.capability
+    const { body, toolbar } = openPage(main, {
+      room: 'home',
+      eyebrow: roomLabel('home'),
+      title: '训练空间地图',
+      lede: project
+        ? `当前项目「${project.title}」· ${project.project_type}`
+        : '先创建或切换训练项目，再布置课卡。',
+      stats: [
+        { value: String(sessions.length), label: '课次' },
+        { value: `${cap.completeness}%`, label: '能力' },
+        {
+          value: project ? project.project_type.replace('AIDA', 'A') : '—',
+          label: '类型',
+        },
+      ],
+      withToolbar: true,
+    })
+
+    /* Shortcut strip — 总览: no desk / cabin / review */
+    if (toolbar) {
+      const strip = ROOM_DEFS.filter(
+        (r) =>
+          roomInNav(r, 'overview') &&
+          r.id !== 'home' &&
+          (r.section === 'daily' || r.section === 'tools') &&
+          licenseAllowsRoom(r.id),
+      ).map((r) => ({
+        label: roomLabel(r.id),
+        room: r.id,
+        icon: ROOM_ICONS[r.id],
+      }))
+      for (const item of strip) {
+        const btn = toolbar.createEl('button', {
+          cls: 'fo-page-tool',
+          attr: { type: 'button', 'data-fo-home-tool': item.room },
+        })
+        const ic = btn.createSpan({ cls: 'fo-page-tool-icon' })
+        setIcon(ic, item.icon)
+        btn.createSpan({ text: item.label })
+        btn.addEventListener('click', () => this.plugin.openRoom(item.room))
+      }
+    }
+
+    /* 训练周期 — aggregate ALL projects */
+    const cyclesSec = openSection(body, {
+      no: '01',
+      title: t('overview.cyclesTitle'),
+      id: 'fo-home-cycles',
+    })
+    const cycles = cyclesSec.body
+    cycles.addClass('fo-overview-cycles')
+    cycles.setAttr('data-fo-overview-cycles', '1')
+    cycles.createEl('p', { cls: 'fo-lede', text: t('overview.cyclesLede') })
+    const projects = this.plugin.projects.filter((p) => p.status !== 'archived')
+    if (!projects.length) {
+      cycles.createDiv({ cls: 'fo-empty', text: t('overview.cyclesEmpty') })
+    } else {
+      const list = cycles.createDiv({ cls: 'fo-overview-cycle-list' })
+      for (const p of projects) {
+        const sess = this.plugin.sessions.filter((s) => s.project_id === p.id)
+        const dates = sess.map((s) => s.date).filter(Boolean).sort()
+        const row = list.createDiv({
+          cls:
+            'fo-overview-cycle-row' +
+            (p.id === project?.id ? ' is-active' : ''),
+          attr: { 'data-fo-cycle-project': p.id },
+        })
+        row.createDiv({
+          cls: 'fo-overview-cycle-thumb',
+          text: p.project_type.replace('AIDA', 'A').slice(0, 3),
+        })
+        const copy = row.createDiv({ cls: 'fo-overview-cycle-copy' })
+        copy.createDiv({ cls: 'fo-overview-cycle-title', text: p.title })
+        copy.createDiv({
+          cls: 'fo-overview-cycle-meta',
+          text: [
+            p.project_type,
+            t('overview.cycleSessions', { n: sess.length }),
+            dates.length
+              ? t('overview.cycleSpan', {
+                  from: dates[0],
+                  to: dates[dates.length - 1],
+                })
+              : t('project.noSessions'),
+          ].join(' · '),
+        })
+        const open = row.createEl('button', {
+          cls: 'fo-btn fo-btn-ghost',
+          text: t('overview.cycleOpen'),
+          attr: { type: 'button' },
+        })
+        open.addEventListener('click', async () => {
+          this.plugin.data.activeProjectId = p.id
+          this.plugin.data.activeSessionId = sess[0]?.id ?? null
+          this.plugin.data.sidebarTab = 'current'
+          await this.plugin.saveSettings()
+          this.plugin.openRoom('desk')
+        })
+      }
+    }
+
+    /* 本地书架 + 锦囊 — overview library strip（要激活码） */
+    const libraryAllowed =
+      licenseAllowsRoom('bookshelf') || licenseAllowsRoom('resources')
+    if (libraryAllowed) {
+      this.renderLibraryStrip(body)
+    }
 
     /* 深度仪 + 能力画像 — overview gauges (also under sidebar 周期工具) */
     const gaugesSec = openSection(body, {
-      no: '03',
+      no: libraryAllowed ? '03' : '02',
       title: t('overview.gaugesTitle'),
       id: 'fo-home-gauges',
     })
