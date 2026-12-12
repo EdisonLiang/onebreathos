@@ -1,5 +1,5 @@
 {
-  "version": "0.5.117",
-  "notes": "提交社区目录前的规范对齐：确认框/输入框改用 Obsidian 原生 Modal（Electron 不支持 window.prompt，原来的「新建分类」填不了）；Leaflet 样式改为随 styles.css 分发，不再运行时注入 <style>；getLanguage 加特性检测；配置目录名不再写死 .obsidian；直接写 DOM/CSS 的地方改用 Obsidian 的 setCssProps / DOM 构造。",
+  "version": "0.5.118",
+  "notes": "设置里只剩「授权」一页：MCP 页撤下，服务器列表不再显示（条目由插件写入，词典与随波按需自动连接）。授权页已激活时只剩一个状态徽章，未激活时才摆出端点与激活码表单。激活成功会自动写入一条 DiveBuddy MCP 条目，Authorization 直接引用激活码那一格，不复制第二份密文。",
   "url": ""
 }

@@ -20,10 +20,13 @@
  */
 import { Notice, requestUrl } from 'obsidian'
 import { t } from './i18n'
+import { DIVEBUDDY_MCP_ENDPOINT } from './divebuddy'
+import { formatKeychainRef } from './keychain'
 import type FreedivingOsPlugin from './main'
+import { formatObsidianSecretRef } from './obsidianSecret'
 import {
+  isSecretRef,
   readSecretRefValue,
-  resolveHeaderSecrets,
   secretBackend,
   writeSecret,
   type SecretSlot,
@@ -49,6 +52,65 @@ export const LICENSE_SLOT: SecretSlot = {
   service: 'freediving-os-license',
   account: 'license-key',
   header: 'Authorization',
+}
+
+/**
+ * 这个引用是不是「激活码那一格」。
+ *
+ * 迁移脚本要靠它跳过：激活码全插件只存**一份**，MCP 条目直接引用它，
+ * 不该被复制成第二个密钥条目。
+ */
+export function isLicenseSlotRef(ref: string): boolean {
+  const v = (ref || '').trim()
+  if (!v) return false
+  return (
+    v === formatObsidianSecretRef(LICENSE_SLOT.id) ||
+    v === formatKeychainRef(LICENSE_SLOT.service, LICENSE_SLOT.account)
+  )
+}
+
+/**
+ * URL 归一 —— 用来判断「是不是同一个端点」。
+ *
+ * 比 scheme + host + path + 查询串：host 小写、path 去掉结尾的斜杠。
+ * hash 不参与比较（MCP 端点用不上）。
+ *
+ * 查询串**保留** —— `/mcp?tenant=a` 与 `/mcp?tenant=b` 是两台服务器，
+ * 归一成同一个就会把两条条目错并成一条。宁可多一条，不错并。
+ */
+export function normalizeMcpUrl(raw: string): string {
+  const v = (raw || '').trim()
+  if (!v) return ''
+  try {
+    const u = new URL(v)
+    const path = u.pathname.replace(/\/+$/, '')
+    return `${u.protocol.toLowerCase()}//${u.host.toLowerCase()}${path}${u.search}`
+  } catch {
+    // 不是绝对 URL（用户手滑填了个主机名）—— 退化成去尾斜杠 + 小写比较。
+    return v.replace(/\/+$/, '').toLowerCase()
+  }
+}
+
+/** 生成一个不撞车的条目 id：`divebuddy` → `divebuddy-2` → `divebuddy-3`… */
+export function uniqueMcpId(existing: { id: string }[], base: string): string {
+  const taken = new Set(existing.map((s) => s.id))
+  if (!taken.has(base)) return base
+  for (let i = 2; i < 1000; i += 1) {
+    const id = `${base}-${i}`
+    if (!taken.has(id)) return id
+  }
+  return `${base}-${Date.now().toString(36)}`
+}
+
+/**
+ * 激活握手要打哪个端点。
+ *
+ * 已记录过端点的老用户沿用他自己那一条（不推翻既有配置）；
+ * 没有记录就用内置的 DiveBuddy 知识库地址 —— 界面上不再让用户填。
+ */
+export function resolveLicenseEndpoint(plugin: FreedivingOsPlugin): string {
+  const recorded = (plugin.data.license?.endpoint || '').trim()
+  return recorded || DIVEBUDDY_MCP_ENDPOINT
 }
 
 /** 授权状态。 */
@@ -531,12 +593,87 @@ export class FoLicense {
       })
       return
     }
+    // 升级到「激活即生成条目」之后，老用户的库里可能还没有那条 —— 补上。
+    // 服务端已经拒绝过的授权不生成条目：那条密钥连不上。
+    if (!rec.rejectedAt && this.syncMcpEntry(rec.endpoint, rec.keyRef, token)) {
+      void this.plugin.saveSettings()
+    }
     this.setStatus(this.statusFor(rec))
   }
 
+  /**
+   * 把激活端点落成一条 MCP 服务器条目。
+   *
+   * 激活之后用户不需要再自己拼端点与请求头 —— 授权页填的地址直接变成
+   * 「MCP」面板里的一条 DiveBuddy 条目。`Authorization` **直接引用激活码
+   * 那一格**（同一份密文，不存第二份）。
+   *
+   * 落法：
+   * - 同端点（URL 归一后相同）已有条目 → 复用，不重复添加；
+   * - 那条还没有 `Authorization` → 补上激活码引用（**用户自己填过的不覆盖**）；
+   * - 那条已经有 `Authorization`，但存的**就是激活码这一份** → 改成直接引用
+   *   激活码那一格（同一份密文不留两份；以后换激活码，两边一起变）；
+   * - 都没有 → 新建一条（id `divebuddy`、name `DiveBuddy`、http、启用）。
+   *
+   * 复用时**不动**那条原有的名字与启用状态 —— 那是用户的配置，插件不越权改。
+   *
+   * 返回 true 表示配置变了，调用方要 `saveSettings()`。
+   */
+  private syncMcpEntry(
+    endpoint: string,
+    keyRef: string,
+    token?: string | null,
+  ): boolean {
+    const url = (endpoint || '').trim()
+    if (!url || !keyRef) return false
+    const servers = this.plugin.data.mcpServers || []
+    const target = normalizeMcpUrl(url)
+    const existing = servers.find(
+      (s) => s.transport !== 'stdio' && normalizeMcpUrl(s.url) === target,
+    )
+    if (existing) {
+      const headers = existing.headers || {}
+      const authKey = Object.keys(headers).find(
+        (k) => k.trim().toLowerCase() === 'authorization',
+      )
+      if (!authKey) {
+        existing.headers = { ...headers, Authorization: keyRef }
+        this.plugin.data.mcpServers = servers
+        return true
+      }
+      const current = headers[authKey]
+      if (current === keyRef) return false
+      // 用户自己填的凭据不覆盖。
+      // 但如果它存的**就是激活码这一份**（同一个值），那就改成直接引用
+      // 激活码那一格 —— 同一份密文不留两份。
+      if (isSecretRef(current)) {
+        const stored = this.readToken(current)
+        const licensed = token ?? this.readToken(keyRef)
+        if (stored && licensed && stored === licensed) {
+          existing.headers = { ...headers, [authKey]: keyRef }
+          this.plugin.data.mcpServers = servers
+          return true
+        }
+      }
+      return false
+    }
+    servers.push({
+      id: uniqueMcpId(servers, 'divebuddy'),
+      name: 'DiveBuddy',
+      enabled: true,
+      transport: 'http',
+      url,
+      command: '',
+      args: [],
+      headers: { Authorization: keyRef },
+    })
+    this.plugin.data.mcpServers = servers
+    return true
+  }
+
   private statusFor(rec: FoLicenseRecord): LicenseStatus {
-    const expiresAt = rec.verifiedAt + LICENSE_GRACE_MS
     const now = Date.now()
+    const expiresAt = rec.verifiedAt + LICENSE_GRACE_MS
     if (rec.rejectedAt) {
       return {
         kind: 'invalid',
@@ -629,48 +766,17 @@ export class FoLicense {
   /* ---------------- 激活 / 复验 ---------------- */
 
   /**
-   * 用**已配置的 MCP 服务器**直接激活：端点取服务器 URL，激活码取它
-   * 已经存在钥匙串里的 Authorization 头。
-   *
-   * 这样用户不用把密钥抄进输入框 —— 密钥全程待在钥匙串里，界面上不出现。
-   * 前提是那台服务器的密钥本身有效（就是 DiveBuddy token）。
-   */
-  async activateFromConfiguredMcp(opts?: {
-    probe?: LicenseHttpProbe
-  }): Promise<LicenseProbeResult | null> {
-    const server = (this.plugin.data.mcpServers || []).find(
-      (s) =>
-        s.enabled &&
-        (s.transport === 'http' || s.transport === 'sse') &&
-        (s.url || '').trim(),
-    )
-    if (!server) return null
-    let authorization: string
-    try {
-      const headers = resolveHeaderSecrets(this.plugin.app, {
-        ...(server.headers || {}),
-      })
-      authorization = headers.Authorization || ''
-    } catch {
-      return null
-    }
-    if (!authorization) return null
-    // 头里可能是 "Bearer xxx"，摘掉方案留裸 token。
-    const token = authorization.replace(/^\s*Bearer\s+/i, '').trim()
-    if (!token) return null
-    return this.activate(server.url.trim(), token, opts)
-  }
-
-  /**
    * 用激活码握手验证，成功后把码存进密钥存储、记录写进 data.json。
    * 失败不动任何现有状态（原来有效的授权不会被一次失败验证清掉）。
+   *
+   * 端点不用用户填：默认打内置的 DiveBuddy 知识库地址
+   * （见 `src/divebuddy.ts`）；已记录过端点的老用户沿用他自己那一条。
    */
   async activate(
-    endpoint: string,
     code: string,
-    opts?: { probe?: LicenseHttpProbe },
+    opts?: { probe?: LicenseHttpProbe; endpoint?: string },
   ): Promise<LicenseProbeResult> {
-    const url = (endpoint || '').trim()
+    const url = (opts?.endpoint || resolveLicenseEndpoint(this.plugin)).trim()
     const raw = (code || '').trim()
     if (!url) {
       const result: LicenseProbeResult = {
@@ -743,6 +849,8 @@ export class FoLicense {
     this.plugin.data.license = record
     this.token = token
     this.tokenLoaded = true
+    // 激活成功 → 把端点落成一条 MCP 服务器条目（面板不再让用户自己拼端点）
+    this.syncMcpEntry(url, keyRef, token)
     await this.plugin.saveSettings()
     this.setStatus(this.statusFor(record))
     return result
@@ -807,36 +915,6 @@ export class FoLicense {
     })
     if (!opts?.silent) new Notice(result.message)
     return result
-  }
-
-  /** 停用：清掉记录与密钥存储里的激活码。 */
-  async deactivate(): Promise<void> {
-    const rec = this.record
-    if (rec) {
-      try {
-        const backend = secretBackend(this.plugin.app)
-        if (backend === 'obsidian') {
-          const { deleteObsidianSecret } = await import('./obsidianSecret')
-          deleteObsidianSecret(this.plugin.app, LICENSE_SLOT.id)
-        } else if (backend === 'macos') {
-          const { deleteKeychainItem } = await import('./keychain')
-          deleteKeychainItem(LICENSE_SLOT.service, LICENSE_SLOT.account)
-        }
-      } catch {
-        /* 删不掉也不影响 —— 记录已经清了 */
-      }
-    }
-    this.plugin.data.license = null
-    this.token = null
-    this.tokenLoaded = true
-    await this.plugin.saveSettings()
-    this.setStatus({
-      kind: 'unlicensed',
-      message: t('license.unlicensed'),
-      verifiedAt: null,
-      expiresAt: null,
-      endpoint: '',
-    })
   }
 
   /* ---------------- 定时复验 ---------------- */

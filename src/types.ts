@@ -224,13 +224,12 @@ export type McpServerConfig = {
   headers: Record<string, string>
 }
 
-/** 一息 PluginSettingTab pages — 写作→日志; no 校对. + MCP */
+/** 一息 PluginSettingTab pages — 写作→日志; no 校对. + 授权 */
 export type SettingsPageId =
   | 'general'
   | 'appearance'
   | 'journal'
   | 'ai'
-  | 'mcp'
   | 'license'
   | 'updates'
 
@@ -239,7 +238,6 @@ export const SETTINGS_PAGES: { id: SettingsPageId; label: string }[] = [
   { id: 'appearance', label: '外观' },
   { id: 'journal', label: '日志' },
   { id: 'ai', label: 'AI' },
-  { id: 'mcp', label: 'MCP' },
   { id: 'license', label: '授权' },
   { id: 'updates', label: '更新' },
 ]
@@ -418,13 +416,14 @@ function asSettingsPage(v: unknown): SettingsPageId {
     'appearance',
     'journal',
     'ai',
-    'mcp',
     'license',
     'updates',
   ]
   if (ids.includes(v as SettingsPageId)) return v as SettingsPageId
   // migrate old pages
   if (v === 'training' || v === 'writing') return 'journal'
+  // MCP 页已撤下（内容不再显示）—— 老配置里停在那一页的，回到授权页。
+  if (v === 'mcp') return 'license'
   if (v === 'data' || v === 'about') return 'general'
   return 'general'
 }

@@ -29,7 +29,6 @@ import {
   hardenAllTiles,
   type FoLeafletMap,
 } from './leafletBoot'
-import { renderMcpServersPanel } from './mcpSettingsUi'
 import { renderLicensePanel } from './licenseUi'
 import type { FoFeeling } from './types'
 import {
@@ -952,8 +951,6 @@ export class SettingsModal extends Modal {
             await this.plugin.saveSettings()
           })
         })
-    } else if (d.settingsPage === 'mcp') {
-      renderMcpServersPanel(panel, this.plugin, () => this.onOpen())
     } else if (d.settingsPage === 'license') {
       renderLicensePanel(panel, this.plugin, () => this.onOpen())
     } else {

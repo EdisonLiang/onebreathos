@@ -6,7 +6,6 @@ import {
   syncLocaleFromObsidian,
   t,
 } from './i18n'
-import { renderMcpServersPanel } from './mcpSettingsUi'
 import { renderLicensePanel } from './licenseUi'
 import {
   SETTINGS_PAGES,
@@ -198,7 +197,6 @@ export class FreedivingSettingTab extends PluginSettingTab {
         (page === 'appearance' ||
         page === 'journal' ||
         page === 'ai' ||
-        page === 'mcp' ||
         page === 'license' ||
         page === 'updates'
           ? ' is-single'
@@ -218,9 +216,6 @@ export class FreedivingSettingTab extends PluginSettingTab {
         break
       case 'ai':
         this.renderAi(panel)
-        break
-      case 'mcp':
-        this.renderMcp(panel)
         break
       case 'license':
         this.renderLicense(panel)
@@ -480,10 +475,6 @@ export class FreedivingSettingTab extends PluginSettingTab {
       .addText((inp) => {
         inp.setPlaceholder(t('ai.providerPh')).setDisabled(true)
       })
-  }
-
-  private renderMcp(el: HTMLElement) {
-    renderMcpServersPanel(el, this.plugin, () => this.display())
   }
 
   private renderLicense(el: HTMLElement) {

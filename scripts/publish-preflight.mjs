@@ -180,6 +180,7 @@ const PUBLISHED_DOMAINS = new Set([
   'nominatim.openstreetmap.org',
   'unpkg.com',
   '{s}.tile.openstreetmap.org',
+  'kb.divebuddy.fun',
 ])
 const externalDomains = [...domains].filter(
   (d) => !LOCAL_HOSTS.has(d) && !PLACEHOLDER_HOSTS.has(d),
@@ -248,15 +249,36 @@ for (const f of ['dist/main.js', 'dist/styles.css', 'styles.css']) {
 
 /* ---------------------------------------------------------------- 隐私 */
 
-// 1) 私有端点 / 私有标识：发布产物与 README 里都不该出现维护者自己的服务地址
+// 官方知识库地址 —— 所有用户连的是同一个知识库（端点里的 uuid 是**知识库 id**，
+// 不是用户 id），所以它是**公开的产品地址**，可以进发布产物。
+// README 的「网络请求」章节与社区目录的披露里都要如实写明它。
+const OFFICIAL_ENDPOINT =
+  'https://kb.divebuddy.fun/mcp/f110ab66-6d9f-40e7-a016-d178cf248577'
+const OFFICIAL_UUID = 'f110ab66-6d9f-40e7-a016-d178cf248577'
+
+/** 去掉 URL 后面粘着的标点。 */
+function trimUrlTail(s) {
+  return s.replace(/[\s)\]}'"`;,.，。、；：！？（）【】《》]+$/g, '')
+}
+
+// 1) 私有端点 / 私有标识：发布产物与 README 里只允许出现**官方知识库地址**，
+//    作者自己的私有工作区（别的 divebuddy 地址、别的 uuid）一律拦下。
 const privatePatterns = [
   {
-    name: '作者自有服务的域名',
-    re: /https?:\/\/[^\s"'`)]*divebuddy/gi,
+    name: '作者自有服务的域名（官方知识库地址除外）',
+    // 按完整 URL 匹配（只取 URL 合法字符，中文正文不会被吞进来）。
+    re: /https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&()*+,;=%]+/gi,
+    allow: (m) => {
+      const url = trimUrlTail(m)
+      // 不是 divebuddy 的地址 —— 与本规则无关，放行。
+      if (!/divebuddy/i.test(url)) return true
+      return url === OFFICIAL_ENDPOINT
+    },
   },
   {
-    name: '硬编码的 UUID 端点标识',
+    name: '硬编码的 UUID 端点标识（官方知识库 id 除外）',
     re: /['"][0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}['"]/gi,
+    allow: (m) => m.replace(/['"]/g, '') === OFFICIAL_UUID,
   },
   {
     name: '写死的 MCP 服务器 id',
@@ -299,15 +321,17 @@ for (const p of privatePatterns) {
     if (!existsSync(f)) continue
     const s = readFileSync(f, 'utf8')
     const m = s.match(p.re)
-    if (m) {
-      privacyHits += m.length
+    if (!m) continue
+    const hits = p.allow ? m.filter((x) => !p.allow(x)) : m
+    if (hits.length) {
+      privacyHits += hits.length
       fail(
-        `${p.name} 出现在 ${f.replace(ROOT, '.')}（${m.length} 处）—— 私有端点不能进发布产物/文档`,
+        `${p.name} 出现在 ${f.replace(ROOT, '.')}（${hits.length} 处）—— 私有端点不能进发布产物/文档`,
       )
     }
   }
 }
-if (privacyHits === 0) ok('发布文件里没有私有端点 / 私有标识')
+if (privacyHits === 0) ok('发布文件里没有私有端点 / 私有标识（官方知识库地址除外）')
 
 // 2) 默认配置里不能写死某个人的显示名
 const typesSrc = has('src/types.ts') ? read('src/types.ts') : ''
@@ -347,7 +371,9 @@ console.log('=== 外联域名（提交社区目录时如实披露）===')
 if (externalDomains.length === 0) line('（无）')
 else {
   for (const d of [...externalDomains].sort()) line(`· ${d}`)
-  line('（MCP 端点由用户自己填，不在插件里；激活握手也只打用户填的端点）')
+  line(
+    '（kb.divebuddy.fun 是插件内置的 DiveBuddy 知识库 —— 所有用户连同一个知识库，激活握手、词典与随波都打它）',
+  )
 }
 console.log('')
 console.log('=== 提交时填这段（community.obsidian.md → Add a plugin）===')
@@ -375,6 +401,10 @@ console.log(
       description: manifest.description || '<description>',
       author: manifest.author || '<author>',
       repo: repoSlug || '<GitHub 用户名>/<仓库名>',
+      // 付费档位：Obsidian 自己不收款，这一栏只告诉用户「要不要花钱、钱在哪花」。
+      // 本插件自身免费；激活码来自 DiveBuddy —— 免费也能拿到，另有付费订阅，
+      // 订阅与否不影响功能。口径见 README 的「披露」章节。
+      paymentTier: 'Optional payments',
     },
     null,
     2,

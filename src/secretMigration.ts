@@ -9,6 +9,7 @@
  * 搬不动的（比如钥匙串锁了、没授权）就保持原样，不阻断启动 —— 宁可先能用着。
  */
 import { isKeychainRef, parseKeychainRef, readKeychainItem } from './keychain'
+import { isLicenseSlotRef } from './license'
 import {
   isSecretRef,
   looksLikeSecret,
@@ -61,6 +62,11 @@ export async function migratePlaintextSecrets(
   for (const server of servers) {
     const headers = server.headers || {}
     for (const [name, value] of Object.entries(headers)) {
+      // 0) 激活码那一格：跳过。
+      //    激活码全插件只存一份，MCP 条目直接引用它 —— 复制出第二份会让
+      //    授权状态与 MCP 条目各持一份密文，改一处就断一处。
+      if (isLicenseSlotRef(value)) continue
+
       // 1) 明文 → 密钥存储
       if (looksLikeSecret(value)) {
         try {
