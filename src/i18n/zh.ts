@@ -572,12 +572,6 @@ export const zh: FoMessages = {
   },
   license: {
     title: '授权',
-    unlicensed: '未激活 · 只读演示',
-    needReactivate: '这台设备上找不到激活码 · 请重新激活',
-    invalid: '激活码无效或已被吊销',
-    expired: '离线宽限期（30 天）已过 · 联网复验后自动恢复',
-    active: '已激活 · 离线宽限至 {date}',
-    checking: '正在验证激活码…',
     needEndpoint: '没有可用的 MCP 端点地址',
     needCode: '请填写激活码',
     noSecretStore:

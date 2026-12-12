@@ -7818,18 +7818,6 @@ button.fo-nb-edit-thought.is-saving {
 }
 
 /* ---- 授权面板 (licenseUi.ts) -------------------------------------- */
-.fo-plugin-settings-panel .fo-license-lede {
-  margin: 0 0 12px;
-  max-width: 42rem;
-  color: var(--text-muted, var(--fo-muted));
-}
-
-.fo-plugin-settings-panel .fo-license-hint {
-  margin: 6px 0 12px;
-  max-width: 42rem;
-  font-size: 12px;
-}
-
 .fo-plugin-settings-panel .fo-license-status {
   display: flex;
   align-items: center;
@@ -7872,28 +7860,6 @@ button.fo-nb-edit-thought.is-saving {
 .fo-plugin-settings-panel .fo-license-badge--checking {
   background: color-mix(in srgb, #b7791f 16%, var(--fo-paper, #f4efe6));
   color: #7a5312;
-}
-
-.fo-plugin-settings-panel .fo-license-message {
-  font-size: 13px;
-  color: var(--text-normal, var(--fo-ink));
-}
-
-.fo-plugin-settings-panel .fo-license-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0 0 14px;
-  padding: 10px 12px;
-  border-left: 3px solid var(--fo-ink-18, rgba(40, 32, 24, 0.18));
-  border-radius: 0 8px 8px 0;
-  background: color-mix(in srgb, var(--fo-paper, #f4efe6) 88%, #fff);
-}
-
-.fo-plugin-settings-panel .fo-license-info__row {
-  font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
-  color: var(--text-muted, var(--fo-muted));
-  word-break: break-all;
 }
 
 /* 闸门提示条上的「打开授权设置」按钮 */

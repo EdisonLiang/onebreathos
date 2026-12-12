@@ -581,13 +581,6 @@ export const en = {
   },
   license: {
     title: 'License',
-    unlicensed: 'Not activated · read-only demo',
-    needReactivate:
-      'No activation code on this device · activate again here',
-    invalid: 'Activation code rejected or revoked',
-    expired: 'Offline grace (30 days) has ended · reconnect to re-verify',
-    active: 'Activated · offline grace until {date}',
-    checking: 'Verifying activation code…',
     needEndpoint: 'No usable MCP endpoint',
     needCode: 'Enter the activation code',
     noSecretStore:

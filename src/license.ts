@@ -130,7 +130,6 @@ export type LicenseKind =
 
 export type LicenseStatus = {
   kind: LicenseKind
-  message: string
   /** 最近一次验证成功的时间 */
   verifiedAt: number | null
   /** 离线宽限到什么时候 */
@@ -515,16 +514,7 @@ export function licenseGate(
 /* 授权实例                                                              */
 /* ------------------------------------------------------------------ */
 
-function formatDay(ts: number): string {
-  const d = new Date(ts)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
-type Listener = (status: LicenseStatus) => void
-
 export class FoLicense {
-  private listeners = new Set<Listener>()
   /** 激活码（内存里，不落盘）。 */
   private token: string | null = null
   private tokenLoaded = false
@@ -533,7 +523,6 @@ export class FoLicense {
 
   status: LicenseStatus = {
     kind: 'unlicensed',
-    message: t('license.unlicensed'),
     verifiedAt: null,
     expiresAt: null,
     endpoint: '',
@@ -545,21 +534,8 @@ export class FoLicense {
 
   /* ---------------- 状态 ---------------- */
 
-  subscribe(fn: Listener): () => void {
-    this.listeners.add(fn)
-    fn(this.status)
-    return () => this.listeners.delete(fn)
-  }
-
   private setStatus(next: LicenseStatus): void {
     this.status = next
-    for (const fn of [...this.listeners]) {
-      try {
-        fn(next)
-      } catch {
-        /* ignore */
-      }
-    }
   }
 
   private get record(): FoLicenseRecord | null {
@@ -574,7 +550,6 @@ export class FoLicense {
     if (!rec) {
       this.setStatus({
         kind: 'unlicensed',
-        message: t('license.unlicensed'),
         verifiedAt: null,
         expiresAt: null,
         endpoint: '',
@@ -586,7 +561,6 @@ export class FoLicense {
       // 记录跟着 vault 同步，密钥留在本机 —— 换设备就得在这台机器上重新激活。
       this.setStatus({
         kind: 'unlicensed',
-        message: t('license.needReactivate'),
         verifiedAt: rec.verifiedAt,
         expiresAt: rec.verifiedAt + LICENSE_GRACE_MS,
         endpoint: rec.endpoint,
@@ -677,7 +651,6 @@ export class FoLicense {
     if (rec.rejectedAt) {
       return {
         kind: 'invalid',
-        message: t('license.invalid'),
         verifiedAt: rec.verifiedAt,
         expiresAt,
         endpoint: rec.endpoint,
@@ -686,7 +659,6 @@ export class FoLicense {
     if (now >= expiresAt) {
       return {
         kind: 'expired',
-        message: t('license.expired'),
         verifiedAt: rec.verifiedAt,
         expiresAt,
         endpoint: rec.endpoint,
@@ -694,7 +666,6 @@ export class FoLicense {
     }
     return {
       kind: 'active',
-      message: t('license.active', { date: formatDay(expiresAt) }),
       verifiedAt: rec.verifiedAt,
       expiresAt,
       endpoint: rec.endpoint,
@@ -784,7 +755,7 @@ export class FoLicense {
         reason: 'not-mcp',
         message: t('license.needEndpoint'),
       }
-      this.setStatus({ ...this.status, kind: 'error', message: result.message })
+      this.setStatus({ ...this.status, kind: 'error' })
       return result
     }
     if (!raw) {
@@ -793,7 +764,7 @@ export class FoLicense {
         reason: 'auth',
         message: t('license.needCode'),
       }
-      this.setStatus({ ...this.status, kind: 'error', message: result.message })
+      this.setStatus({ ...this.status, kind: 'error' })
       return result
     }
 
@@ -801,7 +772,7 @@ export class FoLicense {
     const token = normalizeLicenseCode(raw)
     const authorization = licenseAuthHeader(token)
 
-    this.setStatus({ ...this.status, kind: 'checking', message: t('license.checking') })
+    this.setStatus({ ...this.status, kind: 'checking' })
 
     const result = await probeLicenseEndpoint({
       url,
@@ -815,7 +786,6 @@ export class FoLicense {
       this.setStatus({
         ...this.status,
         kind,
-        message: result.message,
         endpoint: url,
       })
       return result
@@ -824,7 +794,7 @@ export class FoLicense {
     const backend = secretBackend(this.plugin.app)
     if (backend === 'none') {
       const message = t('license.noSecretStore')
-      this.setStatus({ ...this.status, kind: 'error', message })
+      this.setStatus({ ...this.status, kind: 'error' })
       return { ok: false, reason: 'network', message }
     }
 
@@ -837,7 +807,7 @@ export class FoLicense {
           e instanceof Error ? e.message : String(e),
         ),
       })
-      this.setStatus({ ...this.status, kind: 'error', message })
+      this.setStatus({ ...this.status, kind: 'error' })
       return { ok: false, reason: 'network', message }
     }
 
@@ -908,11 +878,8 @@ export class FoLicense {
       return result
     }
 
-    // 网络类失败：保持原状，只把提示挂上。
-    this.setStatus({
-      ...this.statusFor(rec),
-      message: result.message,
-    })
+    // 网络类失败：状态原样保留（宽限期内照常可用），失败原因只走 Notice。
+    this.setStatus(this.statusFor(rec))
     if (!opts?.silent) new Notice(result.message)
     return result
   }
