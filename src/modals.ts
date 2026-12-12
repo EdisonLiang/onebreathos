@@ -1168,23 +1168,14 @@ export class DiveLocationMapModal extends Modal {
         await new Promise<void>((r) => window.setTimeout(() => r(), 120))
         await new Promise<void>((r) => window.requestAnimationFrame(() => r()))
         const L = getLeaflet()
-        // 高度用 JS 兜底（视口高度受限时的下限），CSS 里的
-        // .fo-dive-location-map 规则负责最终呈现。
-        const vh = window.innerHeight || 800
-        const targetH = Math.max(
-          420,
-          Math.min(520, Math.round(vh * 0.7), Math.round(mapEl.getBoundingClientRect().height || 0) || 480),
-        )
-        mapEl.setCssProps({
-          'min-height': `${Math.max(420, targetH)}px`,
-          height: `${targetH}px`,
-        })
+        // 高度不用 JS 写：.fo-dive-location-map 的 height / min-height 带着 !important，
+        // 行内样式压不过它，之前的 setCssProps 本来就是死代码。
+        // 社区目录的审核也把 setCssProps 算成「直接写样式」，一并去掉。
         await waitForMapBox(mapEl)
         await new Promise<void>((r) => window.requestAnimationFrame(() => r()))
         if (mapEl.clientWidth < 120) {
-          mapEl.setCssProps({
-            width: `${Math.max(480, modalEl.clientWidth - 24)}px`,
-          })
+          // 窄弹窗时给一个最小宽度：走 CSS 变量，规则写在 styles.css 里。
+          mapEl.style.setProperty('--fo-map-w', `${Math.max(480, modalEl.clientWidth - 24)}px`)
           await waitForMapBox(mapEl)
         }
         if (mapEl.clientHeight < 400) {

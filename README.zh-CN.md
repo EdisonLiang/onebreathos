@@ -34,7 +34,8 @@ demo/                 puppeteer 截图脚本（开发用，不参与构建）
 scripts/
   install-to-vault.mjs  把构建产物装进 vault 的插件目录
   migrate-vault.mjs     vault 数据迁移（幂等，默认 dry-run）
-vendor/               第三方许可证（JSZip MIT / epub.js BSD-2 / Leaflet BSD-2）
+  patch-vendor.mjs      构建期删第三方依赖里的死代码（见文件头注释）
+vendor/               第三方许可证 + 构建期替身（localforage-stub.js）
 styles.css            手写样式源文件；构建时与 leaflet.css 拼成 dist/styles.css
 ```
 
@@ -447,17 +448,31 @@ npm i -D eslint@9 @typescript-eslint/parser@8 @typescript-eslint/eslint-plugin@8
 
 它盯得比较紧的几条（本项目已处理）：
 
-- `no-unsupported-api` —— 用了比 `minAppVersion` 更新的 API（`getLanguage` 要 1.8.7，
-  `Modal.setTitle` 要 1.5.1）。要么抬 `minAppVersion`，要么做特性检测。
+- `no-unsupported-api` —— 用了比 `minAppVersion` 更新的 API。**已处理**：
+  `minAppVersion` 抬到 **1.8.7**（`getLanguage` 要 1.8.7、`revealLeaf` 要 1.7.2），
+  旧的 `Modal.setTitle`（1.5.1）不再是最新的那条。老 Obsidian 装最新版会被
+  `versions.json` 挡回 0.5.119（那版 minAppVersion 还是 1.5.1）。
 - `no-forbidden-elements` —— 不许自己创建 `<style>`（CSS 走 `styles.css`）。
 - `no-unsanitized/property` —— 不许写 `innerHTML`（SVG 用 `DOMParser` 解析）。
-- `no-static-styles-assignment` —— 固定值不许写行内样式，走 CSS 类。
+- `no-static-styles-assignment` —— 不许用 `setCssProps` / `setCssStyles` 直接写样式。
+  **已处理**：全仓库那 4 处 `setCssProps` 撤掉了 —— 地图高度那条本来就是死代码
+  （CSS 里带 `!important`，行内样式压不过），进度条初值交给 CSS 的
+  `var(--progress, 0%)`，选区菜单的底边与位移改成一个 CSS 类。
+  剩下的行内样式只有**算出来的值**（`style.left = \`${x}px\``）与
+  **CSS 变量**（`style.setProperty('--x', v)`），这两类审核不判。
+- `settings-tab/no-manual-html-headings` —— 设置页的小标题不许手搓 `<h3>`。
+  **已处理**：7 处改成 `new Setting(el).setName(...).setHeading()`
+  （这个仓库本来就在品牌标题那处这么写）。
 - `prefer-active-doc` / `prefer-window-timers` —— 用 `activeDocument` / `window.setTimeout`，
   弹窗与分屏里才不出错。
 - `no-misused-promises` / `no-floating-promises` —— Promise 得 await 或标 `void`。
 
 剩下 200 来条是类型系统的（`no-base-to-string`、`no-unsafe-member-access` 等），
 不阻塞上架，但要改就是一次大重构，建议单独排期。
+
+> 审核判 **Error** 的那几条会挡住提交，Warning / Recommendation 不挡。
+> 「哪些算 Error」以官方扫描器的判定为准 —— 本地跑 eslint 只能当参考：
+> 同一份代码，本地 0.6.0 规则集不报的地方，扫描器可能报。
 
 ### 分发前要知道的
 

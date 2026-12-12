@@ -1,5 +1,49 @@
 # 更新日志
 
+## 0.5.120 —— 社区目录审核的 Error 清零：写法改合规，minAppVersion 抬到 1.8.7
+
+功能与数据格式**没有变化**。这一版专门为了把社区目录自动审核里判为 **Error** 的那几条清掉
+（Error 挡提交，Warning 与 Recommendation 不挡）。
+
+### `obsidianmd/no-static-styles-assignment` —— 不许用 `setCssProps` 直接写样式
+
+全仓库 4 处 `setCssProps` 撤掉：
+
+- **地图高度**（`src/modals.ts`）—— 本来就是**死代码**：`.fo-dive-location-map` 的
+  `height` / `min-height` 带着 `!important`，行内样式压不过它。直接删。
+- **地图宽度**（窄弹窗时）—— 改成 CSS 变量 `--fo-map-w`，规则写在 `styles.css`。
+- **进度条初值**（`src/bookshelfReader.ts`）—— 交给 CSS 的 `width: var(--progress, 0%)` 兜底。
+- **选区菜单**（`src/bookshelfReader.ts`）—— 底边与位移从两个 CSS 变量换成一个 CSS 类
+  `.fo-reader-selmenu-floating`。
+  **顺带修掉一个潜藏的 bug**：原来那两条 CSS 变量在菜单隐藏时不会被清掉，
+  下次再显示会停在错误位置；换成类之后 `removeClass` 就干净复位。
+
+剩下的行内样式只有**算出来的值**（`style.left = \`${x}px\``）与 **CSS 变量**
+（`style.setProperty('--x', v)`）—— 审核不判这两类。
+
+### `obsidianmd/no-unsupported-api` —— minAppVersion 1.5.1 → 1.8.7
+
+用到 `getLanguage()`（要 1.8.7）与 `Workspace.revealLeaf()`（要 1.7.2），
+比原来声明的 1.5.1 新。两条路可选：抬 `minAppVersion`，或者逐处做特性检测。
+
+**选了抬 `minAppVersion` 到 1.8.7**：`revealLeaf` 没有 1.5.1 时代的等价写法，
+而 `getLanguage` 的兜底（`getFoLocale()`）本来就是猜的 —— 与其把两处都包成
+「检测不到就退化成另一种行为」，不如老实声明需要哪个版本。
+
+`versions.json` 里 **`0.5.119` 仍标 1.5.1**，所以还在老 Obsidian 上的用户
+装最新版时会被挡回 0.5.119，不会直接装不上。
+
+### `obsidianmd/settings-tab/no-manual-html-headings` —— 设置页不许手搓 `<h3>`
+
+7 处 `el.createEl('h3', ...)` 改成 `new Setting(el).setName(...).setHeading()`
+—— 品牌标题那处本来就是这么写的，现在整页统一。
+
+### 关于「本地 eslint 跑出来的结果」
+
+本地那套 `eslint-plugin-obsidianmd` 0.6.0 的规则集**比官方扫描器松**：
+同一份代码本地不报的地方，扫描器会报（`setCssProps` 带算出来的值、
+自定义属性写成固定值，本地都放过）。**以扫描器为准** —— 本地跑 eslint 只能当参考。
+
 ## 0.5.119 —— 面向社区目录的一版：去掉产物里的动态代码，README 改英文
 
 功能与数据格式**没有变化**。这一版是为了让插件能进 Obsidian 社区目录。

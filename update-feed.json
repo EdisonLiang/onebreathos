@@ -1,5 +1,5 @@
 {
-  "version": "0.5.119",
-  "notes": "面向 Obsidian 社区目录的一版：构建期删掉第三方依赖里三处永远走不到的「运行时创建 <script>」死代码，产物里不再有 createElement(\"script\") 与 new Function（社区目录自动扫描原判 CODE OBFUSCATION: Error，会挡住提交）；顺带把打进产物的 jszip 归一为一份、localforage 换成替身，产物小 367 KB。README 改为英文（中文版移到 README.zh-CN.md），补齐目录要求的披露与第三方署名。功能与数据格式无变化。",
+  "version": "0.5.120",
+  "notes": "面向 Obsidian 社区目录的一版：清掉三处审核判为 Error 的写法 —— 直接写样式（setCssProps / 行内样式写死初值）、用比 minAppVersion 更新的 API、以及手搓 HTML 标题。设置页的小标题改用 Obsidian 标准的 new Setting(...).setHeading()。minAppVersion 提到 1.8.7（用到 getLanguage 与 revealLeaf）。功能与数据格式无变化。",
   "url": ""
 }

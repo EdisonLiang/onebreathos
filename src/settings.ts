@@ -227,7 +227,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
   }
 
   private renderGeneral(el: HTMLElement) {
-    el.createEl('h3', { text: t('general.fileTree') })
+    new Setting(el).setName(t('general.fileTree')).setHeading()
     new Setting(el)
       .setName(t('general.nativeTree'))
       .setDesc(t('general.nativeTreeDesc'))
@@ -239,7 +239,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
         })
       })
 
-    el.createEl('h3', { text: t('general.startup') })
+    new Setting(el).setName(t('general.startup')).setHeading()
     new Setting(el)
       .setName(t('general.openHome'))
       .setDesc(t('general.openHomeDesc'))
@@ -280,7 +280,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
         }),
       )
 
-    el.createEl('h3', { text: t('general.backup') })
+    new Setting(el).setName(t('general.backup')).setHeading()
     new Setting(el)
       .setName(t('general.backupCurrent'))
       .setDesc(t('general.backupDesc'))
@@ -295,7 +295,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
   }
 
   private renderAppearance(el: HTMLElement) {
-    el.createEl('h3', { text: t('appearance.title') })
+    new Setting(el).setName(t('appearance.title')).setHeading()
     const tc = this.plugin.themeController
 
     new Setting(el)
@@ -410,13 +410,18 @@ export class FreedivingSettingTab extends PluginSettingTab {
 
     // Bound to Obsidian app language — no independent FO locale picker.
     const appLang = (() => {
-      // getLanguage() 需要 Obsidian 1.8.7+；旧版本上没有这个 API。
-      if (typeof getLanguage !== 'function') return getFoLocale()
-      try {
-        return getLanguage()
-      } catch {
-        return getFoLocale()
+      // getLanguage() 需要 Obsidian 1.8.7+ —— manifest 的 minAppVersion 就是它。
+      // 这里仍留一道 typeof 检查：万一装到了更老的 Obsidian，退回自己的语言推断，
+      // 而不是让插件起不来。写成 `typeof x === "function"` 这种形式，
+      // 社区目录的审核才认得出「这是特性检测，不是漏判版本」。
+      if (typeof getLanguage === 'function') {
+        try {
+          return getLanguage()
+        } catch {
+          /* 落到下面的兜底 */
+        }
       }
+      return getFoLocale()
     })()
     new Setting(el)
       .setName(t('appearance.language'))
@@ -434,7 +439,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
 
   /** 旧版「写作」→ Freediving「日志」 */
   private renderJournal(el: HTMLElement) {
-    el.createEl('h3', { text: t('journal.title') })
+    new Setting(el).setName(t('journal.title')).setHeading()
     new Setting(el)
       .setName(t('journal.cabin'))
       .setDesc(t('journal.cabinDesc'))
@@ -458,7 +463,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
   }
 
   private renderAi(el: HTMLElement) {
-    el.createEl('h3', { text: t('ai.title') })
+    new Setting(el).setName(t('ai.title')).setHeading()
     new Setting(el)
       .setName(t('ai.enable'))
       .setDesc(t('ai.enableDesc'))
@@ -482,7 +487,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
   }
 
   private renderUpdates(el: HTMLElement) {
-    el.createEl('h3', { text: t('updates.title') })
+    new Setting(el).setName(t('updates.title')).setHeading()
 
     const banner = el.createDiv({
       cls: 'fo-update-banner',

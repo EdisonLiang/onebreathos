@@ -2339,6 +2339,13 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-reader-selmenu.is-hidden {
   display: none;
 }
+/* 贴着选区浮动时（bookshelfReader.ts 的 positionSelectionMenu）：
+   取消底边与居中位移，改由 JS 给出的 left / top 定位。
+   用类而不是行内样式 —— 社区目录的审核不认「直接写样式」。 */
+.fo-reader-selmenu.fo-reader-selmenu-floating {
+  bottom: auto;
+  transform: none;
+}
 .fo-reader-selmenu-item {
   display: flex;
   align-items: center;
@@ -3950,7 +3957,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
   height: min(520px, 70vh) !important;
   min-height: 420px !important;
   flex: 1 1 420px !important;
-  width: 100%;
+  width: var(--fo-map-w, 100%);
   max-width: none;
   margin: 0.35rem 0 0;
   padding: 0 !important;

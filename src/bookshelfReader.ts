@@ -832,7 +832,7 @@ export class BookshelfReaderView extends ItemView {
           el.addClass('fo-reader-pane')
         }
         const iframe = v.element?.querySelector?.('iframe') as HTMLElement | null
-        if (iframe) iframe.setCssProps({ position: iframe.style.position || 'relative' })
+        if (iframe) iframe.style.position = iframe.style.position || 'relative'
       }
     } catch {
       /* ignore */
@@ -957,6 +957,7 @@ export class BookshelfReaderView extends ItemView {
       menu?.style.removeProperty('bottom')
       menu?.style.removeProperty('right')
       menu?.style.removeProperty('transform')
+      menu?.removeClass('fo-reader-selmenu-floating')
       return
     }
     const stageBox = stage.getBoundingClientRect()
@@ -969,13 +970,12 @@ export class BookshelfReaderView extends ItemView {
     if (left < 8) left = 8
     if (top + mh > stageBox.height - 8) top = Math.max(8, stageBox.height - mh - 8)
     if (top < 8) top = 8
-    menu.setCssProps({
-      left: `${Math.round(left)}px`,
-      top: `${Math.round(top)}px`,
-      // 自定义属性不算静态样式：底边与位移交给 CSS 变量覆盖。
-      '--fo-selmenu-bottom': 'auto',
-      '--fo-selmenu-transform': 'none',
-    })
+    // 位置是动态值，用行内样式写；底边与位移交给 CSS 类。
+    // 不走 setCssProps —— 社区目录的审核把它算成「直接写样式」
+    // （obsidianmd/no-static-styles-assignment），哪怕值是算出来的。
+    menu.style.left = `${Math.round(left)}px`
+    menu.style.top = `${Math.round(top)}px`
+    menu.addClass('fo-reader-selmenu-floating')
   }
 
   private showSelectionBar() {
@@ -2426,7 +2426,8 @@ export class BookshelfReaderView extends ItemView {
       },
     })
     this.progressFill = bar.createDiv({ cls: 'fo-reader-progress-fill' })
-    this.progressFill.style.setProperty('--progress', '0%')
+    // 进度初值由 CSS 的 .fo-reader-progress-fill（width: var(--progress, 0%)）兜住，
+    // 这里不再写死行内样式 —— 社区目录的审核不认「直接写样式」。
     this.progressLabel = loc.createEl('b', { text: '0%' })
 
     const tools = page.createDiv({ cls: 'fo-reader-toolbar' })
@@ -2800,7 +2801,7 @@ export async function openBookshelfReader(
     active: true,
     state: { notePath, title: payload.title } satisfies FoReaderState,
   })
-  workspace.revealLeaf(leaf)
+  void workspace.revealLeaf(leaf)
   const view = leaf.view
   if (view instanceof BookshelfReaderView) {
     await view.setState(

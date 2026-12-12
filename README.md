@@ -45,7 +45,7 @@ The dive log parses **FIT** files from Garmin / Shearwater computers and **UDDF*
 2. Browse the community directory and install **OneBreath OS**, or download the three release assets (`main.js`, `manifest.json`, `styles.css`) from the [GitHub releases](https://github.com/EdisonLiang/onebreathos/releases) and drop them into `<vault>/.obsidian/plugins/freediving-os/`.
 3. Enable the plugin. On first launch it seeds a small demo project, a set of ability-point templates and a starter knowledge-base note, so you are not staring at an empty vault.
 
-**Desktop only.** The plugin reads dive-computer files and stores your activation code in the operating system keychain, both of which need Node/Electron APIs.
+**Requires Obsidian 1.8.7 or later.** The plugin uses `getLanguage()` (1.8.7) and `Workspace.revealLeaf()` (1.7.2); on an older app the plugin falls back to its own locale guess instead of failing to start. **Desktop only** — it reads dive-computer files and stores your activation code in the operating system keychain, both of which need Node/Electron APIs.
 
 ---
 
@@ -143,6 +143,7 @@ Two build details worth knowing:
 
 - **`dist/styles.css` is assembled at build time** from `leaflet.css` (third-party, BSD-2-Clause) plus this repository's own `styles.css`. The plugin never injects a `<style>` element at runtime, which the Obsidian plugin guidelines do not allow.
 - **Three dead code paths are removed from vendored dependencies at build time** by `scripts/patch-vendor.mjs` — see the comments there for exactly which ones and why each is provably unreachable. The build fails loudly if a dependency update invalidates one of those patches.
+- **The release gate checks the built artifact, not just the source.** `npm run preflight` fails if `dist/main.js` contains `createElement("script")`, `eval` or `new Function`, so a future dependency update cannot quietly reintroduce them.
 
 ## Troubleshooting
 

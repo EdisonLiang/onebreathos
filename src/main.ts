@@ -387,7 +387,7 @@ export default class FreedivingOsPlugin extends Plugin {
           active: true,
         })
       }
-      workspace.revealLeaf(sideLeaf)
+      void workspace.revealLeaf(sideLeaf)
       if (workspace.leftSplit?.collapsed) {
         workspace.leftSplit.expand()
       }
@@ -403,7 +403,7 @@ export default class FreedivingOsPlugin extends Plugin {
           active: true,
         })
       }
-      workspace.revealLeaf(mainLeaf)
+      void workspace.revealLeaf(mainLeaf)
     }
   }
 
@@ -598,9 +598,9 @@ export default class FreedivingOsPlugin extends Plugin {
     if (workspace.getLeavesOfType(VIEW_TYPE_FO_MAIN).length === 0) {
       const leaf = workspace.getLeaf('tab')
       await leaf.setViewState({ type: VIEW_TYPE_FO_MAIN, active: true })
-      workspace.revealLeaf(leaf)
+      void workspace.revealLeaf(leaf)
     } else {
-      workspace.revealLeaf(workspace.getLeavesOfType(VIEW_TYPE_FO_MAIN)[0])
+      void workspace.revealLeaf(workspace.getLeavesOfType(VIEW_TYPE_FO_MAIN)[0])
     }
   }
 
