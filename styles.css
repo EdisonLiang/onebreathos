@@ -7896,7 +7896,8 @@ button.fo-nb-edit-thought.is-saving {
 /* ===== Leaflet 瓦片修正 ==================================================
  * Leaflet 自带的样式表由构建脚本拼在本文件前面（见 esbuild.config.mjs）。
  * 这里只补它跟 Obsidian 全局样式的冲突：Obsidian 的 img{max-width:100%}
- * 会把 256×256 的瓦片压扁，所以要用 !important 顶回去。
+ * 会把 256×256 的瓦片压扁。这里靠选择器特异性压过去（多带一个 .leaflet-tile），
+ * 不用 !important —— 社区目录的 CSS 审核会把它算成警告。
  */
 .leaflet-tile.fo-leaflet-hardened-tile {
   max-width: none;
