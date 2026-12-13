@@ -78,15 +78,20 @@ jobs:
       - name: 确认重建与发布件逐字节一致
         run: |
           set -euo pipefail
-          for f in main.js styles.css manifest.json; do
-            built=$(sha256sum "dist/$f" | cut -d' ' -f1)
-            published=$(sha256sum "published/$f" | cut -d' ' -f1)
-            echo "$f  rebuilt=$built  published=$published"
+          # 发布件的来源不一样：main.js / styles.css 是构建产物，manifest.json 是仓库根的文件
+          check() {
+            name="$1"; src="$2"
+            built=$(sha256sum "$src" | cut -d' ' -f1)
+            published=$(sha256sum "published/$name" | cut -d' ' -f1)
+            echo "$name  rebuilt=$built  published=$published"
             if [ "$built" != "$published" ]; then
-              echo "::error::$f 重建结果与已发布资产不一致 —— 拒绝签名"
+              echo "::error::$name 重建结果与已发布资产不一致 —— 拒绝签名"
               exit 1
             fi
-          done
+          }
+          check main.js dist/main.js
+          check styles.css dist/styles.css
+          check manifest.json manifest.json
 
       - name: 签发 attestation
         uses: actions/attest@v4
