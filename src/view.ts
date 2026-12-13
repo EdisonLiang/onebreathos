@@ -278,12 +278,11 @@ export class FreedivingSidebarView extends ItemView {
     const brand = side.createDiv({ cls: 'fo-brand-block' })
     brand.createDiv({ cls: 'fo-brand-mark', text: t('brand') })
 
-    /* Primary tabs: Overview / Current / All files */
+    /* Primary tabs: Overview / Current */
     const tabs = side.createDiv({ cls: 'fo-side-tabs' })
     for (const tab of [
       { id: 'overview' as const, label: t('tabs.overview') },
       { id: 'current' as const, label: t('tabs.current') },
-      { id: 'files' as const, label: t('tabs.files') },
     ]) {
       const btn = tabs.createEl('button', {
         cls: 'fo-side-tab' + (d.sidebarTab === tab.id ? ' is-active' : ''),
@@ -295,22 +294,19 @@ export class FreedivingSidebarView extends ItemView {
 
     const body = side.createDiv({ cls: 'fo-side-body' })
     if (d.sidebarTab === 'overview') this.renderOverview(body)
-    else if (d.sidebarTab === 'current') this.renderCurrent(body)
-    else this.renderFiles(body)
+    else this.renderCurrent(body)
 
     /* Footer actions only — no username / settings gear (prefs) */
-    if (d.sidebarTab === 'overview' || d.sidebarTab === 'files') {
+    if (d.sidebarTab === 'overview') {
       const foot = side.createDiv({ cls: 'fo-side-foot' })
       const actions = foot.createDiv({ cls: 'fo-foot-actions' })
-      if (d.sidebarTab === 'overview') {
-        actions
-          .createEl('button', {
-            cls: 'fo-foot-action',
-            text: t('footer.newProject'),
-            attr: { type: 'button' },
-          })
-          .addEventListener('click', () => new ProjectModal(this.plugin).open())
-      }
+      actions
+        .createEl('button', {
+          cls: 'fo-foot-action',
+          text: t('footer.newProject'),
+          attr: { type: 'button' },
+        })
+        .addEventListener('click', () => new ProjectModal(this.plugin).open())
       // Dive-log .fit/.uddf upload lives only under 训练复盘 · 潜水日志 — no sidebar import.
     }
   }
@@ -548,65 +544,6 @@ export class FreedivingSidebarView extends ItemView {
         this.plugin.data.activeSessionId = s.id
         await this.plugin.saveSettings()
         void this.plugin.openRoom('desk')
-      }))
-    }
-  }
-
-  private renderFiles(body: HTMLElement) {
-    body.createEl('h3', { cls: 'fo-nav-heading', text: t('sections.folders') })
-    const list = body.createDiv({ cls: 'fo-file-list' })
-    const entries: {
-      label: string
-      path: string
-      icon: string
-      /** 属于「周期工具」那一组 —— 未激活时这一行不摆 */
-      room?: 'bookshelf' | 'notebook' | 'resources'
-    }[] = [
-      { label: FOLDERS.projects, path: FOLDERS.projects, icon: 'folder' },
-      { label: FOLDERS.abilityRoot, path: FOLDERS.abilityRoot, icon: 'folder' },
-      { label: FOLDERS.templates, path: FOLDERS.templates, icon: 'folder' },
-      { label: FOLDERS.feelings, path: FOLDERS.feelings, icon: 'folder' },
-      { label: '50-能力画像.md', path: '50-能力画像.md', icon: 'file-text' },
-      {
-        label: FOLDERS.resources,
-        path: FOLDERS.resources,
-        icon: 'folder',
-        room: 'resources',
-      },
-      {
-        label: FOLDERS.bookshelf,
-        path: FOLDERS.bookshelf,
-        icon: 'folder',
-        room: 'bookshelf',
-      },
-      {
-        label: FOLDERS.notebook,
-        path: FOLDERS.notebook,
-        icon: 'folder',
-        room: 'notebook',
-      },
-      { label: FOLDERS.generated, path: FOLDERS.generated, icon: 'folder' },
-    ]
-    for (const e of entries) {
-      if (e.room && !licenseAllowsRoom(e.room)) continue
-      const row = list.createEl('button', {
-        cls: 'fo-tree-item',
-        attr: { type: 'button' },
-      })
-      const ic = row.createSpan({ cls: 'fo-tree-icon' })
-      setIcon(ic, e.icon)
-      row.createSpan({ cls: 'fo-tree-title', text: e.label })
-      row.addEventListener('click', onAsync(async () => {
-        const file = this.app.vault.getAbstractFileByPath(e.path)
-        if (!file) {
-          new Notice(`未找到 ${e.path}`)
-          return
-        }
-        if ('extension' in file) {
-          await this.app.workspace.getLeaf(false).openFile(file as never)
-        } else {
-          new Notice(`文件夹：${e.path}（在 Obsidian 文件列表中打开）`)
-        }
       }))
     }
   }

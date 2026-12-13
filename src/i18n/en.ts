@@ -6,12 +6,10 @@ export const en = {
   tabs: {
     overview: 'Overview',
     current: 'Current project',
-    files: 'All files',
   },
   sections: {
     daily: 'Overview & daily',
     tools: 'Cycle tools',
-    folders: 'Vault folders',
     currentRooms: 'This project',
   },
   rooms: {
@@ -388,7 +386,7 @@ export const en = {
     fileTree: 'File tree',
     nativeTree: 'Native file explorer',
     nativeTreeDesc:
-      'Keep Obsidian’s core file list; sidebar “All files” lists OneBreath·OS folders.',
+      'Keep Obsidian’s core file list; OneBreath·OS keeps its training data in its own numbered folders.',
     startup: 'Startup & data',
     openHome: 'Open overview board on startup',
     openHomeDesc: 'Open the overview board when Obsidian starts.',

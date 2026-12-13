@@ -8,12 +8,10 @@ export const zh: FoMessages = {
   tabs: {
     overview: '总览',
     current: '当前项目',
-    files: '全部文件',
   },
   sections: {
     daily: '总览与日常',
     tools: '周期工具',
-    folders: '库文件夹',
     currentRooms: '本项目房间',
   },
   rooms: {
@@ -384,7 +382,7 @@ export const zh: FoMessages = {
     fileTree: '文件树',
     nativeTree: '原生文件树',
     nativeTreeDesc:
-      '保留 Obsidian 核心「文件列表」；侧栏「全部文件」列出一息·OS 文件夹。',
+      '保留 Obsidian 核心「文件列表」；一息·OS 的训练数据放在自己的编号文件夹里。',
     startup: '启动与数据',
     openHome: '启动打开总看板',
     openHomeDesc: '启动 Obsidian 时打开总看板。',

@@ -19,8 +19,8 @@ export type Room =
   | 'planet'
   | 'ability'
 
-/** 一息 binder tabs: 总览 / 当前项目 / 全部文件 */
-export type SidebarTab = 'overview' | 'current' | 'files'
+/** 一息 binder tabs: 总览 / 当前项目 */
+export type SidebarTab = 'overview' | 'current'
 
 export const PROJECT_TYPES = [
   'AIDA2',
@@ -421,7 +421,9 @@ function asMcpServers(raw: unknown): McpServerConfig[] {
 }
 
 function asSidebarTab(v: unknown): SidebarTab {
-  if (v === 'current' || v === 'files') return v
+  // 旧的 'files'（已下线的「全部文件」标签）落到 overview —— 老配置不会把用户
+  // 卡在一个已经不存在的标签上。
+  if (v === 'current') return v
   return 'overview'
 }
 
