@@ -41,6 +41,23 @@ permissions:
   contents: read         # 读源码与 release 资产
 ```
 
+### 目录扫描结果（0.5.125 实测）
+
+**0 Error / 0 Warning / 7 Pass / 2 Recommendation**
+
+| 区块 | 结果 |
+| --- | --- |
+| Releases | ✅ Pass —— `main.js` 与 `styles.css` 均有已验证的 artifact attestation |
+| Behavior | 2 条 Recommendation（vault 枚举 / 剪贴板）、2 条 Pass |
+| Dependencies | ✅ Pass —— 无脆弱依赖 |
+| Code obfuscation | ✅ Pass |
+| Build verification | ✅ Pass —— 从 tag 重建与发布件逐字节一致 |
+
+Source code 与 CSS lint 两个区块整体消失（该区块只在有问题时出现）。
+
+剩下的两条 Recommendation 是插件的固有行为 —— 训练日志插件本来就要枚举 vault 文件、
+往剪贴板写内容，不是可以「修掉」的东西，也不挡提交。
+
 ### 对插件的影响
 
 零。只多了一个 `.github/` 下的文件 —— `main.js` / `styles.css` 一个字节都没动
