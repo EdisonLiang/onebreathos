@@ -14,6 +14,7 @@ import {
   t,
 } from './i18n'
 import { renderLicensePanel } from './licenseUi'
+import { exportSettingsBackup, SETTINGS_BACKUP_PATH } from './settingsExport'
 import {
   SETTINGS_PAGES,
   type SettingsPageId,
@@ -319,13 +320,19 @@ export class FreedivingSettingTab extends PluginSettingTab {
     new Setting(el).setName(t('general.backup')).setHeading()
     new Setting(el)
       .setName(t('general.backupCurrent'))
-      .setDesc(t('general.backupDesc'))
+      .setDesc(t('general.backupDesc', { path: SETTINGS_BACKUP_PATH }))
       .addButton((b) =>
         b.setButtonText(t('general.backupBtn')).onClick(async () => {
-          await navigator.clipboard.writeText(
-            JSON.stringify(this.plugin.data, null, 2),
-          )
-          new Notice(t('general.backedUp'))
+          try {
+            const path = await exportSettingsBackup(
+              this.plugin.app,
+              this.plugin.data,
+            )
+            new Notice(t('general.backedUp', { path }))
+          } catch (e) {
+            console.warn('[freediving-os] 设置备份导出失败', e)
+            new Notice(t('general.backupFailed'))
+          }
         }),
       )
   }

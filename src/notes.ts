@@ -9,8 +9,9 @@ import {
   type LessonTemplate,
   type TemplateCard,
 } from './abilityPoints'
-import { CAPABILITY_PATH, FOLDERS, newId, sanitizeFileName } from './paths'
+import { CAPABILITY_PATH, FOLDERS, SESSION_ROOTS, newId, sanitizeFileName } from './paths'
 import { fmStr } from './frontmatter'
+import { filesUnder, filesUnderAll } from './vaultScan'
 import { licenseGate } from './license'
 import { resolveTrack } from './nervousTrack'
 import { isReadableSchema, schemaLabel } from './schema'
@@ -206,12 +207,7 @@ export async function seedDefaultTemplate(app: App): Promise<void> {
 
 export function loadAbilityLibrary(app: App): AbilityPoint[] {
   const out: AbilityPoint[] = []
-  for (const file of app.vault.getMarkdownFiles()) {
-    if (
-      !file.path.startsWith(FOLDERS.skill) &&
-      !file.path.startsWith(FOLDERS.assess)
-    )
-      continue
+  for (const file of filesUnderAll(app, [FOLDERS.skill, FOLDERS.assess])) {
     const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'ability_point') continue
     const kind = meta.kind === 'assess' ? 'assess' : 'skill'
@@ -272,8 +268,7 @@ function parseCards(raw: unknown): TemplateCard[] {
 
 export function loadTemplates(app: App): LessonTemplate[] {
   const list: LessonTemplate[] = []
-  for (const file of app.vault.getMarkdownFiles()) {
-    if (!file.path.startsWith(FOLDERS.templates)) continue
+  for (const file of filesUnder(app, FOLDERS.templates)) {
     const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'lesson_card_template') continue
     list.push({
@@ -485,8 +480,7 @@ function parseSets(raw: unknown): FoSetCard[] {
 
 export function loadProjects(app: App): FoProject[] {
   const list: FoProject[] = []
-  for (const file of app.vault.getMarkdownFiles()) {
-    if (!file.path.startsWith(FOLDERS.projects)) continue
+  for (const file of filesUnder(app, FOLDERS.projects)) {
     if (!file.path.endsWith('/项目.md') && file.basename !== '项目') continue
     const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'project') continue
@@ -507,7 +501,7 @@ export function loadProjects(app: App): FoProject[] {
 
 export function loadSessions(app: App, project?: FoProject | null): FoSession[] {
   const list: FoSession[] = []
-  for (const file of app.vault.getMarkdownFiles()) {
+  for (const file of filesUnderAll(app, SESSION_ROOTS)) {
     const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'session') continue
     const projectId = fmStr(meta.project_id ?? '')
@@ -670,8 +664,7 @@ export async function writeSessionFromTemplate(
 
 export function loadFeelings(app: App): FoFeeling[] {
   const list: FoFeeling[] = []
-  for (const file of app.vault.getMarkdownFiles()) {
-    if (!file.path.startsWith(FOLDERS.feelings)) continue
+  for (const file of filesUnder(app, FOLDERS.feelings)) {
     const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'feeling') continue
     list.push({
@@ -905,11 +898,9 @@ export type FoBookshelfNote = {
 
 /** Markdown notes on the local bookshelf (direct children of 65-书架). */
 export function loadBookshelfNotes(app: App): FoBookshelfNote[] {
-  const prefix = `${FOLDERS.bookshelf}/`
   const out: FoBookshelfNote[] = []
-  for (const file of app.vault.getMarkdownFiles()) {
-    if (!file.path.startsWith(prefix)) continue
-    if (file.path.slice(prefix.length).includes('/')) continue
+  // 只取 65-书架 的直接子级 —— 原件 / 封面 在下一层，不算书架笔记。
+  for (const file of filesUnder(app, FOLDERS.bookshelf, { recursive: false })) {
     const meta = fmCompatible(file, app)
     const title =
       (typeof meta?.title === 'string' && meta.title) ||

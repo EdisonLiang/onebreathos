@@ -1,5 +1,65 @@
 # 更新日志
 
+## 0.5.126 —— 收窄 vault 枚举范围；设置备份不再走剪贴板
+
+社区目录扫描器最后两条 Recommendation 一起清了。**训练功能与笔记数据格式没有变化**，
+但有两处**可见的行为变化**，写在下面「对用户意味着什么」里。
+
+### 这两条 Recommendation 在说什么
+
+- **Vault Enumeration** —— 插件调用了 `vault.getMarkdownFiles()` / `vault.getFiles()`，
+  这类 API 一次性把**整个库**的文件路径交给插件，等于开放了用户所有文件的路径清单。
+- **Clipboard Access** —— 插件调用了 `navigator.clipboard.writeText()`，
+  写进系统剪贴板的内容对剪贴板里的其它程序可见。
+
+### 改了什么
+
+**1. 枚举范围收缩到插件自有目录。** 新增 `src/vaultScan.ts`，
+把 `TFolder.children` 顺着插件自己那几个目录走一遍，替代全库枚举：
+
+```ts
+// 以前：整个库的路径都拿到了，再靠 startsWith 过滤掉不要的
+for (const file of app.vault.getMarkdownFiles()) {
+  if (!file.path.startsWith(FOLDERS.feelings)) continue
+  ...
+}
+
+// 现在：只走插件自己管的目录
+for (const file of filesUnder(app, FOLDERS.feelings)) { ... }
+```
+
+9 处 `getMarkdownFiles()`（能力点 / 课卡模版 / 项目 / 课次 / 感觉池 / 书架 /
+潜水日志 / 笔记本 / 训练复盘）与 1 处 `getFiles()`（封面兜底）全部改掉。
+`TFolder.children` 是 Obsidian 的公开 API（0.9.7 起）。
+
+**2. 设置备份改成导出 vault 文件。** 「备份当前设置」不再写剪贴板，改为写到
+`90-附件/一息设置备份.json`（同名文件覆盖）。
+
+### 对用户意味着什么
+
+- **课次笔记只认项目目录下的那一份。** session 笔记分两类：课次笔记（挂在项目下）
+  与全局笔记（不挂项目）。读取时只扫 `10-项目/` 与 `70-课卡生成/` 两个根。
+  如果你手动把某个 `fo_type: session` 的笔记挪到了这两个目录之外，插件不再加载它 ——
+  把笔记挪回 `10-项目/<项目>/课次/` 即可。
+- **封面图的兜底查找范围变窄了。** 以前 frontmatter 里的封面路径写错时，插件会在
+  **整个库**里按文件名找；现在只在「笔记所在目录 + `65-书架/` + `90-附件/`」里找。
+  放在其它位置的图片需要把 frontmatter 的路径写对。
+- **备份文件里的请求头密钥会被隐藏。** 备份从剪贴板（瞬时、本机）变成了 vault 文件
+  （**持久、会跟着 iCloud 同步出去**）。所以导出前会洗一遍：
+  密钥引用（`keychain://…` / `obsidian-secret://…`）与
+  `accept` / `content-type` 这类无害请求头原样保留，
+  其余请求头的值一律替换成 `<redacted>`。
+
+### 验证
+
+- 用真实库做**新旧逻辑对拍**：9 个读取器在新旧实现下拿到的文件集合**完全一致**
+  （能力点 8 / 模版 1 / 项目 1 / 课次 3 / 感觉 11 / 书架 7 / 潜水日志 4 / 笔记本 6 / 复盘 3）。
+- 官方 `eslint-plugin-obsidianmd` 规则集：**0 error / 0 warning**。
+- MCP harness：**127/127** 通过。
+- 构建产物里 `getMarkdownFiles` / `getFiles()` 出现 **0** 次。
+
+---
+
 ## 0.5.125 —— 给 Release 发布件补上 provenance 证明（artifact attestation）
 
 **插件功能与数据格式没有任何变化。** 插件代码一行未动 —— 这一版是纯发版工程：

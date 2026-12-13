@@ -401,9 +401,11 @@ export const en = {
     scanned: 'Training data rescanned',
     backup: 'Settings backup & restore',
     backupCurrent: 'Back up settings',
-    backupDesc: 'Copy to clipboard (JSON).',
-    backupBtn: 'Back up',
-    backedUp: 'Settings copied to clipboard',
+    backupDesc:
+      'Export to {path} in the vault (JSON). Secret header values are redacted.',
+    backupBtn: 'Export',
+    backedUp: 'Settings exported to {path}',
+    backupFailed: 'Settings export failed — see the console',
   },
   appearance: {
     title: 'Appearance',

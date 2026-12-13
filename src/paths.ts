@@ -24,6 +24,23 @@ export const FOLDERS = {
   attachments: '90-附件',
 } as const
 
+/**
+ * session 笔记只有两类：课次笔记（挂在项目下）与全局笔记（不挂项目）。
+ *
+ * - 课次笔记只建在 `10-项目/<项目>/课次/` 下 —— `createSessionNote()` 强制走
+ *   项目目录，课次不游离在项目外。
+ * - 全局笔记落在 `70-课卡生成/`（侧边栏里是不挂项目的顶层入口）。
+ *
+ * 读取时只扫这两个根，不再全库枚举。
+ */
+export const SESSION_ROOTS = [FOLDERS.projects, FOLDERS.generated] as const
+
+/**
+ * 封面图兜底查找时允许翻的目录 —— 全是插件自有目录。
+ * 插件自己抽出来的 epub 封面在 `65-书架/封面/`，附件在 `90-附件/`。
+ */
+export const COVER_SEARCH_FOLDERS = [FOLDERS.bookshelf, FOLDERS.attachments] as const
+
 export const CAPABILITY_PATH = '50-能力画像.md'
 
 export function sanitizeFileName(title: string): string {

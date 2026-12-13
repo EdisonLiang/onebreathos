@@ -1,5 +1,5 @@
 {
-  "version": "0.5.125",
-  "notes": "给 GitHub Release 的发布件补上 artifact attestation（provenance 证明）：现在可以用 gh attestation verify main.js --repo EdisonLiang/onebreathos 验证下载到的 main.js 确实由本仓库源码构建而成。插件功能与数据格式没有变化。",
+  "version": "0.5.126",
+  "notes": "只读插件自己管的目录，不再扫整个库；「备份当前设置」改为导出到 90-附件/一息设置备份.json，不再写剪贴板（导出时请求头里的密钥值会被隐藏）。",
   "url": ""
 }

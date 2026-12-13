@@ -17,6 +17,7 @@ import {
 } from './openMeteo'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
 import { fmStr } from './frontmatter'
+import { filesUnder } from './vaultScan'
 import { isReadableSchema } from './schema'
 import { licenseGate } from './license'
 import { FO_SCHEMA } from './types'
@@ -1142,8 +1143,7 @@ function fm(file: TFile, app: App): Record<string, unknown> | undefined {
 
 export function loadDiveLogs(app: App): FoDiveLog[] {
   const out: FoDiveLog[] = []
-  for (const file of app.vault.getMarkdownFiles()) {
-    if (!file.path.startsWith(`${FOLDERS.diveLogs}/`)) continue
+  for (const file of filesUnder(app, FOLDERS.diveLogs)) {
     const meta = fm(file, app)
     if (!isReadableSchema(meta)) {
       console.warn(

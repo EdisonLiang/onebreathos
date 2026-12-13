@@ -204,7 +204,7 @@ export function looksLikeSecret(value: string): boolean {
 }
 
 /** 手动「存入钥匙串」时，这些头不值得进钥匙串。 */
-const NON_SECRET_HEADERS = new Set([
+export const NON_SECRET_HEADERS = new Set([
   'accept',
   'content-type',
   'user-agent',

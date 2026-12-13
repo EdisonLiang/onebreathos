@@ -1,6 +1,8 @@
 import type { MarkdownPostProcessorContext } from 'obsidian'
 import { t } from './i18n'
 import { fmStr } from './frontmatter'
+import { COVER_SEARCH_FOLDERS } from './paths'
+import { findFileByName } from './vaultScan'
 import type FreedivingOsPlugin from './main'
 
 const COVER_CLASS = 'fo-note-cover'
@@ -108,16 +110,17 @@ export class CoverController {
     if (!linkPath) return ''
     const metadataCache = this.plugin.app.metadataCache
     let destination = metadataCache.getFirstLinkpathDest(linkPath, sourcePath)
-    if (
-      !destination &&
-      linkPath.includes('/') &&
-      typeof this.plugin.app.vault.getFiles === 'function'
-    ) {
-      const name = linkPath.split('/').pop()
-      const same = name
-        ? this.plugin.app.vault.getFiles().filter((f) => f?.name === name)
-        : []
-      if (same.length === 1) destination = same[0]
+    if (!destination && linkPath.includes('/')) {
+      // 兜底：frontmatter 里的路径写错了，但同名文件在插件自有目录里找得到。
+      // （以前是 `vault.getFiles()` 全库按文件名找 —— 等于把整个库的文件名清单交出去。）
+      const name = linkPath.split('/').pop() ?? ''
+      const sourceDir = sourcePath.includes('/')
+        ? sourcePath.slice(0, sourcePath.lastIndexOf('/'))
+        : ''
+      destination = findFileByName(this.plugin.app, name, [
+        ...(sourceDir ? [sourceDir] : []),
+        ...COVER_SEARCH_FOLDERS,
+      ])
     }
     if (destination && typeof this.plugin.app.vault.getResourcePath === 'function') {
       return this.plugin.app.vault.getResourcePath(destination)

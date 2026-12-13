@@ -1,6 +1,7 @@
 import { TFile, type App } from 'obsidian'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
 import { fmStr } from './frontmatter'
+import { filesUnder } from './vaultScan'
 import { isReadableSchema } from './schema'
 import { licenseGate } from './license'
 import { FO_SCHEMA, type FoFeeling, type FoSession } from './types'
@@ -294,8 +295,7 @@ function fm(file: TFile, app: App): Record<string, unknown> | undefined {
 
 export function loadReviews(app: App): FoReview[] {
   const out: FoReview[] = []
-  for (const file of app.vault.getMarkdownFiles()) {
-    if (!file.path.startsWith(`${FOLDERS.reviews}/`)) continue
+  for (const file of filesUnder(app, FOLDERS.reviews)) {
     const meta = fm(file, app)
     if (!isReadableSchema(meta)) {
       console.warn(

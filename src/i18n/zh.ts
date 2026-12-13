@@ -397,9 +397,10 @@ export const zh: FoMessages = {
     scanned: '已重新扫描训练数据',
     backup: '设置备份与恢复',
     backupCurrent: '备份当前设置',
-    backupDesc: '复制到剪贴板（JSON）。',
-    backupBtn: '备份',
-    backedUp: '设置已复制到剪贴板',
+    backupDesc: '导出到 vault 里的 {path}（JSON）。请求头中的密钥值会被隐藏。',
+    backupBtn: '导出',
+    backedUp: '设置已导出到 {path}',
+    backupFailed: '设置导出失败，详见控制台',
   },
   appearance: {
     title: '外观',

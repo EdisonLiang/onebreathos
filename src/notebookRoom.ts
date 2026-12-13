@@ -1,6 +1,7 @@
 import { TFile, type App } from 'obsidian'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
 import { fmStr } from './frontmatter'
+import { filesUnder } from './vaultScan'
 import { loadBookshelfNotes, type FoBookshelfNote } from './notes'
 import { isReadableSchema } from './schema'
 import { licenseGate } from './license'
@@ -247,13 +248,9 @@ function extractExcerpt(body: string): { excerpt: string | null; rest: string } 
 
 export async function listNotebookNotes(app: App): Promise<NotebookNote[]> {
   await ensureNotebookFolder(app)
-  const files = app.vault
-    .getMarkdownFiles()
-    .filter(
-      (f) =>
-        f.path.startsWith(`${FOLDERS.notebook}/`) &&
-        !f.name.startsWith('_'),
-    )
+  const files = filesUnder(app, FOLDERS.notebook).filter(
+    (f) => !f.name.startsWith('_'),
+  )
   const notes: NotebookNote[] = []
   for (const file of files) {
     try {
