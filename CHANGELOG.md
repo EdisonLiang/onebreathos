@@ -1,5 +1,47 @@
 # 更新日志
 
+## 0.5.123 —— 清掉官方扫描器最后一条 CSS 警告：wiki 链接的虚线下划线改实线
+
+功能与数据格式**没有变化**。
+
+### 0.5.122 的官方扫描结果（存档）
+
+扫描卡在 Manifest 区块报了一条 **Error**：
+
+> The manifest has invalid JSON format: This operation was aborted
+
+三个来源都单独验过，manifest.json 本身是合法 JSON（发布资产、raw tag、raw main
+三处都 `http=200` 且能解析）—— 这是扫描器侧抓取被中断（`AbortError`）的瞬时报错，
+不是文件有问题。但那次扫描始终停在 Pending、其余区块没跑完，而目录对同一个版本
+不会重扫，所以只能发新版本再触发一次。
+
+### 去掉 `text-decoration` 里的 `dashed`
+
+0.5.122 改回短写之后，扫描器剩下的最后一条 CSS 警告是：
+
+> Unexpected browser feature "text-decoration" is only partially supported by Obsidian 1.11.4
+> styles.css:6023
+
+**关键在 6023 这一条独有**：同一文件里另外 4 处 `text-decoration: underline`
+与 1 处 `text-decoration: none` 都没被点。触发警告的是 shorthand 里的
+**style 分量**（`dashed`），不是 `underline` 本身。
+
+所以只去掉 `dashed`：
+
+```css
+/* 改前 */
+text-decoration: underline dashed;
+/* 改后 */
+text-decoration: underline;
+```
+
+`text-underline-offset: 0.18em` 保留不变。
+
+**外观取舍**：wiki 链接的下划线从虚线变实线。虚线在 Obsidian 里本来就没有被
+标记为「部分支持」，但扫描器按最保守的浏览器特性表判它不可依赖 —— 用实线换掉
+是最省事也最稳的做法。如果要保住虚线，得改用 `repeating-linear-gradient`
+自己画下划线，代价是一个伪元素加一层定位，在 inline 元素上还容易和换行打架。
+
 ## 0.5.122 —— 跟进官方扫描器复查：text-decoration 改回短写，清掉最后一条 CSS 警告
 
 功能与数据格式**没有变化**。0.5.121 发出去后目录重扫，**Error 已经清零**，

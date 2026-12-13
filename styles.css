@@ -6020,7 +6020,7 @@ button.fo-wiki-link {
   color: #2f9e44;
   font: inherit;
   line-height: inherit;
-  text-decoration: underline dashed;
+  text-decoration: underline;
   text-underline-offset: 0.18em;
   cursor: pointer;
 }
