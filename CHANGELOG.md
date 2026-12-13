@@ -1,5 +1,74 @@
 # 更新日志
 
+## 0.5.124 —— 设置页的 `display()` 退成一层适配，清掉扫描器最后一条 Recommendation
+
+功能与数据格式**没有变化**，设置页的外观与交互也**完全不变**。
+
+### 这条 Recommendation 到底在说什么
+
+扫描器在 0.5.123 上留了一条：
+
+> `display` is deprecated. Since 1.13.0. Use `{@link getSettingDefinitions}` instead.
+> src/settings.ts:179 / 202 / 503 / 560
+
+那 4 个位置正是 `this.display()` 的**调用点**（切页、授权后刷新、更新检查后刷新），
+方法声明本身在第 142 行，扫描器**没有**报 —— 说明它查的是「引用」而不是「声明」。
+
+### 为什么不迁移到声明式 API
+
+Obsidian 1.13.0 起提供 `getSettingDefinitions()`，`obsidian.d.ts:9355` 的注释说得很死：
+
+> Not called when `getSettingDefinitions` returns a non-empty array; the tab is
+> rendered declaratively from those definitions instead. **Only implement
+> display() as a fallback for plugins that need to support Obsidian versions
+> older than 1.13.0.**
+
+本插件 `minAppVersion` 是 **1.8.7** —— 低于 1.13.0，所以 `display()` 正是官方指定的用法。
+官方 `eslint-plugin-obsidianmd` 的三条规则也是同一个立场：
+
+| 规则 | 级别 | 对本插件的判定 |
+| --- | --- | --- |
+| `require-display` | problem | **minAppVersion < 1.13.0 必须实现 `display()`**，否则旧版 Obsidian 上设置页根本不渲染 → 我们必须保留 |
+| `no-deprecated-display` | suggestion | 只在 minAppVersion ≥ 1.13.0 **且** `getSettingDefinitions()` 返回非空时才要求删掉 → 我们两条都不满足 |
+| `prefer-update-over-display` | suggestion | `update()` 在 1.13 之前不存在，所以也不该用 |
+
+该插件的 `noDeprecatedOptions()` 里甚至专门放行了这一条：
+
+> `this.display()` in a tab that overrides display(): the override is declared in
+> the plugin's own file, and inherits the @deprecated tag from SettingTab#display().
+
+**本地判绿是对的** —— 扫描器跑的是不带 minAppVersion 豁免的通用弃用检查。
+
+真要迁移，代价是：抬 `minAppVersion` 到 1.13.0（1.8.7–1.12.x 的用户会被
+`versions.json` 挡回 0.5.123）、自绘的导航条（`.fo-settings-pages` /
+`.fo-settings-page-tab`，带方向键导航）被 Obsidian 自己的页面列表换掉，
+以及不同 Obsidian 版本看到两套不同的设置页。**不划算。**
+
+### 那这次改了什么
+
+不改行为，只改结构：把渲染体从 `display()` 抽到插件自己的 `renderAll()`，
+`display()` 退化成一层适配，插件内部不再调用这个已废弃的 API。
+
+```ts
+display(): void {
+  this.renderAll()
+}
+
+private renderAll(): void {
+  // 原来的 display() 方法体，一字未改
+}
+```
+
+4 处 `this.display()` → `this.renderAll()`：切页（两个）、授权面板回调、更新检查回调。
+
+`display()` **保留** —— `require-display` 要求它在，这是官方给低版本插件留的口子。
+
+### 验证
+
+- `npm run ship` 通过，`npm run preflight` 全绿
+- 本地官方规则集 **0 error / 0 warning**，MCP harness **127/127**
+- 设置页的渲染路径一字未改（渲染体整体搬进 `renderAll()`），外观与交互零变化
+
 ## 0.5.123 —— 清掉官方扫描器最后一条 CSS 警告：wiki 链接的虚线下划线改实线
 
 功能与数据格式**没有变化**。

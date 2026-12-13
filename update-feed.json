@@ -1,5 +1,5 @@
 {
-  "version": "0.5.123",
-  "notes": "清掉官方扫描器最后一条 CSS 警告：wiki 链接的虚线下划线（text-decoration: underline dashed）在 Obsidian 里只部分支持，改成实线 underline。功能与数据格式无变化。",
+  "version": "0.5.124",
+  "notes": "清掉社区目录扫描器的最后一条 Recommendation：设置页的 display() 退化成一层适配，真正的渲染移到插件自己的 renderAll()，插件代码不再调用已废弃的 Obsidian API。设置页外观与行为完全不变。",
   "url": ""
 }

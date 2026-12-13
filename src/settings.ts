@@ -139,7 +139,26 @@ export class FreedivingSettingTab extends PluginSettingTab {
     return []
   }
 
+  /**
+   * Obsidian 调用设置页的入口。
+   *
+   * 这里只做一层适配，真正的渲染在 renderAll()。分开的原因是：
+   *
+   * 1. display() 从 Obsidian 1.13 起被标记 deprecated，但本插件 minAppVersion 是
+   *    1.8.7 —— eslint-plugin-obsidianmd 的 require-display 规则明确要求
+   *    minAppVersion < 1.13.0 的插件必须实现 display()（否则旧版 Obsidian 上设置页
+   *    根本不渲染）；no-deprecated-display 只在 minAppVersion ≥ 1.13.0 且
+   *    getSettingDefinitions() 返回非空数组时才要求删掉它。两条我们都不满足，
+   *    所以 display() 保留 —— 这是官方给低版本插件留的口子，不是漏改。
+   * 2. 页内刷新（切页、授权后、更新检查后）走自己的 renderAll()，
+   *    而不是反过来去调 Obsidian 的入口：插件自己的代码不该引用一个已废弃的 API。
+   */
   display(): void {
+    this.renderAll()
+  }
+
+  /** 渲染整个设置页。Obsidian 的入口和页内刷新都走这里。 */
+  private renderAll(): void {
     syncLocaleFromObsidian()
     const { containerEl } = this
     this.unsubUpdates?.()
@@ -176,7 +195,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
       tab.addEventListener('click', onAsync(async () => {
         this.plugin.data.settingsPage = p.id
         await this.plugin.saveSettings()
-        this.display()
+        this.renderAll()
       }))
     }
 
@@ -199,7 +218,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
       void (async () => {
         this.plugin.data.settingsPage = target.dataset.page as SettingsPageId
         await this.plugin.saveSettings()
-        this.display()
+        this.renderAll()
         containerEl
           .querySelector<HTMLButtonElement>(
             `.fo-settings-page-tab[data-page="${target.dataset.page}"]`,
@@ -500,7 +519,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
   }
 
   private renderLicense(el: HTMLElement) {
-    renderLicensePanel(el, this.plugin, () => this.display())
+    renderLicensePanel(el, this.plugin, () => this.renderAll())
   }
 
   private renderUpdates(el: HTMLElement) {
@@ -557,7 +576,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
         b.setButtonText(t('updates.check')).onClick(() => {
           void this.plugin.updater.check({ showNotice: true }).then(() => {
             this.plugin.updater.syncNotice({ force: true })
-            this.display()
+            this.renderAll()
           })
         })
       })
