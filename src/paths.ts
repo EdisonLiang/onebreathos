@@ -29,11 +29,12 @@ export const FOLDERS = {
  *
  * - 课次笔记只建在 `10-项目/<项目>/课次/` 下 —— `createSessionNote()` 强制走
  *   项目目录，课次不游离在项目外。
- * - 全局笔记落在 `70-课卡生成/`（侧边栏里是不挂项目的顶层入口）。
+ * - 全局笔记落在 `66-笔记本/`，与笔记本笔记同池（靠 `fo_type` 区分，互不干扰）：
+ *   它不挂任何项目，在哪个项目下都算数。
  *
  * 读取时只扫这两个根，不再全库枚举。
  */
-export const SESSION_ROOTS = [FOLDERS.projects, FOLDERS.generated] as const
+export const SESSION_ROOTS = [FOLDERS.projects, FOLDERS.notebook] as const
 
 /**
  * 封面图兜底查找时允许翻的目录 —— 全是插件自有目录。

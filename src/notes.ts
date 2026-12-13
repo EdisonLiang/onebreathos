@@ -406,7 +406,9 @@ function sessionNoteContent(s: {
     `fo_schema: ${FO_SCHEMA}`,
     'fo_type: session',
     `session_id: ${s.id}`,
-    `project_id: ${s.project_id}`,
+    // 全局笔记不带 project_id —— 空值写成 `project_id:` 会被 YAML 读成 null，
+    // 不如干脆不写这一行。
+    s.project_id ? `project_id: ${s.project_id}` : null,
     `title: ${yamlEscape(s.title)}`,
     `date: ${s.date}`,
     `protocol: ${yamlEscape(s.protocol)}`,
@@ -501,13 +503,20 @@ export function loadProjects(app: App): FoProject[] {
 
 export function loadSessions(app: App, project?: FoProject | null): FoSession[] {
   const list: FoSession[] = []
+  const seenIds = new Set<string>()
   for (const file of filesUnderAll(app, SESSION_ROOTS)) {
     const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'session') continue
     const projectId = fmStr(meta.project_id ?? '')
-    if (project && projectId !== project.id) continue
+    // 全局笔记（没有 project_id）在每个项目下都算数 —— 与「全局感觉」同理。
+    if (project && projectId && projectId !== project.id) continue
+    const id = fmStr(meta.session_id ?? file.basename)
+    // session_id 是课次的身份：同一份课次被复制到两处（路径排序靠前的先算），
+    // 别让它变成两条。
+    if (seenIds.has(id)) continue
+    seenIds.add(id)
     list.push({
-      id: fmStr(meta.session_id ?? file.basename),
+      id,
       title: fmStr(meta.title ?? file.basename),
       date: fmStr(meta.date ?? ''),
       protocol: fmStr(meta.protocol ?? ''),
@@ -574,9 +583,16 @@ export async function createProjectNote(
   }
 }
 
+/**
+ * 新建课次笔记。
+ *
+ * `project` 传 null 就是**全局笔记**：不挂项目，落在 `66-笔记本/`，
+ * 在哪个项目下都可见。传了项目就是课次笔记，只建在 `10-项目/<项目>/课次/` 下 ——
+ * 课次不游离在项目外。
+ */
 export async function createSessionNote(
   app: App,
-  project: FoProject,
+  project: FoProject | null,
   input: {
     title: string
     protocol?: string
@@ -586,13 +602,14 @@ export async function createSessionNote(
   },
 ): Promise<TFile | null> {
   if (!licenseGate('newSession')) return null
-  await ensureFolder(app, `${project.folder}/课次`)
+  const folder = project ? `${project.folder}/课次` : FOLDERS.notebook
+  await ensureFolder(app, folder)
   const date = new Date().toISOString().slice(0, 10)
   const id = newId('sess')
   const title = input.title.trim() || `课次 ${date}`
-  let path = `${project.folder}/课次/${sanitizeFileName(title)}.md`
+  let path = `${folder}/${sanitizeFileName(title)}.md`
   if (app.vault.getAbstractFileByPath(path)) {
-    path = `${project.folder}/课次/${sanitizeFileName(title)}-${id.slice(-4)}.md`
+    path = `${folder}/${sanitizeFileName(title)}-${id.slice(-4)}.md`
   }
   return app.vault.create(
     path,
@@ -601,7 +618,7 @@ export async function createSessionNote(
       title,
       date,
       protocol: input.protocol ?? 'blank',
-      project_id: project.id,
+      project_id: project?.id ?? '',
       sets: input.sets ?? [],
       scene_goal: input.scene_goal,
       max_depth: input.max_depth,
@@ -611,7 +628,7 @@ export async function createSessionNote(
 
 export async function writeSessionFromTemplate(
   app: App,
-  project: FoProject,
+  project: FoProject | null,
   template: LessonTemplate,
   existing?: FoSession | null,
 ): Promise<TFile | null> {
@@ -639,7 +656,7 @@ export async function writeSessionFromTemplate(
     title: existing?.title ?? template.title,
     date: existing?.date ?? new Date().toISOString().slice(0, 10),
     protocol: template.id,
-    project_id: project.id,
+    project_id: project?.id ?? '',
     scene_goal:
       template.blurb || `自定课卡：${skillN} 技巧点 · ${assessN} 考核点`,
     motor_goal: `动作轨 ${motorN} 卡 · 技巧点稳住`,
@@ -1139,4 +1156,17 @@ export function feelingsForProject(
 ): FoFeeling[] {
   if (!projectId) return feelings
   return feelings.filter((f) => !f.project_id || f.project_id === projectId)
+}
+
+/**
+ * 某个项目下可见的课次 = 该项目的课次 + 全局课次（不挂项目的那些）。
+ *
+ * 与 `feelingsForProject` 同一个套路：全局的那部分在哪个项目下都算数。
+ */
+export function sessionsForProject(
+  sessions: FoSession[],
+  projectId: string | null,
+): FoSession[] {
+  if (!projectId) return []
+  return sessions.filter((s) => !s.project_id || s.project_id === projectId)
 }

@@ -73,6 +73,7 @@ export type FoSession = {
   date: string
   protocol: string
   status: 'planned' | 'active' | 'done'
+  /** 所属项目 id；**空串 = 全局笔记**（不挂项目，在任何项目下都可见）。 */
   project_id: string
   max_depth?: number
   scene_goal?: string

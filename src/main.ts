@@ -23,6 +23,7 @@ import {
   seedDemoProject,
   seedBookshelf,
   seedResources,
+  sessionsForProject,
 } from './notes'
 import {
   SEED_BOARD_CARDS,
@@ -448,7 +449,9 @@ export default class FreedivingOsPlugin extends Plugin {
       !this.data.activeSessionId ||
       !sessions.some((s) => s.id === this.data.activeSessionId)
     ) {
-      this.data.activeSessionId = sessions[0]?.id ?? null
+      // 优先选本项目的课次；本项目没有课次时才退到全局课次。
+      this.data.activeSessionId =
+        sessions.find((s) => s.project_id)?.id ?? sessions[0]?.id ?? null
     }
   }
 
@@ -461,9 +464,8 @@ export default class FreedivingOsPlugin extends Plugin {
   }
 
   visibleSessions(): FoSession[] {
-    const project = this.getActiveProject()
-    if (!project) return []
-    return this.sessions.filter((s) => s.project_id === project.id)
+    // 全局笔记（没有 project_id）在每个项目下都可见 —— 与「全局感觉」同理。
+    return sessionsForProject(this.sessions, this.getActiveProject()?.id ?? null)
   }
 
   getActiveSession(): FoSession | null {
