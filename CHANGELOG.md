@@ -1,5 +1,51 @@
 # 更新日志
 
+## 0.5.125 —— 给 Release 发布件补上 provenance 证明（artifact attestation）
+
+**插件功能与数据格式没有任何变化。** 插件代码一行未动 —— 这一版是纯发版工程：
+社区目录的自动审核最后一条 Recommendation 是「Release 的发布件缺 provenance 证明」，
+补上它需要一条 GitHub Actions 流水线。
+
+### 现在用户可以自己验证
+
+```bash
+gh attestation verify main.js --repo EdisonLiang/onebreathos
+```
+
+下载到的 `main.js` / `styles.css` / `manifest.json` 能不能被验证成「由本仓库
+源码构建出来的」，一条命令就知道。证明由 GitHub 的 Sigstore 公共实例签发，
+已写进 Rekor 透明日志。
+
+### 流水线怎么做的（`.github/workflows/attest-release.yml`）
+
+证明必须由 GitHub Actions 签发 —— 签发需要一个 OIDC token，那个 token 只有
+Actions 运行时才有。所以加了这条流水线：
+
+1. `release: published` 时自动跑（也可以 `workflow_dispatch` 给旧版本补签）
+2. 从 tag 重建 → 取 Release 上**已发布**的资产 → **逐字节比对**
+3. 比对过了才给「已发布的那些字节」签 attestation
+
+**第 2 步是硬闸门。** 用户从 Release 下载的是发布件，目录按摘要匹配 attestation
+的 subject，所以 subject 必须就是这些字节。流程把「重建结果 == 已发布字节」作为
+签名前置条件：比对不过就直接失败，绝不签一份跟发布件对不上的证明。
+
+重建与发布件逐字节一致这件事，目录自己的 "Build verification" 那一关也是这么
+验的（它连着过了好几次），流水线用的是同一套比对。
+
+### 权限只给最小集
+
+```yaml
+permissions:
+  id-token: write        # 换 OIDC 签名证书
+  attestations: write    # 写入证明
+  contents: read         # 读源码与 release 资产
+```
+
+### 对插件的影响
+
+零。只多了一个 `.github/` 下的文件 —— `main.js` / `styles.css` 一个字节都没动
+（`main.js` 的 sha256 仍是 `40340af5…`）。
+
 ## 0.5.124 —— 设置页的 `display()` 退成一层适配，清掉扫描器最后一条 Recommendation
 
 功能与数据格式**没有变化**，设置页的外观与交互也**完全不变**。

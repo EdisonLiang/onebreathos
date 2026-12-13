@@ -1,5 +1,5 @@
 {
-  "version": "0.5.124",
-  "notes": "清掉社区目录扫描器的最后一条 Recommendation：设置页的 display() 退化成一层适配，真正的渲染移到插件自己的 renderAll()，插件代码不再调用已废弃的 Obsidian API。设置页外观与行为完全不变。",
+  "version": "0.5.125",
+  "notes": "给 GitHub Release 的发布件补上 artifact attestation（provenance 证明）：现在可以用 gh attestation verify main.js --repo EdisonLiang/onebreathos 验证下载到的 main.js 确实由本仓库源码构建而成。插件功能与数据格式没有变化。",
   "url": ""
 }
