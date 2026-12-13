@@ -33,9 +33,11 @@ export function createFoDeskPaper(
 ): FoPaperHandle {
   const doc = layer.ownerDocument
   const view = doc.defaultView
-  const canvas = doc.createElement('canvas')
-  canvas.className = 'fo-flow-paper-canvas'
-  canvas.setAttribute('aria-hidden', 'true')
+  // 用 Obsidian 的 DOM helper 建 canvas（跨 document 由 DOM 自动 adopt）。
+  const canvas = createEl('canvas', {
+    cls: 'fo-flow-paper-canvas',
+    attr: { 'aria-hidden': 'true' },
+  })
   layer.prepend(canvas)
 
   const context = canvas.getContext('2d')

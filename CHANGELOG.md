@@ -1,5 +1,138 @@
 # 更新日志
 
+## 0.5.121 —— 社区目录审核的 Warning 清零：类型、Promise、API、CSS 全改合规
+
+功能与数据格式**没有变化**。这一版专门为了把社区目录自动审核里判为 **Warning** 的那几条清掉
+（Error 挡提交，Warning 不挡，但审核页面会一直挂着黄条）。
+
+改动分四块：**类型收窄**、**Promise 处理**、**受限 API 替换**、**CSS 清理**。
+
+### 一、类型收窄
+
+#### `as TFile` → `instanceof TFile`（25 处）
+
+`as` 只是骗过编译器，`instanceof` 才是真判断。涉及
+`notes.ts` / `diveLog.ts` / `dictMcp.ts` / `notebookRoom.ts` / `bookshelfReader.ts` /
+`bookshelfCover.ts` / `bookshelfImport.ts` / `reviews.ts`。
+
+#### frontmatter 取值（`no-unsafe-member-access` / `no-unsafe-assignment` / `no-base-to-string`）
+
+`processFrontMatter` 的回调原来拿到的是 `any`，于是 `fm.title` 这类访问全程无类型保护。
+现在回调显式标成 `fm: Record<string, unknown>`，取值一律走新增的
+**`src/frontmatter.ts`**：
+
+- `fmStr(value)` —— 只取标量。对象/数组返回空串，`Date` 走 `toString()`。
+
+全仓库 76 处裸 `String(x)` 改成 `fmStr(x)`。
+
+**顺手修掉一个真 bug**：原来 `String(对象)` 会得到 `"[object Object]"`，
+frontmatter 里存了数组或对象时，标题栏会直接显示这串。现在返回空串。
+
+#### 冗余断言（`no-unnecessary-type-assertion`）与联合类型去冗余（`no-redundant-type-constituents`）
+
+- `querySelector<X>()` / `querySelectorAll<X>()` / `closest<X>()` 本身就返回 `X`，断言多余。
+- `createEl('dialog')` 同理（Obsidian 的 `createEl` 有重载能推出 `HTMLDialogElement`）。
+- `string | '全部'` → `string`（`'全部'` 本来就是 `string` 的子集）。
+- `NervousTrack | string | null` → `string | null`。
+
+### 二、Promise 处理
+
+事件回调如果直接传 `async` 函数，返回的 Promise 没人接，出错就变成静默的 unhandled rejection。
+新增 **`src/async.ts`** 的 `onAsync(fn)`：把 async 回调包成返回 `void` 的形式，出错只 log。
+
+- 11 处**真正 async** 的事件回调用 `onAsync` 包起来
+  （同步回调保持同步 —— 包一层反而多一个闭包）。
+- 129 处 fire-and-forget 调用显式标 `void`（`void this.openRoom(...)` 这种）。
+
+### 三、受限 API 替换（`obsidianmd/platform` / `no-restricted-globals`）
+
+#### `fetch` 两处 —— 都不需要网络请求
+
+- **EPUB 封面**（`bookshelfCover.ts`）：原来用 `fetch()` 去拿 `blob:` URL。
+  改成从 epub 的 zip 里直读原始字节：`book.archive.getBlob(book.cover)` + `arrayBuffer()`。
+- **MCP 的 SSE 长连接**（`mcpRuntime.ts`）：SSE 要的是流式响应，
+  `requestUrl` 会把整个 body 读完才返回，永远等不到结束。改成
+  **XMLHttpRequest** 流式读：`onprogress` 里增量取 `responseText`，
+  `overrideMimeType('text/plain; charset=utf-8')` 避免浏览器缓存，
+  `readyState === 2` 时查状态码，401/403 抛 `McpAuthError`。
+
+#### `localStorage` → `app.loadLocalStorage()` / `app.saveLocalStorage()`
+
+Obsidian 官方接口，跨平台行为一致（阅读器 / 桌面端都一样）。
+
+#### 裸 `require()` → `window.require` / `window.electronRequire`
+
+插件沙箱里的裸 `require` 只放行 `'obsidian'`，本来就走不通。
+Obsidian 自己的 `app.js` 用的是 `window.require("path")` —— Electron renderer 里存在完整 Node require。
+
+#### 删文件 → `fileManager.trashFile()`
+
+`vault.delete()` / `vault.trash()` 换成 `fileManager.trashFile()`，走系统回收站，用户能找回来。
+
+#### `await book.destroy()` → `book.destroy()`
+
+epub.js 的 `destroy()` 返回 `void`，`await` 它没有意义。
+
+#### 设置页补 `getSettingDefinitions()`
+
+返回**空数组**。这个插件的设置页是自绘的多页导航，如果返回非空，
+Obsidian 1.13+ 会改走声明式渲染、把现有 UI 整个换掉。代价只是设置项不进 Obsidian 的设置搜索。
+
+#### `Document.createElement` → Obsidian 的 DOM helper（`prefer-create-el`，11 处）
+
+`createEl` / `createSpan` / `createFragment`。跨 document 时 DOM 会自动 adopt，不用手动搬节点。
+
+#### 跳转高亮不再注入 `<style>`（`no-forbidden-elements`）
+
+官方禁止创建 `style` 元素，iframe 里的也不行。改成**行内样式**，
+原值存进 `dataset.foJumpStyle`，恢复时原样写回。
+
+### 四、CSS LINT
+
+#### 336 处 `!important` 全部去掉
+
+不是简单删 —— 逐条判定「**去掉也不改变结果**」才动：
+
+- 对比 Obsidian `app.css` 里同属性的竞争者（考虑 ID / 属性值互斥 / 特异性）；
+- 对比插件自身同表规则（带 `!important` 的竞争者不算阻塞）；
+- 对比 TS 里的行内样式。
+
+`.fo-leaflet-hardened-tile` 为了继续压过 Obsidian 的 `img{max-width:100%}`，
+把选择器特异性提上去（`.leaflet-tile.fo-leaflet-hardened-tile`），而不是靠 `!important`。
+
+#### `clip-path` 3 处
+
+- `.fo-pool-field-canvas` 的 `inset(0)` —— 画布本来就是 `inset:0` 铺满这个框，裁到自身盒子等于没裁，直接删。
+- `.fo-rl-spine-ribbon` / `.fo-nb-bookmark` 的 V 形缺口 —— 改成两层 `linear-gradient` 拼图。
+
+#### `text-decoration`
+
+`text-decoration-thickness` / `text-decoration-color` 全删；
+简写改成 `text-decoration-line` + `text-decoration-style`（下划线颜色跟 `currentColor` 走）。
+
+#### `:has()` → 类名
+
+`.fo-reader-note-color.is-picked` —— TS 里加 `change` 监听同步状态。
+
+### 五、DEPENDENCIES
+
+`@xmldom/xmldom` **0.7.13 → 0.8.15**（`package.json` 里加 `overrides` 锁定）。
+
+### 验证
+
+- 本地官方规则集（`eslint-plugin-obsidianmd` 0.6.0 recommended）全量跑：**0 error / 0 warning**。
+- MCP harness 回归：**127/127** 通过。
+- 发布前硬门槛（`npm run preflight`）全绿。
+
+> ⚠️ **CSS 改动没有视觉验证**：本机沙箱起不了浏览器，336 处 `!important` 的移除靠特异性推演。
+> 改动前的原文件备份在 `.audit/styles.css.bak-0.5.120`。
+> 发布前请在 Obsidian 里过一眼主题（尤其「叠纸 / 浮岛 / 中缝」三种桌面形态）。
+
+### 已知取舍
+
+`getSettingDefinitions()` 返回空数组 —— 设置项**不进 Obsidian 的设置搜索**。
+这是为了让自绘的设置页不被 Obsidian 1.13+ 的声明式渲染换掉。
+
 ## 0.5.120 —— 社区目录审核的 Error 清零：写法改合规，minAppVersion 抬到 1.8.7
 
 功能与数据格式**没有变化**。这一版专门为了把社区目录自动审核里判为 **Error** 的那几条清掉

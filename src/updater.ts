@@ -1,5 +1,6 @@
 import { Notice, requestUrl } from 'obsidian'
 import { t } from './i18n'
+import { fmStr } from './frontmatter'
 import type FreedivingOsPlugin from './main'
 
 export type FoReleaseInfo = {
@@ -180,7 +181,7 @@ export class FoUpdater {
       return canon
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : String(error || '检查失败')
+        error instanceof Error ? error.message : fmStr(error || '检查失败')
       this.setState({ kind: 'error', message })
       if (!opts?.silentCurrent) new Notice(`检查更新失败：${message}`)
       return null
@@ -198,16 +199,17 @@ export class FoUpdater {
       return null
     }
     this.hideNotice()
-    const doc = activeDocument
-    const message = doc.createDocumentFragment()
-    const text = doc.createElement('span')
-    text.className = 'fo-update-notice__text'
-    text.dataset.foAvailVersion = release.version
-    text.textContent = t('updates.noticeNew', { ver: release.version })
-    const go = doc.createElement('button')
-    go.type = 'button'
-    go.className = 'fo-update-notice__go'
-    go.textContent = t('updates.goUpdate')
+    const message = createFragment()
+    const text = createSpan({
+      cls: 'fo-update-notice__text',
+      text: t('updates.noticeNew', { ver: release.version }),
+      attr: { 'data-fo-avail-version': release.version },
+    })
+    const go = createEl('button', {
+      cls: 'fo-update-notice__go',
+      text: t('updates.goUpdate'),
+      attr: { type: 'button' },
+    })
     message.append(text, go)
     const notice = new Notice(message, 0)
     this.notice = notice

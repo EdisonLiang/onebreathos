@@ -6,7 +6,7 @@
  * FIT: `fit-file-parser` (npm) — ArrayBuffer in Obsidian/Electron.
  */
 
-import type { App, TFile } from 'obsidian'
+import { TFile, type App } from 'obsidian'
 import FitParser from 'fit-file-parser'
 import {
   fetchOpenMeteoWeather,
@@ -16,6 +16,7 @@ import {
   type FoDiveWeather,
 } from './openMeteo'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
+import { fmStr } from './frontmatter'
 import { isReadableSchema } from './schema'
 import { licenseGate } from './license'
 import { FO_SCHEMA } from './types'
@@ -503,6 +504,16 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+/** FIT 解析结果里我们真正用到的字段 —— 全部按 unknown 收，再逐个取标量。 */
+type FitRecord = Record<string, unknown>
+type FitPayload = {
+  sessions?: FitRecord[]
+  dive_summary?: FitRecord | FitRecord[]
+  sports?: FitRecord | FitRecord[]
+  records?: FitRecord[]
+  device_infos?: FitRecord[]
+}
+
 /** Parse Garmin / Shearwater-compatible FIT (via fit-file-parser). */
 export async function parseFit(
   buffer: ArrayBuffer,
@@ -515,16 +526,14 @@ export async function parseFit(
     temperatureUnit: 'celsius',
   })
   // Obsidian Electron: ArrayBuffer ok; Node Buffer also accepted by lib
-  const data = await parser.parseAsync(buffer)
+  const data = (await parser.parseAsync(buffer)) as FitPayload
 
   const session = (data.sessions && data.sessions[0]) || null
   const summary = Array.isArray(data.dive_summary)
     ? data.dive_summary[0]
     : data.dive_summary
   const sport = Array.isArray(data.sports) ? data.sports[0] : data.sports
-  const records = (
-    Array.isArray(data.records) ? data.records : []
-  ) as unknown as Record<string, unknown>[]
+  const records = Array.isArray(data.records) ? data.records : []
 
   const samples: DiveSample[] = []
   let t0: number | null = null
@@ -545,11 +554,11 @@ export async function parseFit(
     const speed =
       num(rec.speed) ??
       num(rec.enhanced_speed) ??
-      num((rec as { enhancedSpeed?: unknown }).enhancedSpeed)
+      num(rec.enhancedSpeed)
     const ascent =
       num(rec.ascent_rate) ??
       num(rec.vertical_speed) ??
-      num((rec as { verticalSpeed?: unknown }).verticalSpeed)
+      num(rec.verticalSpeed)
     const hr = num(rec.heart_rate) ?? num(rec.heartRate)
     samples.push({
       timeSec,
@@ -978,12 +987,12 @@ export async function updateDiveLocation(
     lon: loc.lon,
   }
   const file = app.vault.getAbstractFileByPath(dive.path)
-  if (!file || !('extension' in file)) {
+  if (!(file instanceof TFile)) {
     throw new Error(`updateDiveLocation: note not found: ${dive.path}`)
   }
   // Patch frontmatter only — avoid rewriting the whole samples body
   // (full rewrite was slow / easy to race with metadataCache).
-  await app.fileManager.processFrontMatter(file as TFile, (front) => {
+  await app.fileManager.processFrontMatter(file, (front: Record<string, unknown>) => {
     front.site = loc.site
     front.lat = loc.lat
     front.lon = loc.lon
@@ -1060,8 +1069,8 @@ export async function enrichDiveWeather(
   }
   if (!dive.path) return next
   const file = app.vault.getAbstractFileByPath(dive.path)
-  if (!file || !('extension' in file)) return next
-  await app.fileManager.processFrontMatter(file as TFile, (front) => {
+  if (!(file instanceof TFile)) return next
+  await app.fileManager.processFrontMatter(file, (front: Record<string, unknown>) => {
     front.lat = coords.lat
     front.lon = coords.lon
     if (dive.site != null) front.site = dive.site
@@ -1090,11 +1099,11 @@ export async function linkDiveLogNote(
 ): Promise<boolean> {
   if (!licenseGate('linkDiveLog')) return false
   const file = app.vault.getAbstractFileByPath(divePath)
-  if (!file || !('extension' in file)) return false
-  const meta = fm(file as TFile, app)
+  if (!(file instanceof TFile)) return false
+  const meta = fm(file, app)
   if (!isReadableSchema(meta)) return false
   if (meta && meta.fo_type && meta.fo_type !== 'dive_log') return false
-  await app.fileManager.processFrontMatter(file as TFile, (front) => {
+  await app.fileManager.processFrontMatter(file, (front: Record<string, unknown>) => {
     front.project_id = link.projectId ?? ''
     front.session_id = link.sessionId ?? ''
   })
@@ -1138,7 +1147,7 @@ export function loadDiveLogs(app: App): FoDiveLog[] {
     const meta = fm(file, app)
     if (!isReadableSchema(meta)) {
       console.warn(
-        `[freediving-os] 跳过 schema 过新的笔记: ${file.path} (${String(meta?.fo_schema ?? '')})`,
+        `[freediving-os] 跳过 schema 过新的笔记: ${file.path} (${fmStr(meta?.fo_schema)})`,
       )
       continue
     }
@@ -1166,12 +1175,12 @@ export function loadDiveLogs(app: App): FoDiveLog[] {
     const timed = annotateSampleTiming(samples)
     const derived = statsFromSamples(timed)
     out.push({
-      id: String(meta.fo_id || file.basename),
+      id: fmStr(meta.fo_id || file.basename),
       source: meta.source === 'fit' ? 'fit' : 'uddf',
-      sourceFile: String(meta.source_file || ''),
-      title: String(meta.title || file.basename),
-      datetime: String(meta.datetime || ''),
-      date: String(meta.date || ''),
+      sourceFile: fmStr(meta.source_file || ''),
+      title: fmStr(meta.title || file.basename),
+      datetime: fmStr(meta.datetime || ''),
+      date: fmStr(meta.date || ''),
       durationSec: Number(meta.duration_sec) || 0,
       maxDepthM: Number(meta.max_depth_m) || 0,
       avgDepthM:
@@ -1199,7 +1208,7 @@ export function loadDiveLogs(app: App): FoDiveLog[] {
         typeof meta.session_id === 'string' && meta.session_id
           ? meta.session_id
           : null,
-      importedAt: String(meta.imported_at || ''),
+      importedAt: fmStr(meta.imported_at || ''),
     })
   }
   out.sort((a, b) =>
@@ -1215,10 +1224,10 @@ export async function deleteDiveLogNote(
 ): Promise<boolean> {
   if (!licenseGate('deleteDiveLog')) return false
   const file = app.vault.getAbstractFileByPath(divePath)
-  if (!file || !('extension' in file)) return false
-  const meta = fm(file as TFile, app)
+  if (!(file instanceof TFile)) return false
+  const meta = fm(file, app)
   if (!isReadableSchema(meta)) return false
   if (meta && meta.fo_type && meta.fo_type !== 'dive_log') return false
-  await app.vault.trash(file, true)
+  await app.fileManager.trashFile(file)
   return true
 }

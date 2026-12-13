@@ -1,4 +1,5 @@
 import { App, Modal, Notice, TFile } from 'obsidian'
+import { onAsync } from './async'
 import { extractEpubCoverToVault } from './bookshelfCover'
 import { FO_SCHEMA } from './types'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
@@ -748,12 +749,12 @@ export class BookshelfImportModal extends Modal {
             text: t('bookshelf.openNote'),
             attr: { type: 'button' },
           })
-          .addEventListener('click', async () => {
+          .addEventListener('click', onAsync(async () => {
             const f = this.app.vault.getAbstractFileByPath(row.notePath!)
             if (f instanceof TFile) {
               await this.app.workspace.getLeaf(false).openFile(f)
             }
-          })
+          }))
       }
     }
   }

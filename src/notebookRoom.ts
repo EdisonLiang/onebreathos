@@ -1,5 +1,6 @@
-import type { App, TFile } from 'obsidian'
+import { TFile, type App } from 'obsidian'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
+import { fmStr } from './frontmatter'
 import { loadBookshelfNotes, type FoBookshelfNote } from './notes'
 import { isReadableSchema } from './schema'
 import { licenseGate } from './license'
@@ -93,9 +94,9 @@ function normalizeCategoryId(id: string): string {
 export async function loadNotebookCategories(app: App): Promise<NotebookCategory[]> {
   await ensureNotebookFolder(app)
   const file = app.vault.getAbstractFileByPath(NOTEBOOK_META)
-  if (file && 'extension' in file) {
+  if (file instanceof TFile) {
     try {
-      const raw = JSON.parse(await app.vault.read(file as TFile)) as {
+      const raw = JSON.parse(await app.vault.read(file)) as {
         categories?: NotebookCategory[]
       }
       if (Array.isArray(raw.categories) && raw.categories.length) {
@@ -132,8 +133,8 @@ export async function saveNotebookCategories(
   await ensureNotebookFolder(app)
   const body = JSON.stringify({ version: 1, categories }, null, 2)
   const existing = app.vault.getAbstractFileByPath(NOTEBOOK_META)
-  if (existing && 'extension' in existing) {
-    await app.vault.modify(existing as TFile, body)
+  if (existing instanceof TFile) {
+    await app.vault.modify(existing, body)
   } else {
     await app.vault.create(NOTEBOOK_META, body)
   }
@@ -260,7 +261,7 @@ export async function listNotebookNotes(app: App): Promise<NotebookNote[]> {
       const { fm, body } = parseFrontmatter(raw)
       if (!isReadableSchema(fm)) {
         console.warn(
-          `[freediving-os] 跳过 schema 过新的笔记: ${file.path} (${String(fm.fo_schema ?? '')})`,
+          `[freediving-os] 跳过 schema 过新的笔记: ${file.path} (${fmStr(fm.fo_schema)})`,
         )
         continue
       }
@@ -376,8 +377,8 @@ export async function saveNotebookNote(
   }
   const content = buildNoteFile(updated)
   const existing = app.vault.getAbstractFileByPath(note.path)
-  if (existing && 'extension' in existing) {
-    await app.vault.modify(existing as TFile, content)
+  if (existing instanceof TFile) {
+    await app.vault.modify(existing, content)
   } else {
     await ensureNotebookFolder(app)
     const fileName = `${sanitizeFileName(note.title) || 'note'}-${note.id.slice(-5)}.md`
@@ -393,15 +394,15 @@ export async function deleteNotebookNote(
 ): Promise<void> {
   if (!licenseGate('deleteNotebookNote')) return
   const existing = app.vault.getAbstractFileByPath(note.path)
-  if (existing) await app.vault.trash(existing, true)
+  if (existing) await app.fileManager.trashFile(existing)
 }
 
 export function filterNotebookNotes(
   notes: NotebookNote[],
   opts: {
     query?: string
-    categoryId?: string | '全部'
-    projectId?: string | '全部' | 'none'
+    categoryId?: string
+    projectId?: string
   },
 ): NotebookNote[] {
   const q = (opts.query || '').trim().toLowerCase()
@@ -458,9 +459,9 @@ export function loadShelfExcerpts(
   shelfPath: string,
 ): NotebookShelfExcerpt[] {
   const file = app.vault.getAbstractFileByPath(shelfPath)
-  if (!file || !('extension' in file)) return []
-  const meta = app.metadataCache.getFileCache(file as TFile)?.frontmatter
-  const raw = meta?.fo_annotations
+  if (!(file instanceof TFile)) return []
+  const meta = app.metadataCache.getFileCache(file)?.frontmatter
+  const raw: unknown = meta?.fo_annotations
   if (!Array.isArray(raw)) return []
   const out: NotebookShelfExcerpt[] = []
   for (const row of raw) {
@@ -535,11 +536,11 @@ export async function updateShelfAnnotationThought(
 ): Promise<boolean> {
   if (!licenseGate('updateAnnotation')) return false
   const file = app.vault.getAbstractFileByPath(shelfPath)
-  if (!file || !('extension' in file)) return false
+  if (!(file instanceof TFile)) return false
   const nextThought = thought.trim()
   let found = false
   let excerptText = ''
-  await app.fileManager.processFrontMatter(file as TFile, (fm) => {
+  await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
     const raw = fm.fo_annotations
     if (!Array.isArray(raw)) return
     for (const row of raw) {

@@ -20,6 +20,7 @@ import {
 import type FreedivingOsPlugin from './main'
 import { getFoLocale, roomLabel, syncLocaleFromObsidian, t } from './i18n'
 import { confirmFo, promptFo } from './dialogs'
+import { onAsync } from './async'
 import { parseSvg } from './svg'
 import { BookshelfImportModal } from './bookshelfImport'
 import {
@@ -338,7 +339,7 @@ export class FreedivingSidebarView extends ItemView {
       await this.plugin.saveSettings()
     }
     new Notice(t('project.created', { name: file.basename }))
-    this.plugin.openRoom('desk')
+    void this.plugin.openRoom('desk')
   }
 
   private renderOverview(body: HTMLElement) {
@@ -486,7 +487,7 @@ export class FreedivingSidebarView extends ItemView {
       btn.createSpan({ text: t(`tools.${tool.key}`) })
       btn.addEventListener('click', () => {
         if (tool.openCards) new LessonCardModal(this.plugin).open()
-        else this.plugin.openRoom(tool.room)
+        else void this.plugin.openRoom(tool.room)
       })
     }
 
@@ -543,11 +544,11 @@ export class FreedivingSidebarView extends ItemView {
       setIcon(ic, 'file-text')
       row.createSpan({ cls: 'fo-tree-title', text: s.title })
       row.createSpan({ cls: 'fo-tree-meta', text: s.date })
-      row.addEventListener('click', async () => {
+      row.addEventListener('click', onAsync(async () => {
         this.plugin.data.activeSessionId = s.id
         await this.plugin.saveSettings()
-        this.plugin.openRoom('desk')
-      })
+        void this.plugin.openRoom('desk')
+      }))
     }
   }
 
@@ -595,7 +596,7 @@ export class FreedivingSidebarView extends ItemView {
       const ic = row.createSpan({ cls: 'fo-tree-icon' })
       setIcon(ic, e.icon)
       row.createSpan({ cls: 'fo-tree-title', text: e.label })
-      row.addEventListener('click', async () => {
+      row.addEventListener('click', onAsync(async () => {
         const file = this.app.vault.getAbstractFileByPath(e.path)
         if (!file) {
           new Notice(`未找到 ${e.path}`)
@@ -606,7 +607,7 @@ export class FreedivingSidebarView extends ItemView {
         } else {
           new Notice(`文件夹：${e.path}（在 Obsidian 文件列表中打开）`)
         }
-      })
+      }))
     }
   }
 
@@ -626,7 +627,7 @@ export class FreedivingSidebarView extends ItemView {
     setIcon(ic, ROOM_ICONS[id] || 'circle')
     const text = btn.createDiv({ cls: 'fo-room-text' })
     text.createSpan({ cls: 'fo-room-label', text: label })
-    btn.addEventListener('click', () => this.plugin.openRoom(id))
+    btn.addEventListener('click', () => void this.plugin.openRoom(id))
   }
 }
 
@@ -975,10 +976,8 @@ export class FreedivingMainView extends ItemView {
    * Full `render()` empties the pane and would jump to top.
    */
   private refreshResourcesInPlace() {
-    const main = this.contentEl.querySelector('.fo-main') as HTMLElement | null
-    const leafScroll = this.contentEl.closest(
-      '.view-content',
-    ) as HTMLElement | null
+    const main = this.contentEl.querySelector<HTMLElement>('.fo-main')
+    const leafScroll = this.contentEl.closest<HTMLElement>('.view-content')
     const mainTop = main?.scrollTop ?? 0
     const leafTop = leafScroll?.scrollTop ?? 0
     const active = this.contentEl.ownerDocument.activeElement as HTMLElement | null
@@ -993,18 +992,14 @@ export class FreedivingMainView extends ItemView {
         : null
     this.render()
     const restore = () => {
-      const main2 = this.contentEl.querySelector(
-        '.fo-main',
-      ) as HTMLElement | null
-      const leaf2 = this.contentEl.closest(
-        '.view-content',
-      ) as HTMLElement | null
+      const main2 = this.contentEl.querySelector<HTMLElement>('.fo-main')
+      const leaf2 = this.contentEl.closest<HTMLElement>('.view-content')
       if (main2) main2.scrollTop = mainTop
       if (leaf2) leaf2.scrollTop = leafTop
       if (restoreSearch) {
-        const input = this.contentEl.querySelector(
+        const input = this.contentEl.querySelector<HTMLInputElement>(
           '.fo-rl-search-form input[type="search"], .fo-rl-catalogue-filter input[type="search"]',
-        ) as HTMLInputElement | null
+        )
         if (input) {
           input.focus({ preventScroll: true })
           try {
@@ -1139,7 +1134,7 @@ export class FreedivingMainView extends ItemView {
         folder: FOLDERS.bookshelf,
       }),
     })
-    const openShelf = () => this.plugin.openRoom('bookshelf')
+    const openShelf = () => void this.plugin.openRoom('bookshelf')
     shelfCard.addEventListener('click', openShelf)
     shelfCard.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -1172,7 +1167,7 @@ export class FreedivingMainView extends ItemView {
       cls: 'fo-muted',
       text: t('overview.resourcesCardMeta'),
     })
-    const openRes = () => this.plugin.openRoom('resources')
+    const openRes = () => void this.plugin.openRoom('resources')
     resCard.addEventListener('click', openRes)
     resCard.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -1236,7 +1231,7 @@ export class FreedivingMainView extends ItemView {
         const ic = btn.createSpan({ cls: 'fo-page-tool-icon' })
         setIcon(ic, item.icon)
         btn.createSpan({ text: item.label })
-        btn.addEventListener('click', () => this.plugin.openRoom(item.room))
+        btn.addEventListener('click', () => void this.plugin.openRoom(item.room))
       }
     }
 
@@ -1288,13 +1283,13 @@ export class FreedivingMainView extends ItemView {
           text: t('overview.cycleOpen'),
           attr: { type: 'button' },
         })
-        open.addEventListener('click', async () => {
+        open.addEventListener('click', onAsync(async () => {
           this.plugin.data.activeProjectId = p.id
           this.plugin.data.activeSessionId = sess[0]?.id ?? null
           this.plugin.data.sidebarTab = 'current'
           await this.plugin.saveSettings()
-          this.plugin.openRoom('desk')
-        })
+          void this.plugin.openRoom('desk')
+        }))
       }
     }
 
@@ -1332,7 +1327,7 @@ export class FreedivingMainView extends ItemView {
       cls: 'fo-muted',
       text: t('overview.depthCardMeta'),
     })
-    const openDepth = () => this.plugin.openRoom('planet')
+    const openDepth = () => void this.plugin.openRoom('planet')
     depthCard.addEventListener('click', openDepth)
     depthCard.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -1365,7 +1360,7 @@ export class FreedivingMainView extends ItemView {
       cls: 'fo-muted',
       text: t('overview.abilityCardMeta'),
     })
-    const openAbilityCard = () => this.plugin.openRoom('ability')
+    const openAbilityCard = () => void this.plugin.openRoom('ability')
     abilityCard.addEventListener('click', openAbilityCard)
     abilityCard.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -1395,7 +1390,7 @@ export class FreedivingMainView extends ItemView {
       cta.createEl('p', { text: set.target || set.detail })
       cta
         .createEl('button', { cls: 'fo-btn fo-btn-primary', text: '进入专注舱' })
-        .addEventListener('click', () => this.plugin.openRoom('cabin'))
+        .addEventListener('click', () => void this.plugin.openRoom('cabin'))
     } else {
       cta.createEl('p', { text: '尚无组次 · 套用课卡模版生成今日课卡' })
       cta
@@ -1426,7 +1421,7 @@ export class FreedivingMainView extends ItemView {
       cls: 'fo-muted',
       text: `${t('ability.completeness')} ${cap.completeness}% · ${cap.path}`,
     })
-    const openAbility = () => this.plugin.openRoom('ability')
+    const openAbility = () => void this.plugin.openRoom('ability')
     box.addEventListener('click', openAbility)
     box.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -1470,13 +1465,13 @@ export class FreedivingMainView extends ItemView {
         )
       actions
         .createEl('button', { cls: 'fo-btn fo-btn-primary', text: '打开笔记' })
-        .addEventListener('click', async () => {
+        .addEventListener('click', onAsync(async () => {
           if (!session) return
           const file = this.app.vault.getAbstractFileByPath(session.path)
           if (file && 'extension' in file) {
             await this.app.workspace.getLeaf(false).openFile(file as never)
           }
-        })
+        }))
     }
 
     if (toolbar) {
@@ -1489,22 +1484,22 @@ export class FreedivingMainView extends ItemView {
         {
           label: roomLabel('cabin'),
           icon: 'focus',
-          go: () => this.plugin.openRoom('cabin'),
+          go: () => void this.plugin.openRoom('cabin'),
         },
         {
           label: roomLabel('pool'),
           icon: 'droplets',
-          go: () => this.plugin.openRoom('pool'),
+          go: () => void this.plugin.openRoom('pool'),
         },
         {
           label: roomLabel('board'),
           icon: 'columns-3',
-          go: () => this.plugin.openRoom('board'),
+          go: () => void this.plugin.openRoom('board'),
         },
         {
           label: roomLabel('ability'),
           icon: 'user',
-          go: () => this.plugin.openRoom('ability'),
+          go: () => void this.plugin.openRoom('ability'),
         },
       ]
       for (const tool of tools) {
@@ -1605,12 +1600,12 @@ export class FreedivingMainView extends ItemView {
         card.createDiv({ cls: 'fo-set-detail', text: set.detail })
         card.createDiv({ cls: 'fo-set-target', text: set.target })
         card.createDiv({ cls: 'fo-set-safety', text: `安全 · ${set.safety}` })
-        card.addEventListener('click', async () => {
+        card.addEventListener('click', onAsync(async () => {
           this.plugin.data.activeSessionId = session.id
           ;(session).current_set_index = i
           await this.plugin.saveSettings()
           this.render()
-        })
+        }))
       }
     }
   }
@@ -1807,7 +1802,7 @@ export class FreedivingMainView extends ItemView {
           cls: 'fo-btn fo-btn-ghost',
           text: roomLabel('desk'),
         })
-        .addEventListener('click', () => this.plugin.openRoom('desk'))
+        .addEventListener('click', () => void this.plugin.openRoom('desk'))
     }
 
     if (!this.plugin.data.immersiveCabinEnabled || !set) return
@@ -1841,7 +1836,7 @@ export class FreedivingMainView extends ItemView {
         text: t('ability.fromHome'),
         attr: { type: 'button', 'data-fo-ability-entry': 'cabin' },
       })
-      .addEventListener('click', () => this.plugin.openRoom('ability'))
+      .addEventListener('click', () => void this.plugin.openRoom('ability'))
   }
 
   private renderPool(main: HTMLElement) {
@@ -2372,7 +2367,7 @@ export class FreedivingMainView extends ItemView {
         text: t('review.done'),
         attr: { type: 'button' },
       })
-      .addEventListener('click', async () => {
+      .addEventListener('click', onAsync(async () => {
         await writeReviewSections(
           this.app,
           file as import('obsidian').TFile,
@@ -2389,7 +2384,7 @@ export class FreedivingMainView extends ItemView {
         await this.plugin.refreshFromVault()
         new Notice(t('review.saved'))
         this.plugin.openReviewWriter(null)
-      })
+      }))
   }
 
   private async renderDiveLogs(main: HTMLElement) {
@@ -3352,7 +3347,7 @@ export class FreedivingMainView extends ItemView {
     })
     const openImport = () => {
       new BookshelfImportModal(this.app, () => {
-        this.plugin.openRoom('bookshelf')
+        void this.plugin.openRoom('bookshelf')
       }).open()
     }
     if (actions) {
@@ -3380,7 +3375,7 @@ export class FreedivingMainView extends ItemView {
           text: roomLabel('resources'),
           attr: { type: 'button' },
         })
-        .addEventListener('click', () => this.plugin.openRoom('resources'))
+        .addEventListener('click', () => void this.plugin.openRoom('resources'))
     }
 
     if (toolbar) {
@@ -3619,7 +3614,7 @@ export class FreedivingMainView extends ItemView {
     const catTitle = (id: string) =>
       categories.find((c) => c.id === id)?.title || id
 
-    const countForCat = (id: string | '全部') => {
+    const countForCat = (id: string) => {
       if (id === '全部') {
         return (
           shelfItems.length +
@@ -3670,7 +3665,7 @@ export class FreedivingMainView extends ItemView {
           this.plugin.notebookCategory =
             cat === 'training' ? 'training' : this.plugin.notebookCategory
           new Notice(t('notebook.created'))
-          this.plugin.openRoom('notebook')
+          void this.plugin.openRoom('notebook')
         })()
       })
 
@@ -3732,7 +3727,7 @@ export class FreedivingMainView extends ItemView {
             { id: newId('cat'), title: name.slice(0, 24) },
           ]
           await saveNotebookCategories(this.app, next)
-          this.plugin.openRoom('notebook')
+          void this.plugin.openRoom('notebook')
         })()
       })
 
@@ -3787,7 +3782,7 @@ export class FreedivingMainView extends ItemView {
         text: t('notebook.addBook'),
         attr: { type: 'button' },
       })
-      .addEventListener('click', () => this.plugin.openRoom('bookshelf'))
+      .addEventListener('click', () => void this.plugin.openRoom('bookshelf'))
 
     const projFilterRow = index.createDiv({ cls: 'fo-nb-project-filter' })
     projFilterRow.createSpan({ text: t('notebook.projectFilter') })
@@ -3831,7 +3826,7 @@ export class FreedivingMainView extends ItemView {
             text: t('notebook.openShelf'),
             attr: { type: 'button' },
           })
-          .addEventListener('click', () => this.plugin.openRoom('bookshelf'))
+          .addEventListener('click', () => void this.plugin.openRoom('bookshelf'))
       }
     }
     for (const it of items) {
@@ -3923,9 +3918,7 @@ export class FreedivingMainView extends ItemView {
         })
         .addEventListener('click', () => {
           ;(
-            index.querySelector(
-              '[data-fo-notebook-new]',
-            ) as HTMLButtonElement | null
+            index.querySelector<HTMLButtonElement>('[data-fo-notebook-new]')
           )?.click()
         })
       return
@@ -3979,7 +3972,7 @@ export class FreedivingMainView extends ItemView {
             this.plugin.notebookSelectedId = note.id
             this.plugin.notebookCategory = 'reading'
             new Notice(t('notebook.created'))
-            this.plugin.openRoom('notebook')
+            void this.plugin.openRoom('notebook')
           })()
         })
       head.createDiv({ cls: 'fo-nb-bookmark', attr: { 'aria-hidden': 'true' } })
@@ -4221,7 +4214,7 @@ export class FreedivingMainView extends ItemView {
           await deleteNotebookNote(this.app, note)
           this.plugin.notebookSelectedId = null
           new Notice(t('notebook.deleted'))
-          this.plugin.openRoom('notebook')
+          void this.plugin.openRoom('notebook')
         })()
       })
     head.createDiv({ cls: 'fo-nb-bookmark', attr: { 'aria-hidden': 'true' } })
@@ -5525,7 +5518,7 @@ export class FreedivingMainView extends ItemView {
           }))
     ).filter((f) => f.count > 0)
 
-    const countInMenu = (menuId: string | '全部') => {
+    const countInMenu = (menuId: string) => {
       if (menuId === '全部') {
         if (useConceptCats) {
           const summed = dictMenus.reduce(
@@ -5617,7 +5610,7 @@ export class FreedivingMainView extends ItemView {
         'data-fo-dict-tabs': '1',
       },
     })
-    const mkMenu = (menuId: string | '全部', label: string, showCount: boolean) => {
+    const mkMenu = (menuId: string, label: string, showCount: boolean) => {
       const btn = groupIndex.createEl('button', {
         cls: 'fo-rl-group-tab',
         attr: {
@@ -6366,7 +6359,7 @@ export class FreedivingMainView extends ItemView {
         text: t('ability.fromHome'),
         attr: { type: 'button', 'data-fo-ability-entry': 'planet' },
       })
-      .addEventListener('click', () => this.plugin.openRoom('ability'))
+      .addEventListener('click', () => void this.plugin.openRoom('ability'))
   }
 
   /** 能力画像 detail — portrait fields + skill/assess × motor/ANS + session progress. */

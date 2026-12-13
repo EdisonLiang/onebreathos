@@ -37,7 +37,7 @@ export const TRACK_META: Record<
 
 /** Infer track from ability / set kind when not stored. */
 export function inferTrack(input: {
-  track?: NervousTrack | string | null
+  track?: string | null
   card_kind?: string | null
   ability_point_id?: string | null
   modality?: string | null

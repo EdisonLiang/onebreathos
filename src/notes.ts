@@ -1,4 +1,4 @@
-import type { App, TFile } from 'obsidian'
+import { TFile, type App } from 'obsidian'
 import {
   SEED_ABILITY_POINTS,
   SEED_TEMPLATE_CARD_IDS,
@@ -10,6 +10,7 @@ import {
   type TemplateCard,
 } from './abilityPoints'
 import { CAPABILITY_PATH, FOLDERS, newId, sanitizeFileName } from './paths'
+import { fmStr } from './frontmatter'
 import { licenseGate } from './license'
 import { resolveTrack } from './nervousTrack'
 import { isReadableSchema, schemaLabel } from './schema'
@@ -214,24 +215,24 @@ export function loadAbilityLibrary(app: App): AbilityPoint[] {
     const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'ability_point') continue
     const kind = meta.kind === 'assess' ? 'assess' : 'skill'
-    const id = String(meta.ability_point_id ?? file.basename)
+    const id = fmStr(meta.ability_point_id ?? file.basename)
     const seed = findSeedAbility(id)
     out.push({
       id,
       kind,
-      title: String(meta.title ?? file.basename),
+      title: fmStr(meta.title ?? file.basename),
       detail: seed?.detail ?? '',
-      modality: String(meta.modality ?? seed?.modality ?? ''),
+      modality: fmStr(meta.modality ?? seed?.modality ?? ''),
       location: meta.location === 'land' ? 'land' : 'water',
-      target: String(meta.target ?? seed?.target ?? ''),
-      safety: String(meta.safety ?? seed?.safety ?? ''),
-      duration: String(meta.duration ?? seed?.duration ?? ''),
+      target: fmStr(meta.target ?? seed?.target ?? ''),
+      safety: fmStr(meta.safety ?? seed?.safety ?? ''),
+      duration: fmStr(meta.duration ?? seed?.duration ?? ''),
       track: resolveTrack(meta.track, seed?.track, {
-        title: String(meta.title ?? ''),
-        modality: String(meta.modality ?? ''),
+        title: fmStr(meta.title ?? ''),
+        modality: fmStr(meta.modality ?? ''),
       }),
       state_criterion:
-        String(meta.state_criterion ?? '') || seed?.state_criterion,
+        fmStr(meta.state_criterion ?? '') || seed?.state_criterion,
     })
   }
   return out.length ? out : [...SEED_ABILITY_POINTS]
@@ -243,27 +244,27 @@ function parseCards(raw: unknown): TemplateCard[] {
     .map((item): TemplateCard | null => {
       if (!item || typeof item !== 'object') return null
       const c = item as Record<string, unknown>
-      const abilityPointId = String(c.ability_point_id ?? '')
+      const abilityPointId = fmStr(c.ability_point_id ?? '')
       const seed = findSeedAbility(abilityPointId)
       const kind = c.kind === 'assess' ? 'assess' : 'skill'
       return {
         id: abilityPointId || seed?.id || newId('ap'),
         abilityPointId,
         kind,
-        title: String(c.title ?? seed?.title ?? ''),
-        detail: String(c.detail ?? seed?.detail ?? ''),
-        modality: String(c.modality ?? seed?.modality ?? ''),
+        title: fmStr(c.title ?? seed?.title ?? ''),
+        detail: fmStr(c.detail ?? seed?.detail ?? ''),
+        modality: fmStr(c.modality ?? seed?.modality ?? ''),
         location: c.location === 'land' ? 'land' : 'water',
-        target: String(c.target ?? seed?.target ?? ''),
-        safety: String(c.safety ?? seed?.safety ?? ''),
-        duration: String(c.duration ?? seed?.duration ?? ''),
+        target: fmStr(c.target ?? seed?.target ?? ''),
+        safety: fmStr(c.safety ?? seed?.safety ?? ''),
+        duration: fmStr(c.duration ?? seed?.duration ?? ''),
         track: resolveTrack(c.track, seed?.track, {
           ability_point_id: abilityPointId,
-          title: String(c.title ?? ''),
-          modality: String(c.modality ?? ''),
+          title: fmStr(c.title ?? ''),
+          modality: fmStr(c.modality ?? ''),
         }),
         state_criterion:
-          String(c.state_criterion ?? '') || seed?.state_criterion,
+          fmStr(c.state_criterion ?? '') || seed?.state_criterion,
       }
     })
     .filter((c): c is TemplateCard => !!c)
@@ -276,9 +277,9 @@ export function loadTemplates(app: App): LessonTemplate[] {
     const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'lesson_card_template') continue
     list.push({
-      id: String(meta.template_id ?? file.basename),
-      title: String(meta.title ?? file.basename),
-      blurb: String(meta.blurb ?? ''),
+      id: fmStr(meta.template_id ?? file.basename),
+      title: fmStr(meta.title ?? file.basename),
+      blurb: fmStr(meta.blurb ?? ''),
       createdAt: Number(meta.created_at ?? 0),
       path: file.path,
       cards: parseCards(meta.cards),
@@ -461,19 +462,19 @@ function parseSets(raw: unknown): FoSetCard[] {
       unknown
     >
     return {
-      index: String(c.index ?? String(i + 1).padStart(2, '0')),
-      title: String(c.title ?? ''),
-      detail: String(c.detail ?? ''),
-      duration: String(c.duration ?? ''),
-      modality: String(c.modality ?? ''),
+      index: fmStr(c.index ?? String(i + 1).padStart(2, '0')),
+      title: fmStr(c.title ?? ''),
+      detail: fmStr(c.detail ?? ''),
+      duration: fmStr(c.duration ?? ''),
+      modality: fmStr(c.modality ?? ''),
       location: c.location === 'land' ? 'land' : 'water',
-      target: String(c.target ?? ''),
-      safety: String(c.safety ?? ''),
+      target: fmStr(c.target ?? ''),
+      safety: fmStr(c.safety ?? ''),
       card_kind: c.card_kind as FoSetCard['card_kind'],
       ability_point_id: c.ability_point_id
-        ? String(c.ability_point_id)
+        ? fmStr(c.ability_point_id)
         : undefined,
-      skill: c.skill ? String(c.skill) : undefined,
+      skill: c.skill ? fmStr(c.skill) : undefined,
       track:
         c.track === 'motor' || c.track === 'ans'
           ? c.track
@@ -491,10 +492,10 @@ export function loadProjects(app: App): FoProject[] {
     if (!meta || meta.fo_type !== 'project') continue
     const folder = file.path.replace(/\/项目\.md$/, '')
     list.push({
-      id: String(meta.project_id ?? folder),
-      title: String(meta.title ?? folder.split('/').pop()),
-      project_type: String(meta.project_type ?? 'AIDA3') as ProjectType,
-      start_flow: String(meta.start_flow ?? '课程') as ProjectStartFlow,
+      id: fmStr(meta.project_id ?? folder),
+      title: fmStr(meta.title ?? folder.split('/').pop()),
+      project_type: fmStr(meta.project_type ?? 'AIDA3') as ProjectType,
+      start_flow: fmStr(meta.start_flow ?? '课程') as ProjectStartFlow,
       status: meta.status === 'archived' ? 'archived' : 'active',
       createdAt: Number(meta.created_at ?? 0),
       path: file.path,
@@ -509,13 +510,13 @@ export function loadSessions(app: App, project?: FoProject | null): FoSession[] 
   for (const file of app.vault.getMarkdownFiles()) {
     const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'session') continue
-    const projectId = String(meta.project_id ?? '')
+    const projectId = fmStr(meta.project_id ?? '')
     if (project && projectId !== project.id) continue
     list.push({
-      id: String(meta.session_id ?? file.basename),
-      title: String(meta.title ?? file.basename),
-      date: String(meta.date ?? ''),
-      protocol: String(meta.protocol ?? ''),
+      id: fmStr(meta.session_id ?? file.basename),
+      title: fmStr(meta.title ?? file.basename),
+      date: fmStr(meta.date ?? ''),
+      protocol: fmStr(meta.protocol ?? ''),
       status:
         meta.status === 'done'
           ? 'done'
@@ -525,9 +526,9 @@ export function loadSessions(app: App, project?: FoProject | null): FoSession[] 
       project_id: projectId,
       max_depth:
         meta.max_depth != null ? Number(meta.max_depth) : undefined,
-      scene_goal: meta.scene_goal ? String(meta.scene_goal) : undefined,
-      motor_goal: meta.motor_goal ? String(meta.motor_goal) : undefined,
-      ans_goal: meta.ans_goal ? String(meta.ans_goal) : undefined,
+      scene_goal: meta.scene_goal ? fmStr(meta.scene_goal) : undefined,
+      motor_goal: meta.motor_goal ? fmStr(meta.motor_goal) : undefined,
+      ans_goal: meta.ans_goal ? fmStr(meta.ans_goal) : undefined,
       rpe: meta.rpe != null ? Number(meta.rpe) : undefined,
       calm: meta.calm != null ? Number(meta.calm) : undefined,
       sets: parseSets(meta.sets),
@@ -654,9 +655,9 @@ export async function writeSessionFromTemplate(
   }
   if (existing) {
     const file = app.vault.getAbstractFileByPath(existing.path)
-    if (file && 'extension' in file) {
-      await app.vault.modify(file as TFile, sessionNoteContent(payload))
-      return file as TFile
+    if (file instanceof TFile) {
+      await app.vault.modify(file, sessionNoteContent(payload))
+      return file
     }
   }
   return createSessionNote(app, project, {
@@ -674,22 +675,22 @@ export function loadFeelings(app: App): FoFeeling[] {
     const meta = fmCompatible(file, app)
     if (!meta || meta.fo_type !== 'feeling') continue
     list.push({
-      id: String(meta.feeling_id ?? file.basename),
-      text: String(meta.text ?? file.basename),
+      id: fmStr(meta.feeling_id ?? file.basename),
+      text: fmStr(meta.text ?? file.basename),
       status: (meta.status as FoFeeling['status']) || '记下',
       hatched: !!meta.hatched,
-      project_id: meta.project_id ? String(meta.project_id) : null,
-      session_id: meta.session_id ? String(meta.session_id) : null,
+      project_id: meta.project_id ? fmStr(meta.project_id) : null,
+      session_id: meta.session_id ? fmStr(meta.session_id) : null,
       is_global: !!meta.is_global,
       track:
         meta.track === 'motor' || meta.track === 'ans'
           ? meta.track
           : 'ans',
-      category: meta.category ? String(meta.category) : '',
-      source: meta.source ? String(meta.source) : '',
-      source_ref: meta.source_ref ? String(meta.source_ref) : '',
-      remind_at: meta.remind_at ? String(meta.remind_at) : '',
-      body: meta.body ? String(meta.body) : '',
+      category: meta.category ? fmStr(meta.category) : '',
+      source: meta.source ? fmStr(meta.source) : '',
+      source_ref: meta.source_ref ? fmStr(meta.source_ref) : '',
+      remind_at: meta.remind_at ? fmStr(meta.remind_at) : '',
+      body: meta.body ? fmStr(meta.body) : '',
       createdAt: Number(meta.created_at ?? 0),
       path: file.path,
     })
@@ -775,8 +776,8 @@ export async function loadCapability(app: App): Promise<FoCapability> {
     completeness: 0,
     path: CAPABILITY_PATH,
   }
-  if (!file || !('extension' in file)) return empty
-  const meta = fmCompatible(file as TFile, app) ?? {}
+  if (!(file instanceof TFile)) return empty
+  const meta = fmCompatible(file, app) ?? {}
   const fields = [
     'external_goal',
     'weakness',
@@ -786,15 +787,15 @@ export async function loadCapability(app: App): Promise<FoCapability> {
     'target_behavior',
     'strength',
   ] as const
-  const filled = fields.filter((k) => String(meta[k] ?? '').trim()).length
+  const filled = fields.filter((k) => fmStr(meta[k]).trim()).length
   return {
-    external_goal: String(meta.external_goal ?? ''),
-    weakness: String(meta.weakness ?? ''),
-    fear: String(meta.fear ?? ''),
-    false_belief: String(meta.false_belief ?? ''),
-    bad_strategy: String(meta.bad_strategy ?? ''),
-    target_behavior: String(meta.target_behavior ?? ''),
-    strength: String(meta.strength ?? ''),
+    external_goal: fmStr(meta.external_goal ?? ''),
+    weakness: fmStr(meta.weakness ?? ''),
+    fear: fmStr(meta.fear ?? ''),
+    false_belief: fmStr(meta.false_belief ?? ''),
+    bad_strategy: fmStr(meta.bad_strategy ?? ''),
+    target_behavior: fmStr(meta.target_behavior ?? ''),
+    strength: fmStr(meta.strength ?? ''),
     completeness: Math.round((filled / fields.length) * 100),
     path: CAPABILITY_PATH,
   }
@@ -1094,8 +1095,8 @@ async function patchFeelingFrontmatter(
   }>,
 ): Promise<boolean> {
   const file = app.vault.getAbstractFileByPath(feeling.path)
-  if (!file || !('extension' in file)) return false
-  await app.fileManager.processFrontMatter(file as TFile, (fm) => {
+  if (!(file instanceof TFile)) return false
+  await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
     if (patch.status != null) fm.status = patch.status
     if (patch.hatched != null) fm.hatched = patch.hatched
     if (patch.session_id !== undefined) fm.session_id = patch.session_id ?? ''

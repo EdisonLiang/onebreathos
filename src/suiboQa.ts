@@ -338,7 +338,7 @@ export async function loadSuiboQa(
   try {
     const exists = await plugin.app.vault.adapter.exists(path)
     if (exists) {
-      const raw = JSON.parse(await plugin.app.vault.adapter.read(path))
+      const raw: unknown = JSON.parse(await plugin.app.vault.adapter.read(path))
       const parsed = asCache(raw)
       if (parsed) return mergeWithSeed(parsed)
     }

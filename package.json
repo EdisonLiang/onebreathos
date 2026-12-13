@@ -1,6 +1,6 @@
 {
   "name": "freediving-os",
-  "version": "0.5.120",
+  "version": "0.5.121",
   "private": true,
   "description": "Obsidian plugin — Freediving OS full training space",
   "main": "dist/main.js",
@@ -32,5 +32,8 @@
     "fit-file-parser": "^6.2.9",
     "jszip": "^3.10.2",
     "leaflet": "^1.9.4"
+  },
+  "overrides": {
+    "@xmldom/xmldom": "^0.8.12"
   }
 }

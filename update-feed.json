@@ -1,5 +1,5 @@
 {
-  "version": "0.5.120",
-  "notes": "面向 Obsidian 社区目录的一版：清掉三处审核判为 Error 的写法 —— 直接写样式（setCssProps / 行内样式写死初值）、用比 minAppVersion 更新的 API、以及手搓 HTML 标题。设置页的小标题改用 Obsidian 标准的 new Setting(...).setHeading()。minAppVersion 提到 1.8.7（用到 getLanguage 与 revealLeaf）。功能与数据格式无变化。",
+  "version": "0.5.121",
+  "notes": "面向 Obsidian 社区目录自动审核的一版：把审核报出的 Warning 全部清掉 —— 类型收窄（TFile 判断、frontmatter 取值）、事件回调的 Promise 处理、去掉 fetch/localStorage/require、删文件改走 fileManager.trashFile、样式去掉 !important 与 clip-path、@xmldom/xmldom 升到 0.8.15。功能与数据格式无变化。",
   "url": ""
 }

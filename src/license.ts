@@ -19,6 +19,7 @@
  * 在业务接口上做校验 —— 那已经超出插件的范围了。
  */
 import { Notice, requestUrl } from 'obsidian'
+import { fmStr } from './frontmatter'
 import { t } from './i18n'
 import { DIVEBUDDY_MCP_ENDPOINT } from './divebuddy'
 import { formatKeychainRef } from './keychain'
@@ -253,7 +254,7 @@ export function extractRpcResult(
         const e = rec.error as Record<string, unknown>
         return {
           ok: false,
-          error: sanitizeLicenseText(String(e?.message ?? 'unknown error')),
+          error: sanitizeLicenseText(fmStr(e?.message ?? 'unknown error')),
         }
       }
       if (rec.result && typeof rec.result === 'object') {
@@ -266,7 +267,7 @@ export function extractRpcResult(
     const e = payload.error as Record<string, unknown>
     return {
       ok: false,
-      error: sanitizeLicenseText(String(e?.message ?? 'unknown error')),
+      error: sanitizeLicenseText(fmStr(e?.message ?? 'unknown error')),
     }
   }
   if (payload.result && typeof payload.result === 'object') {
@@ -737,15 +738,15 @@ export class FoLicense {
     const now = Date.now()
     if (now - this.noticeAt < 3000) return
     this.noticeAt = now
-    const doc = activeDocument
-    const msg = doc.createDocumentFragment()
+    const msg = createFragment()
     msg.append(
-      doc.createTextNode(t('license.lockedNotice', { action })),
+      activeDocument.createTextNode(t('license.lockedNotice', { action })),
     )
-    const go = doc.createElement('button')
-    go.type = 'button'
-    go.className = 'fo-license-notice__go'
-    go.textContent = t('license.openLicense')
+    const go = createEl('button', {
+      cls: 'fo-license-notice__go',
+      text: t('license.openLicense'),
+      attr: { type: 'button' },
+    })
     go.addEventListener('click', () => {
       this.plugin.openLicenseSettings()
     })

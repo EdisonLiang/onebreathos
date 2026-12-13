@@ -29,10 +29,8 @@ export function bindAbilityGraphInteraction(
   graph: AbilityGraph,
   opts?: { motionOff?: () => boolean },
 ): AbilityGraphInteractionHandle {
-  const svg = stage.querySelector(
-    '.fo-ability-graph-svg',
-  ) as SVGSVGElement | null
-  const world = stage.querySelector('.fo-ag-world') as SVGGElement | null
+  const svg = stage.querySelector<SVGSVGElement>('.fo-ability-graph-svg')
+  const world = stage.querySelector<SVGGElement>('.fo-ag-world')
   if (!svg || !world) {
     return { destroy: () => undefined }
   }
@@ -43,10 +41,10 @@ export function bindAbilityGraphInteraction(
     const homeX = Number(el.getAttribute('data-x')) || 0
     const homeY = Number(el.getAttribute('data-y')) || 0
     const r = Number(el.getAttribute('data-r')) || 16
-    const dot = el.querySelector('.fo-ag-dot') as SVGCircleElement
-    const ring = el.querySelector('.fo-ag-ring') as SVGCircleElement | null
-    const lv = el.querySelector('.fo-ag-lv') as SVGTextElement
-    const label = el.querySelector('.fo-ag-label') as SVGTextElement
+    const dot = el.querySelector<SVGCircleElement>('.fo-ag-dot')
+    const ring = el.querySelector<SVGCircleElement>('.fo-ag-ring')
+    const lv = el.querySelector<SVGTextElement>('.fo-ag-lv')
+    const label = el.querySelector<SVGTextElement>('.fo-ag-label')
     if (!dot || !lv || !label) return
     nodes.push({
       id,

@@ -1,5 +1,6 @@
 import type { MarkdownPostProcessorContext } from 'obsidian'
 import { t } from './i18n'
+import { fmStr } from './frontmatter'
 import type FreedivingOsPlugin from './main'
 
 const COVER_CLASS = 'fo-note-cover'
@@ -31,7 +32,7 @@ function scalar(value: unknown): string {
     if (typeof o.name === 'string') return o.name
     return ''
   }
-  return value == null ? '' : String(value)
+  return value == null ? '' : fmStr(value)
 }
 
 function escapeCssUrl(value: string): string {
@@ -173,11 +174,11 @@ export class CoverController {
     frontmatter: Record<string, unknown>,
     coverUrl: string,
   ): void {
-    if (!host?.querySelector) return
+    if (!host) return
 
-    const existing = (preview || host).querySelector(
+    const existing = (preview || host).querySelector<HTMLElement>(
       `.${COVER_CLASS}[data-fo-managed="true"]`,
-    ) as HTMLElement | null
+    )
     const signature = JSON.stringify([
       coverUrl,
       scalar(firstDefined(frontmatter, ['cover_position', '封面位置', 'banner_position'])),
@@ -211,30 +212,37 @@ export class CoverController {
       firstDefined(frontmatter, ['cover_height', '封面高度', 'banner_height']),
     )
 
-    const cover = doc.createElement('section')
-    cover.className = COVER_CLASS
-    cover.dataset.foManaged = 'true'
-    cover.dataset.foSource = sourcePath
-    cover.dataset.foSignature = signature
-    cover.setAttribute('aria-label', `${title}封面`)
+    // 用 Obsidian 的 DOM helper 建元素（跨 document 由 DOM 自动 adopt）。
+    const cover = createEl('section', {
+      cls: COVER_CLASS,
+      attr: {
+        'aria-label': `${title}封面`,
+        'data-fo-managed': 'true',
+        'data-fo-source': sourcePath,
+        'data-fo-signature': signature,
+      },
+    })
     cover.style.setProperty('--fo-cover-image', `url("${escapeCssUrl(coverUrl)}")`)
     cover.style.setProperty('--fo-cover-position', position)
     if (height) cover.style.setProperty('--fo-cover-height', height)
 
-    const kicker = doc.createElement('span')
-    kicker.className = 'fo-note-cover__kicker'
-    kicker.textContent = t('cover.kicker')
+    const kicker = createSpan({
+      cls: 'fo-note-cover__kicker',
+      text: t('cover.kicker'),
+    })
     cover.appendChild(kicker)
 
-    const titleEl = doc.createElement('h1')
-    titleEl.className = 'fo-note-cover__title'
-    titleEl.textContent = title
+    const titleEl = createEl('h1', {
+      cls: 'fo-note-cover__title',
+      text: title,
+    })
     cover.appendChild(titleEl)
 
     if (subtitle) {
-      const sub = doc.createElement('p')
-      sub.className = 'fo-note-cover__subtitle'
-      sub.textContent = subtitle
+      const sub = createEl('p', {
+        cls: 'fo-note-cover__subtitle',
+        text: subtitle,
+      })
       cover.appendChild(sub)
     }
 
@@ -244,9 +252,9 @@ export class CoverController {
 
   cleanup(): void {
     for (const doc of this.documents) {
-      if (!doc?.querySelectorAll) continue
+      if (!doc) continue
       for (const cover of Array.from(
-        doc.querySelectorAll(`.${COVER_CLASS}[data-fo-managed="true"]`),
+        doc.querySelectorAll<HTMLElement>(`.${COVER_CLASS}[data-fo-managed="true"]`),
       )) {
         const preview = cover.closest('.markdown-preview-view')
         cover.remove()

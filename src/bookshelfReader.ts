@@ -5,6 +5,7 @@ import {
   TFile,
   WorkspaceLeaf,
   setIcon,
+  type App,
 } from 'obsidian'
 import ePub from 'epubjs'
 import type { Book, NavItem, Rendition } from 'epubjs'
@@ -133,6 +134,10 @@ type ReaderPrefs = {
   mode: FlowMode
 }
 
+/** 跳转命中处的淡黄高亮 —— EPUB 文档里没有本插件的样式表，只能走行内样式。 */
+const JUMP_FLASH_BG = 'rgba(255, 243, 176, 0.85)'
+const JUMP_FLASH_OFF = 'none'
+
 const PREFS_KEY = 'fo-reader-prefs'
 const PREFS_REV = 1
 
@@ -150,11 +155,11 @@ function defaultPrefs(): ReaderPrefs {
   return { fontSize: 18, lineHeight: 1.9, theme: 'soft', mode: 'scroll' }
 }
 
-function loadPrefs(): ReaderPrefs {
+function loadPrefs(app: App): ReaderPrefs {
   const base = defaultPrefs()
   try {
-    const raw = localStorage.getItem(PREFS_KEY)
-    if (!raw) return base
+    const raw: unknown = app.loadLocalStorage(PREFS_KEY)
+    if (typeof raw !== 'string' || !raw) return base
     const parsed = JSON.parse(raw) as Partial<ReaderPrefs> & { rev?: number }
     const size = Number(parsed.fontSize)
     const height = Number(parsed.lineHeight)
@@ -175,12 +180,9 @@ function loadPrefs(): ReaderPrefs {
   }
 }
 
-function savePrefs(prefs: ReaderPrefs) {
+function savePrefs(app: App, prefs: ReaderPrefs) {
   try {
-    localStorage.setItem(
-      PREFS_KEY,
-      JSON.stringify({ ...prefs, rev: PREFS_REV }),
-    )
+    app.saveLocalStorage(PREFS_KEY, JSON.stringify({ ...prefs, rev: PREFS_REV }))
   } catch {
     /* ignore */
   }
@@ -353,7 +355,7 @@ export class BookshelfReaderView extends ItemView {
   private body = ''
   private lastCfi: string | null = null
   private lastHref: string | null = null
-  private prefs = loadPrefs()
+  private prefs = defaultPrefs()
   /** PDF: text vs original embed. EPUB uses engine. */
   private pdfMode: 'text' | 'original' = 'text'
   private scrollEl: HTMLElement | null = null
@@ -402,6 +404,7 @@ export class BookshelfReaderView extends ItemView {
   constructor(leaf: WorkspaceLeaf, plugin: FreedivingOsPlugin) {
     super(leaf)
     this.plugin = plugin
+    this.prefs = loadPrefs(plugin.app)
   }
 
   getViewType() {
@@ -574,7 +577,7 @@ export class BookshelfReaderView extends ItemView {
   }
 
   private persistPrefs() {
-    savePrefs(this.prefs)
+    savePrefs(this.plugin.app, this.prefs)
   }
 
   private applyTypoToArticle(article: HTMLElement) {
@@ -646,7 +649,7 @@ export class BookshelfReaderView extends ItemView {
     this.lastCfi = cfi
     this.lastHref = href
     try {
-      await this.app.fileManager.processFrontMatter(file, (fm) => {
+      await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
         fm.last_cfi = cfi
         fm.last_href = href || fm.last_href
         fm.reading_progress = Math.round(pct)
@@ -663,7 +666,7 @@ export class BookshelfReaderView extends ItemView {
     const file = this.app.vault.getAbstractFileByPath(this.notePath)
     if (!(file instanceof TFile)) return
     try {
-      await this.app.fileManager.processFrontMatter(file, (fm) => {
+      await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
         fm.fo_annotations = this.annotations.map((a) => ({ ...a }))
       })
     } catch (e) {
@@ -825,13 +828,15 @@ export class BookshelfReaderView extends ItemView {
           } | null
         )?.manager?.views?._views || []
       for (const v of views) {
-        const pane = v.pane?.element || v.element?.querySelector?.(':scope > svg')
+        const pane: HTMLElement | SVGElement | null =
+          v.pane?.element ??
+          v.element?.querySelector<SVGElement>(':scope > svg') ??
+          null
         if (pane) {
           // HTMLElement 与 SVGElement 都支持 addClass，不用再判类型。
-          const el = pane as HTMLElement
-          el.addClass('fo-reader-pane')
+          pane.addClass('fo-reader-pane')
         }
-        const iframe = v.element?.querySelector?.('iframe') as HTMLElement | null
+        const iframe = v.element?.querySelector<HTMLElement>('iframe')
         if (iframe) iframe.style.position = iframe.style.position || 'relative'
       }
     } catch {
@@ -1064,7 +1069,7 @@ export class BookshelfReaderView extends ItemView {
         'data-fo-reader-note-dialog': '1',
         'aria-labelledby': 'fo-reader-note-title',
       },
-    }) as HTMLDialogElement
+    })
     this.noteDialog = dialog
     const form = dialog.createEl('form', {
       cls: 'fo-reader-note-form',
@@ -1104,6 +1109,12 @@ export class BookshelfReaderView extends ItemView {
         },
       })
       if (color === 'red') input.checked = true
+      // 选中态用 class 标记（不用 :has —— 官方 CSS lint 不接受）
+      const syncPicked = () => {
+        label.toggleClass('is-picked', input.checked)
+      }
+      input.addEventListener('change', syncPicked)
+      syncPicked()
       label.createEl('i', {
         cls: 'fo-reader-color-dot',
         attr: {
@@ -1161,7 +1172,7 @@ export class BookshelfReaderView extends ItemView {
         'data-fo-reader-insp-dialog': '1',
         'aria-labelledby': 'fo-reader-insp-title',
       },
-    }) as HTMLDialogElement
+    })
     this.inspDialog = dialog
     const form = dialog.createEl('form', {
       cls: 'fo-reader-insp-form',
@@ -1573,32 +1584,27 @@ export class BookshelfReaderView extends ItemView {
         doc.querySelectorAll('.fo-jump-flash').forEach((el) => {
           el.classList.remove('fo-jump-flash')
           const html = el as HTMLElement
-          if (html.dataset.foJumpBg != null) {
-            html.style.background = html.dataset.foJumpBg
-            delete html.dataset.foJumpBg
-          } else {
+          const saved = html.dataset.foJumpStyle
+          if (saved == null) {
             html.style.removeProperty('background')
+            return
           }
+          let prev: Record<string, string> = {}
+          try {
+            prev = JSON.parse(saved) as Record<string, string>
+          } catch {
+            /* ignore */
+          }
+          html.style.background = prev.background ?? ''
+          html.style.outline = prev.outline ?? ''
+          html.style.boxShadow = prev.boxShadow ?? ''
+          html.style.border = prev.border ?? ''
+          delete html.dataset.foJumpStyle
         })
       }
     } catch {
       /* ignore */
     }
-  }
-
-  private ensureJumpFlashStyles(doc: Document) {
-    if (doc.getElementById('fo-jump-flash-style')) return
-    const style = doc.createElement('style')
-    style.id = 'fo-jump-flash-style'
-    style.textContent = `
-      .fo-jump-flash {
-        background: rgba(255, 243, 176, 0.85) !important;
-        outline: none !important;
-        box-shadow: none !important;
-        border: none !important;
-      }
-    `
-    ;(doc.head || doc.documentElement).appendChild(style)
   }
 
   private applyDomJumpFlash(cfi: string, quote?: string) {
@@ -1618,7 +1624,6 @@ export class BookshelfReaderView extends ItemView {
       for (const c of contents) {
         const doc = c?.document
         if (!doc) continue
-        this.ensureJumpFlashStyles(doc)
         let el: Element | null = null
         // Prefer quote match in body (true passage) over CFI element id.
         if (needle && needle.length >= 4) {
@@ -1656,12 +1661,22 @@ export class BookshelfReaderView extends ItemView {
         }
         if (el) {
           const html = el as HTMLElement
-          html.classList.add('fo-jump-flash')
-          // Pale yellow only — no border/outline. 具体样式由注入到 EPUB 文档里的
-          // .fo-jump-flash 规则负责（带 !important，压得住 EPUB 自带样式）。
-          if (html.dataset.foJumpBg == null) {
-            html.dataset.foJumpBg = html.style.background || ''
+          // Pale yellow only — no border/outline.
+          // 不往 EPUB 文档里注入 <style>（插件不该动态塞样式表），直接上行内样式：
+          // 行内样式能压住 EPUB 的普通规则，和原来那张注入表的效果一致。
+          if (html.dataset.foJumpStyle == null) {
+            html.dataset.foJumpStyle = JSON.stringify({
+              background: html.style.background,
+              outline: html.style.outline,
+              boxShadow: html.style.boxShadow,
+              border: html.style.border,
+            })
           }
+          html.classList.add('fo-jump-flash')
+          html.style.background = JUMP_FLASH_BG
+          html.style.outline = JUMP_FLASH_OFF
+          html.style.boxShadow = JUMP_FLASH_OFF
+          html.style.border = JUMP_FLASH_OFF
           try {
             html.scrollIntoView({
               block: 'center',
@@ -1981,7 +1996,7 @@ export class BookshelfReaderView extends ItemView {
     this.engineActive = true
     this.locationsReady = false
     viewer.addClass('fo-reader-epub--engine')
-    const stage = viewer.closest('.fo-reader-stage') as HTMLElement | null
+    const stage = viewer.closest<HTMLElement>('.fo-reader-stage')
     stage?.addClass('fo-reader-stage--epub')
 
     // Continuous manager needs a non-zero pixel box before renderTo.
@@ -2311,9 +2326,7 @@ export class BookshelfReaderView extends ItemView {
     const label = this.contentEl.querySelector('[data-fo-reader-size]')
     if (label) label.textContent = String(this.prefs.fontSize)
     if (this.engineActive) this.applyTypoToRendition()
-    const article = this.contentEl.querySelector(
-      '.fo-reader-article',
-    ) as HTMLElement | null
+    const article = this.contentEl.querySelector<HTMLElement>('.fo-reader-article')
     if (article) this.applyTypoToArticle(article)
   }
 
@@ -2326,9 +2339,7 @@ export class BookshelfReaderView extends ItemView {
     const label = this.contentEl.querySelector('[data-fo-reader-lh]')
     if (label) label.textContent = this.prefs.lineHeight.toFixed(1)
     if (this.engineActive) this.applyTypoToRendition()
-    const article = this.contentEl.querySelector(
-      '.fo-reader-article',
-    ) as HTMLElement | null
+    const article = this.contentEl.querySelector<HTMLElement>('.fo-reader-article')
     if (article) this.applyTypoToArticle(article)
   }
 
@@ -2344,9 +2355,7 @@ export class BookshelfReaderView extends ItemView {
         )
       })
     if (this.engineActive) this.applyTypoToRendition()
-    const article = this.contentEl.querySelector(
-      '.fo-reader-article',
-    ) as HTMLElement | null
+    const article = this.contentEl.querySelector<HTMLElement>('.fo-reader-article')
     if (article) this.applyTypoToArticle(article)
     const paper = resolveTheme(theme)
     this.contentEl

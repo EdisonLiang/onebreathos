@@ -1,5 +1,6 @@
-import type { App, TFile } from 'obsidian'
+import { TFile, type App } from 'obsidian'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
+import { fmStr } from './frontmatter'
 import { isReadableSchema } from './schema'
 import { licenseGate } from './license'
 import { FO_SCHEMA, type FoFeeling, type FoSession } from './types'
@@ -298,7 +299,7 @@ export function loadReviews(app: App): FoReview[] {
     const meta = fm(file, app)
     if (!isReadableSchema(meta)) {
       console.warn(
-        `[freediving-os] 跳过 schema 过新的笔记: ${file.path} (${String(meta?.fo_schema ?? '')})`,
+        `[freediving-os] 跳过 schema 过新的笔记: ${file.path} (${fmStr(meta?.fo_schema)})`,
       )
       continue
     }
@@ -313,9 +314,9 @@ export function loadReviews(app: App): FoReview[] {
         ? meta.date
         : localDateKey()
     out.push({
-      id: String(meta.fo_id || file.basename),
+      id: fmStr(meta.fo_id || file.basename),
       period,
-      periodKey: String(meta.review_period_key || date),
+      periodKey: fmStr(meta.review_period_key || date),
       date,
       title:
         typeof meta.title === 'string' && meta.title
@@ -370,9 +371,9 @@ export async function createOrOpenReview(
   )
   if (existing) {
     const file = app.vault.getAbstractFileByPath(existing.path)
-    if (file && 'extension' in file) {
+    if (file instanceof TFile) {
       // refresh unconfirmed auto stats in frontmatter lightly via rewrite of stats lines only if needed — skip for existing
-      return { review: existing, existing: true, file: file as TFile }
+      return { review: existing, existing: true, file }
     }
   }
   const id = newId('review')

@@ -1,4 +1,4 @@
-import type { App, TFile } from 'obsidian'
+import { TFile, type App } from 'obsidian'
 import type FreedivingOsPlugin from './main'
 import { FOLDERS, sanitizeFileName } from './paths'
 import { licenseGate } from './license'
@@ -301,7 +301,7 @@ export function nodeCategoryLabel(n: WikiNode): string {
 export function nodesForDictFacet(
   nodes: WikiNode[],
   facetId: string,
-  groupId?: string | '全部',
+  groupId?: string,
 ): WikiNode[] {
   if (facetId.includes('::')) {
     return nodes.filter((n) => nodeCategoryId(n) === facetId)
@@ -322,7 +322,7 @@ export function nodesForDictFacet(
 export function buildConceptDrawerFacets(
   nodes: WikiNode[],
   menus: WikiMenu[],
-  group: string | '全部',
+  group: string,
 ): Array<{ id: string; label: string; groupId: string; count: number }> {
   if (group === '全部') {
     return menus
@@ -480,7 +480,7 @@ export function activeDictMenus(plugin: FreedivingOsPlugin): WikiMenu[] {
 
 export function activeDictNodes(
   plugin: FreedivingOsPlugin,
-  menuId: string | '全部',
+  menuId: string,
 ): WikiNode[] {
   const c = plugin.dictCatalog
   const nodes =
@@ -530,9 +530,9 @@ export async function readWikiPageCache(
 ): Promise<WikiPageCache | null> {
   const path = wikiPageCachePath(slug)
   const file = app.vault.getAbstractFileByPath(path)
-  if (!file || !('extension' in file)) return null
+  if (!(file instanceof TFile)) return null
   try {
-    const raw = await app.vault.read(file as TFile)
+    const raw = await app.vault.read(file)
     const data = JSON.parse(raw) as WikiPageCache
     if (
       data?.version !== 1 ||
@@ -562,8 +562,8 @@ export async function writeWikiPageCache(
   await ensureFolderTree(app, folder)
   const body = JSON.stringify(page, null, 2)
   const existing = app.vault.getAbstractFileByPath(path)
-  if (existing && 'extension' in existing) {
-    await app.vault.modify(existing as TFile, body)
+  if (existing instanceof TFile) {
+    await app.vault.modify(existing, body)
   } else {
     await app.vault.create(path, body)
   }
@@ -622,9 +622,9 @@ export async function readWikiTreeCache(
   app: App,
 ): Promise<WikiTreeCache | null> {
   const file = app.vault.getAbstractFileByPath(WIKI_TREE_PATH)
-  if (!file || !('extension' in file)) return null
+  if (!(file instanceof TFile)) return null
   try {
-    const raw = await app.vault.read(file as TFile)
+    const raw = await app.vault.read(file)
     const data = JSON.parse(raw) as WikiTreeCache
     if (data?.version !== 1 || !Array.isArray(data.menus) || !Array.isArray(data.nodes)) {
       return null
@@ -643,8 +643,8 @@ export async function writeWikiTreeCache(
   await ensureCacheFolder(app)
   const body = JSON.stringify(cache, null, 2)
   const existing = app.vault.getAbstractFileByPath(WIKI_TREE_PATH)
-  if (existing && 'extension' in existing) {
-    await app.vault.modify(existing as TFile, body)
+  if (existing instanceof TFile) {
+    await app.vault.modify(existing, body)
   } else {
     await app.vault.create(WIKI_TREE_PATH, body)
   }

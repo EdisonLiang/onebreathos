@@ -1,4 +1,11 @@
-import { Notice, PluginSettingTab, Setting, getLanguage } from 'obsidian'
+import {
+  Notice,
+  PluginSettingTab,
+  Setting,
+  getLanguage,
+  type SettingDefinitionItem,
+} from 'obsidian'
+import { onAsync } from './async'
 import type FreedivingOsPlugin from './main'
 import {
   getFoLocale,
@@ -32,8 +39,8 @@ export function installSettingsNavChrome(plugin: FreedivingOsPlugin): void {
     if (!modal) return
 
     const navItems = Array.from(
-      modal.querySelectorAll('.vertical-tab-nav-item'),
-    ) as HTMLElement[]
+      modal.querySelectorAll<HTMLElement>('.vertical-tab-nav-item'),
+    )
 
     let ourItem: HTMLElement | null = null
     for (const item of navItems) {
@@ -64,14 +71,12 @@ export function installSettingsNavChrome(plugin: FreedivingOsPlugin): void {
     }
     if (!ourItem) return
 
-    const group = ourItem.closest(
-      '.vertical-tab-header-group',
-    ) as HTMLElement | null
+    const group = ourItem.closest<HTMLElement>('.vertical-tab-header-group')
     if (group) {
       group.classList.add('fo-settings-nav-group')
-      const title = group.querySelector(
+      const title = group.querySelector<HTMLElement>(
         '.vertical-tab-header-group-title',
-      ) as HTMLElement | null
+      )
       const groupLabel = t('settingsNav.group')
       if (title && title.textContent !== groupLabel) {
         title.textContent = groupLabel
@@ -122,6 +127,18 @@ export class FreedivingSettingTab extends PluginSettingTab {
     ;(this as unknown as { name: string }).name = t('settingsNav.label')
   }
 
+  /**
+   * Obsidian 1.13+ 的声明式设置 API。
+   *
+   * 这个插件的设置页是自绘的多页导航（不是标准 Setting 行）。Obsidian 1.13+ 只要
+   * getSettingDefinitions() 返回非空数组，就会改用声明式渲染并跳过 display() ——
+   * 那会把现有 UI 整个换掉。所以这里返回空数组：display() 仍是唯一渲染入口，
+   * 代价只是设置项不进 Obsidian 的设置搜索框。
+   */
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return []
+  }
+
   display(): void {
     syncLocaleFromObsidian()
     const { containerEl } = this
@@ -156,11 +173,11 @@ export class FreedivingSettingTab extends PluginSettingTab {
           tabindex: p.id === page ? '0' : '-1',
         },
       })
-      tab.addEventListener('click', async () => {
+      tab.addEventListener('click', onAsync(async () => {
         this.plugin.data.settingsPage = p.id
         await this.plugin.saveSettings()
         this.display()
-      })
+      }))
     }
 
     nav.addEventListener('keydown', (event) => {

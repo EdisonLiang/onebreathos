@@ -1338,9 +1338,9 @@ button.fo-room-btn,
   font-size: 0.78rem;
   letter-spacing: 0.04em;
   cursor: pointer;
-  text-decoration: underline;
+  text-decoration-line: underline;
   text-underline-offset: 0.2em;
-  box-shadow: none !important;
+  box-shadow: none;
 }
 
 .fo-page-text-link:hover,
@@ -1352,7 +1352,7 @@ button.fo-room-btn,
 .fo-rl-text-link:disabled {
   opacity: 0.42;
   cursor: not-allowed;
-  text-decoration: none;
+  text-decoration-line: none;
 }
 
 .fo-page-section-body {
@@ -1472,7 +1472,7 @@ button.fo-room-btn,
 }
 
 body.fo-plain-paper .fo-flow-paper-canvas {
-  display: none !important;
+  display: none;
 }
 
 .fo-main h1 {
@@ -1825,8 +1825,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   height: 100%;
   pointer-events: none;
   border-radius: 0;
-  /* Clip star dust / rings to the frame; tip is a sibling outside this clip */
-  clip-path: inset(0);
+  /* 画布本来就是 inset:0 铺满这个框，裁到自身盒子等于没裁 —— 不用 clip-path */
 }
 .fo-pool-field-tip {
   position: absolute;
@@ -2472,7 +2471,8 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   opacity: 0;
   pointer-events: none;
 }
-.fo-reader-note-color:has(input:checked) {
+/* 选中态由 TS 打 is-picked（不用 :has） */
+.fo-reader-note-color.is-picked {
   border-color: var(--fo-accent, #c0392b);
   box-shadow: inset 0 -3px 0 var(--fo-accent, #c0392b);
 }
@@ -2515,7 +2515,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 }
 .fo-reader-note-delete.is-hidden,
 .fo-reader-note-delete[hidden] {
-  display: none !important;
+  display: none;
 }
 .fo-reader-note-save {
   min-height: 2.5rem;
@@ -2603,9 +2603,9 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-reader-insp-save {
   min-height: 2.6rem;
   min-width: 8.5rem;
-  background: var(--fo-accent, #8e2b3f) !important;
-  border-color: var(--fo-accent, #8e2b3f) !important;
-  color: #fff !important;
+  background: var(--fo-accent, #8e2b3f);
+  border-color: var(--fo-accent, #8e2b3f);
+  color: #fff;
   font-weight: 650;
 }
 .fo-reader[data-fo-paper='night'] .fo-reader-insp-dialog {
@@ -2788,10 +2788,10 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   position: relative;
 }
 .fo-reader-epub .epub-container {
-  height: 100% !important;
-  width: 100% !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
+  height: 100%;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
 }
 /* epub.js underline SVG sits beside the iframe — keep strokes visible */
@@ -2799,7 +2799,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   position: relative;
 }
 .fo-reader-epub .epub-view > svg {
-  z-index: 2 !important;
+  z-index: 2;
   pointer-events: none;
 }
 /* 划线 = horizontal underline stroke (override marks-pane black default) */
@@ -2809,33 +2809,33 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 }
 .fo-reader-epub .epub-view > svg g[class^='fo-ul--'] rect,
 .fo-reader-epub .epub-view > svg g[class^='fo-hl--'] rect {
-  fill: transparent !important;
-  stroke: none !important;
+  fill: transparent;
+  stroke: none;
   pointer-events: all;
 }
 .fo-reader-epub .epub-view > svg g.fo-ul--red line,
 .fo-reader-epub .epub-view > svg g.fo-hl--red line {
-  stroke: #c0392b !important;
-  stroke-width: 2.25px !important;
-  stroke-opacity: 1 !important;
+  stroke: #c0392b;
+  stroke-width: 2.25px;
+  stroke-opacity: 1;
 }
 .fo-reader-epub .epub-view > svg g.fo-ul--sand line,
 .fo-reader-epub .epub-view > svg g.fo-hl--sand line {
-  stroke: #c4a035 !important;
-  stroke-width: 2.25px !important;
-  stroke-opacity: 1 !important;
+  stroke: #c4a035;
+  stroke-width: 2.25px;
+  stroke-opacity: 1;
 }
 .fo-reader-epub .epub-view > svg g.fo-ul--ink line,
 .fo-reader-epub .epub-view > svg g.fo-hl--ink line {
-  stroke: #3e606e !important;
-  stroke-width: 2.25px !important;
-  stroke-opacity: 1 !important;
+  stroke: #3e606e;
+  stroke-width: 2.25px;
+  stroke-opacity: 1;
 }
 .fo-reader-epub .epub-view > svg g.fo-ul--violet line,
 .fo-reader-epub .epub-view > svg g.fo-hl--violet line {
-  stroke: #7a587e !important;
-  stroke-width: 2.25px !important;
-  stroke-opacity: 1 !important;
+  stroke: #7a587e;
+  stroke-width: 2.25px;
+  stroke-opacity: 1;
 }
 .fo-reader-layout {
   /* ensure stage column gets a real height for epub.js */
@@ -3137,22 +3137,22 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 
 .fo-plugin-settings-panel button.fo-settings-page-tab,
 .fo-settings-page-tab {
-  height: auto !important;
-  min-height: 36px !important;
-  padding: 8px 16px !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: var(--text-muted, var(--fo-muted)) !important;
+  height: auto;
+  min-height: 36px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted, var(--fo-muted));
   font-size: var(--font-ui-medium, 13px);
   cursor: pointer;
 }
 
 .fo-plugin-settings-panel button.fo-settings-page-tab[aria-selected="true"],
 .fo-settings-page-tab[aria-selected="true"] {
-  color: var(--text-normal, var(--fo-ink)) !important;
-  box-shadow: inset 0 -2px 0 #c0392b !important;
+  color: var(--text-normal, var(--fo-ink));
+  box-shadow: inset 0 -2px 0 #c0392b;
 }
 
 .fo-settings-modal {
@@ -3191,44 +3191,44 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 
 .modal.mod-settings .vertical-tab-header-group.fo-settings-nav-group .vertical-tab-header-group-title,
 .modal.mod-settings .vertical-tab-header-group-title[data-fo-settings-group="1"] {
-  color: rgb(28 36 32 / 48%) !important;
-  font: 700 10px/1.4 "PingFang SC", "Microsoft YaHei", monospace !important;
-  letter-spacing: 0.12em !important;
-  text-transform: none !important;
+  color: rgb(28 36 32 / 48%);
+  font: 700 10px/1.4 "PingFang SC", "Microsoft YaHei", monospace;
+  letter-spacing: 0.12em;
+  text-transform: none;
 }
 
 .modal.mod-settings .vertical-tab-nav-item.fo-settings-nav-item,
 .modal.mod-settings .vertical-tab-nav-item[data-fo-settings-nav="1"] {
   min-height: 38px;
-  margin: 1px 8px !important;
-  border: 1px solid transparent !important;
-  border-radius: 0 !important;
-  color: rgb(28 36 32 / 62%) !important;
-  background: transparent !important;
+  margin: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  color: rgb(28 36 32 / 62%);
+  background: transparent;
 }
 
 .modal.mod-settings .vertical-tab-nav-item.fo-settings-nav-item.is-active,
 .modal.mod-settings .vertical-tab-nav-item[data-fo-settings-nav="1"].is-active {
-  color: #f7f4ee !important;
-  font-weight: 700 !important;
-  background: #1c2420 !important;
-  border-color: #1c2420 !important;
-  box-shadow: inset 3px 0 0 #c0392b !important;
+  color: #f7f4ee;
+  font-weight: 700;
+  background: #1c2420;
+  border-color: #1c2420;
+  box-shadow: inset 3px 0 0 #c0392b;
 }
 
 .modal.mod-settings .vertical-tab-nav-item.fo-settings-nav-item.is-active .vertical-tab-nav-item-title,
 .modal.mod-settings .vertical-tab-nav-item[data-fo-settings-nav="1"].is-active .vertical-tab-nav-item-title {
-  color: #f7f4ee !important;
+  color: #f7f4ee;
 }
 
 /* ===== Appearance · 一息 themeController flags ===== */
 
 body.fo-theme-enabled:not(.fo-chrome-off) .workspace-leaf-content[data-type="freediving-os-sidebar"] {
-  background: #f3eee4 !important;
+  background: #f3eee4;
 }
 
 body.fo-theme-enabled:not(.fo-chrome-off) .workspace-leaf-content[data-type="freediving-os-main"] {
-  background: #f7f4ee !important;
+  background: #f7f4ee;
 }
 
 body.fo-theme-enabled.fo-chrome-off .workspace-leaf-content[data-type="freediving-os-sidebar"],
@@ -3239,7 +3239,7 @@ body.fo-theme-enabled.fo-chrome-off .workspace-leaf-content[data-type="freedivin
 /* 背景横线 off → plain paper */
 body.fo-plain-paper .fo-os-root.fo-paper-lines .fo-main,
 .fo-os-root:not(.fo-paper-lines) .fo-main {
-  background-image: none !important;
+  background-image: none;
 }
 
 /* 动态效果 off */
@@ -3249,8 +3249,8 @@ body.fo-motion-off .fo-sidebar,
 body.fo-motion-off .fo-icon-btn,
 body.fo-motion-off .fo-room-btn,
 body.fo-motion-off .fo-side-tab {
-  transition: none !important;
-  animation: none !important;
+  transition: none;
+  animation: none;
 }
 
 /* ===== O148 桌面样式 — 一息 叠纸 / 浮岛 / 中缝 =====
@@ -3258,74 +3258,74 @@ body.fo-motion-off .fo-side-tab {
    No :where() — must beat warm app-chrome !important rules. */
 
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace {
-  background-color: #e7e3dc !important;
+  background-color: #e7e3dc;
   background-image: radial-gradient(
     circle,
     rgba(28, 36, 32, 0.14) 1px,
     transparent 1.4px
-  ) !important;
-  background-size: 22px 22px !important;
+  );
+  background-size: 22px 22px;
 }
 
 /* 一息 ribbon/nav: thin ink edge on left icon rail (ref: 旧版 home-ribbon 稿).
    Desk still shows through; do not strip the border. */
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-ribbon.mod-left,
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-ribbon {
-  background: transparent !important;
-  border-left: 1px solid #1c2420 !important;
-  border-right: 1px solid #1c2420 !important;
-  border-top: none !important;
-  border-bottom: none !important;
-  box-shadow: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
+  background: transparent;
+  border-left: 1px solid #1c2420;
+  border-right: 1px solid #1c2420;
+  border-top: none;
+  border-bottom: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-leaf-resize-handle {
-  background: transparent !important;
-  border-color: transparent !important;
+  background: transparent;
+  border-color: transparent;
 }
 
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-leaf-resize-handle:hover {
-  background: rgba(28, 36, 32, 0.2) !important;
+  background: rgba(28, 36, 32, 0.2);
 }
 
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .status-bar {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 /* 叠纸：左栏骑在正文纸上 6px，硬阴影投在纸面 */
 body.fo-theme-enabled[data-fo-desk="stack"]:not(.fo-chrome-off) .workspace-split.mod-left-split,
 body.fo-theme-enabled[data-fo-desk="stack"]:not(.fo-chrome-off)
   .workspace-split.mod-horizontal.mod-left-split {
-  margin: 14px -6px 14px 14px !important;
-  height: calc(100% - 28px) !important;
-  position: relative !important;
-  z-index: 5 !important;
-  border: 1px solid #1c2420 !important;
-  border-radius: 3px !important;
-  background: var(--background-primary, #f7f4ee) !important;
-  overflow: hidden !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.22) !important;
+  margin: 14px -6px 14px 14px;
+  height: calc(100% - 28px);
+  position: relative;
+  z-index: 5;
+  border: 1px solid #1c2420;
+  border-radius: 3px;
+  background: var(--background-primary, #f7f4ee);
+  overflow: hidden;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.22);
 }
 
 /* 浮岛 */
 body.fo-theme-enabled[data-fo-desk="island"]:not(.fo-chrome-off) .workspace-split.mod-left-split,
 body.fo-theme-enabled[data-fo-desk="island"]:not(.fo-chrome-off)
   .workspace-split.mod-horizontal.mod-left-split {
-  margin: 14px !important;
-  height: calc(100% - 28px) !important;
-  border: 1px solid #1c2420 !important;
-  border-radius: 3px !important;
-  background: var(--background-primary, #f7f4ee) !important;
-  overflow: hidden !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.2) !important;
+  margin: 14px;
+  height: calc(100% - 28px);
+  border: 1px solid #1c2420;
+  border-radius: 3px;
+  background: var(--background-primary, #f7f4ee);
+  overflow: hidden;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.2);
 }
 
 body.fo-theme-enabled[data-fo-desk="stack"]:not(.fo-chrome-off) .workspace-split.mod-root,
@@ -3334,44 +3334,44 @@ body.fo-theme-enabled[data-fo-desk="stack"]:not(.fo-chrome-off)
 body.fo-theme-enabled[data-fo-desk="island"]:not(.fo-chrome-off) .workspace-split.mod-root,
 body.fo-theme-enabled[data-fo-desk="island"]:not(.fo-chrome-off)
   .workspace-split.mod-vertical.mod-root {
-  border-left: none !important;
+  border-left: none;
 }
 
 /* 中缝 */
 body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off) .workspace-split.mod-left-split,
 body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off)
   .workspace-split.mod-horizontal.mod-left-split {
-  margin: 0 16px 0 0 !important;
-  border: none !important;
-  border-right: 1px solid #1c2420 !important;
-  border-radius: 0 !important;
-  background: var(--background-primary, #f7f4ee) !important;
-  box-shadow: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
+  margin: 0 16px 0 0;
+  border: none;
+  border-right: 1px solid #1c2420;
+  border-radius: 0;
+  background: var(--background-primary, #f7f4ee);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off) .workspace-split.mod-root,
 body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off)
   .workspace-split.mod-vertical.mod-root {
-  border-left: 1px solid #1c2420 !important;
+  border-left: 1px solid #1c2420;
 }
 
 body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off) .workspace-ribbon {
-  background: var(--background-primary, #f7f4ee) !important;
+  background: var(--background-primary, #f7f4ee);
 }
 
 /* FO night desk (一息 theme-dark desk) */
 body.fo-theme-night.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace {
-  background-color: #141414 !important;
-  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1.4px) !important;
-  background-size: 22px 22px !important;
+  background-color: #141414;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1.4px);
+  background-size: 22px 22px;
 }
 
 body.fo-theme-night.fo-theme-enabled[data-fo-desk="stack"]:not(.fo-chrome-off)
   .workspace-split.mod-left-split {
-  border-color: rgba(255, 255, 255, 0.28) !important;
-  box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.7) !important;
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.7);
 }
 
 .fo-os-root[data-fo-desk="stack"] .fo-sidebar {
@@ -3384,13 +3384,13 @@ body.fo-theme-night.fo-theme-enabled[data-fo-desk="stack"]:not(.fo-chrome-off)
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .nav-header,
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .nav-buttons-container {
-  display: none !important;
-  height: 0 !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  overflow: hidden !important;
-  border: 0 !important;
+  display: none;
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
 }
 
 /* FO leaf: never show legacy strip/toolbar if present in old captures */
@@ -3400,7 +3400,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)) .nav-buttons-container {
 .fo-native-sidebar .fo-side-toolbar,
 .fo-sidebar > .fo-side-strip,
 .fo-sidebar > .fo-side-toolbar {
-  display: none !important;
+  display: none;
 }
 
 .fo-brand-block {
@@ -3544,21 +3544,21 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)):not([data-fo-desk])
     .workspace,
     .workspace-split.mod-root .workspace-tab-container
   ) {
-  background-color: var(--fo-paper) !important;
-  background-image: none !important;
+  background-color: var(--fo-paper);
+  background-image: none;
 }
 
 /* When desk is on, workspace uses O148 dotted desk (#e7e3dc) — keep tab strip paper */
 body.fo-theme-enabled[data-fo-desk]:where(:not(.fo-chrome-off))
   :is(.app-container, .horizontal-main-container) {
-  background-color: #e7e3dc !important;
+  background-color: #e7e3dc;
 }
 
 body.fo-theme-enabled[data-fo-desk]:where(:not(.fo-chrome-off))
   .workspace-split.mod-root
   .workspace-tab-container {
-  background-color: var(--fo-paper) !important;
-  background-image: none !important;
+  background-color: var(--fo-paper);
+  background-image: none;
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)):not([data-fo-desk])
@@ -3572,57 +3572,57 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)):not([data-fo-desk])
     .status-bar,
     .view-header
   ) {
-  border-color: var(--fo-ink-18) !important;
-  color: var(--fo-ink) !important;
-  background: var(--fo-panel) !important;
-  box-shadow: none !important;
+  border-color: var(--fo-ink-18);
+  color: var(--fo-ink);
+  background: var(--fo-panel);
+  box-shadow: none;
 }
 
 body.fo-theme-enabled[data-fo-desk]:where(:not(.fo-chrome-off))
   :is(.titlebar, .workspace-tab-header-container, .view-header) {
-  border-color: var(--fo-ink-18) !important;
-  color: var(--fo-ink) !important;
-  background: var(--fo-panel) !important;
-  box-shadow: none !important;
+  border-color: var(--fo-ink-18);
+  color: var(--fo-ink);
+  background: var(--fo-panel);
+  box-shadow: none;
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)):not([data-fo-desk])
   .workspace-ribbon.workspace-ribbon {
-  background: var(--fo-side) !important;
-  border-left: 1px solid var(--fo-ink-30) !important;
-  border-right: 1px solid var(--fo-ink-30) !important;
+  background: var(--fo-side);
+  border-left: 1px solid var(--fo-ink-30);
+  border-right: 1px solid var(--fo-ink-30);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)):not([data-fo-desk])
   .workspace-split.mod-left-split {
-  background: var(--fo-side) !important;
-  border-right: 1px solid var(--fo-ink-30) !important;
+  background: var(--fo-side);
+  border-right: 1px solid var(--fo-ink-30);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .workspace-split.mod-right-split {
-  background: var(--fo-side) !important;
-  border-left: 1px solid var(--fo-ink-18) !important;
+  background: var(--fo-side);
+  border-left: 1px solid var(--fo-ink-18);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .workspace-tab-header-container {
-  background: var(--fo-panel) !important;
+  background: var(--fo-panel);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .workspace-tab-header {
   border-radius: 0;
-  color: var(--fo-ink-62) !important;
-  background: transparent !important;
+  color: var(--fo-ink-62);
+  background: transparent;
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .workspace-tab-header:hover {
-  color: var(--fo-ink) !important;
-  background: var(--fo-ink-06) !important;
+  color: var(--fo-ink);
+  background: var(--fo-ink-06);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .workspace-tab-header.is-active {
-  color: var(--fo-ink) !important;
-  background: var(--fo-paper) !important;
-  box-shadow: inset 0 -2px 0 var(--fo-accent) !important;
+  color: var(--fo-ink);
+  background: var(--fo-paper);
+  box-shadow: inset 0 -2px 0 var(--fo-accent);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
@@ -3632,78 +3632,78 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
     .workspace-tab-header-inner-icon
   ) {
   border-radius: 0;
-  color: var(--fo-ink-62) !important;
+  color: var(--fo-ink-62);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   .workspace-ribbon
   .clickable-icon:is(:hover, .is-active) {
-  color: var(--fo-accent) !important;
-  background: rgb(192 57 43 / 10%) !important;
+  color: var(--fo-accent);
+  background: rgb(192 57 43 / 10%);
   box-shadow: inset 2px 0 0 var(--fo-accent);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .status-bar {
-  border-top: 1px solid var(--fo-ink-18) !important;
-  color: var(--fo-ink-62) !important;
-  background: var(--fo-panel) !important;
+  border-top: 1px solid var(--fo-ink-18);
+  color: var(--fo-ink-62);
+  background: var(--fo-panel);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .view-header {
-  border-bottom: 1px solid var(--fo-ink-18) !important;
-  background: var(--fo-panel) !important;
+  border-bottom: 1px solid var(--fo-ink-18);
+  background: var(--fo-panel);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .view-header-title {
-  color: var(--fo-ink) !important;
+  color: var(--fo-ink);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   .workspace-leaf-content:not([data-type^="freediving-os"]) {
-  background: var(--fo-paper) !important;
-  color: var(--fo-ink) !important;
+  background: var(--fo-paper);
+  color: var(--fo-ink);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   :is(.nav-file-title, .nav-folder-title, .tree-item-self) {
   border-radius: 0;
-  color: var(--fo-ink-62) !important;
+  color: var(--fo-ink-62);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   :is(.nav-file-title, .nav-folder-title, .tree-item-self):hover {
-  color: var(--fo-ink) !important;
-  background: var(--fo-ink-06) !important;
+  color: var(--fo-ink);
+  background: var(--fo-ink-06);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .nav-file-title.is-active {
-  color: var(--fo-ink) !important;
-  background: rgb(192 57 43 / 10%) !important;
-  box-shadow: inset 3px 0 0 var(--fo-accent) !important;
+  color: var(--fo-ink);
+  background: rgb(192 57 43 / 10%);
+  box-shadow: inset 3px 0 0 var(--fo-accent);
 }
 
 /* Settings / menus / prompts — warm paper shell */
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   :is(.menu, .modal, .prompt, .suggestion-container, .popover, .tooltip, .notice) {
-  border: 1px solid var(--fo-ink-30) !important;
-  border-radius: 0 !important;
-  color: var(--fo-ink) !important;
-  background: var(--fo-paper) !important;
-  box-shadow: 6px 6px 0 rgb(40 36 28 / 14%) !important;
+  border: 1px solid var(--fo-ink-30);
+  border-radius: 0;
+  color: var(--fo-ink);
+  background: var(--fo-paper);
+  box-shadow: 6px 6px 0 rgb(40 36 28 / 14%);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .modal-bg {
-  background: rgb(28 36 32 / 36%) !important;
+  background: rgb(28 36 32 / 36%);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .modal.mod-settings {
   --settings-background: var(--fo-paper);
   --modal-background: var(--fo-paper);
   --modal-sidebar-background: var(--fo-side);
-  border: 1px solid var(--fo-ink) !important;
-  color: var(--fo-ink) !important;
-  background: var(--fo-paper) !important;
-  box-shadow: 7px 7px 0 rgb(40 36 28 / 22%) !important;
+  border: 1px solid var(--fo-ink);
+  color: var(--fo-ink);
+  background: var(--fo-paper);
+  box-shadow: 7px 7px 0 rgb(40 36 28 / 22%);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
@@ -3715,80 +3715,80 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
     .vertical-tab-content,
     .vertical-tab-header-group
   ) {
-  border-color: var(--fo-ink-18) !important;
-  color: var(--fo-ink) !important;
-  background: var(--fo-paper) !important;
+  border-color: var(--fo-ink-18);
+  color: var(--fo-ink);
+  background: var(--fo-paper);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .modal.mod-settings .vertical-tab-header {
-  background: var(--fo-side) !important;
-  border-inline-end: 1px solid var(--fo-ink-18) !important;
+  background: var(--fo-side);
+  border-inline-end: 1px solid var(--fo-ink-18);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   .modal.mod-settings
   .vertical-tab-header-group-title {
-  color: var(--fo-ink-48) !important;
+  color: var(--fo-ink-48);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   .modal.mod-settings
   .vertical-tab-nav-item {
-  border-radius: 0 !important;
-  color: var(--fo-ink-62) !important;
-  background: transparent !important;
+  border-radius: 0;
+  color: var(--fo-ink-62);
+  background: transparent;
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   .modal.mod-settings
   .vertical-tab-nav-item:hover {
-  color: var(--fo-ink) !important;
-  background: var(--fo-ink-06) !important;
+  color: var(--fo-ink);
+  background: var(--fo-ink-06);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   .modal.mod-settings
   .vertical-tab-nav-item.is-active {
-  color: var(--fo-paper) !important;
-  font-weight: 700 !important;
-  background: var(--fo-ink) !important;
-  border-color: var(--fo-ink) !important;
-  box-shadow: inset 3px 0 0 var(--fo-accent) !important;
+  color: var(--fo-paper);
+  font-weight: 700;
+  background: var(--fo-ink);
+  border-color: var(--fo-ink);
+  box-shadow: inset 3px 0 0 var(--fo-accent);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   .modal.mod-settings
   .setting-item {
-  border-top-color: var(--fo-ink-12) !important;
+  border-top-color: var(--fo-ink-12);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   .modal.mod-settings
   :is(input, textarea, select, .dropdown) {
-  border: 1px solid var(--fo-ink-30) !important;
-  color: var(--fo-ink) !important;
-  background: var(--fo-paper) !important;
-  box-shadow: none !important;
+  border: 1px solid var(--fo-ink-30);
+  color: var(--fo-ink);
+  background: var(--fo-paper);
+  box-shadow: none;
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   .modal.mod-settings
   .checkbox-container.is-enabled {
-  background: var(--fo-accent) !important;
+  background: var(--fo-accent);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   .modal.mod-settings
   button.mod-cta {
-  border-color: var(--fo-accent) !important;
-  color: var(--fo-paper) !important;
-  background: var(--fo-accent) !important;
+  border-color: var(--fo-accent);
+  color: var(--fo-paper);
+  background: var(--fo-accent);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   :is(.menu-item, .suggestion-item):is(:hover, .selected, .is-selected) {
-  color: var(--fo-ink) !important;
-  background: rgb(192 57 43 / 10%) !important;
+  color: var(--fo-ink);
+  background: rgb(192 57 43 / 10%);
 }
 
 
@@ -3912,25 +3912,25 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 }
 /* Wide + tall modal — usable map, sticky confirm still visible */
 .modal.fo-dive-location-modal {
-  width: min(960px, 98vw) !important;
-  max-width: 98vw !important;
-  max-height: min(96vh, 980px) !important;
+  width: min(960px, 98vw);
+  max-width: 98vw;
+  max-height: min(96vh, 980px);
   /* Isolate from Obsidian modal animation transforms that break tile math */
-  transform: none !important;
-  filter: none !important;
-  zoom: 1 !important;
+  transform: none;
+  filter: none;
+  zoom: 1;
 }
 .modal.fo-dive-location-modal .modal-content,
 .modal.fo-dive-location-modal .modal-content.fo-simple-modal {
-  display: flex !important;
-  flex-direction: column !important;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  max-height: min(94vh, 960px) !important;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: min(94vh, 960px);
   min-height: min(78vh, 720px);
-  padding: 0.55rem 0 0 !important;
-  transform: none !important;
-  filter: none !important;
+  padding: 0.55rem 0 0;
+  transform: none;
+  filter: none;
   box-sizing: border-box;
 }
 /* Text keeps side inset; map host is full-bleed (no left/right padding gap) */
@@ -3944,23 +3944,23 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
   flex: 0 0 auto;
 }
 .fo-dive-location-modal .fo-simple-modal > h2 {
-  margin: 0 0 0.25rem !important;
-  font-size: 1.15rem !important;
+  margin: 0 0 0.25rem;
+  font-size: 1.15rem;
 }
 .fo-dive-location-modal .fo-simple-modal > .fo-lede {
-  margin: 0 0 0.35rem !important;
-  font-size: 0.82rem !important;
+  margin: 0 0 0.35rem;
+  font-size: 0.82rem;
 }
 .fo-dive-location-map,
 .fo-dive-location-modal .fo-dive-location-map {
   /* Tall usable map (~70vh / min 420–520px); footer stays sticky below */
-  height: min(520px, 70vh) !important;
-  min-height: 420px !important;
-  flex: 1 1 420px !important;
+  height: min(520px, 70vh);
+  min-height: 420px;
+  flex: 1 1 420px;
   width: var(--fo-map-w, 100%);
   max-width: none;
   margin: 0.35rem 0 0;
-  padding: 0 !important;
+  padding: 0;
   border: 1px solid var(--fo-ink);
   border-left: none;
   border-right: none;
@@ -3970,27 +3970,27 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
   z-index: 0;
   box-sizing: border-box;
   /* Non-transformed host — Leaflet tile pane uses its own transforms */
-  transform: none !important;
-  filter: none !important;
+  transform: none;
+  filter: none;
   /* do NOT use contain:layout — it can mis-measure width for tiles */
   contain: none;
 }
 /* Always-visible confirm CTA (not behind map, not clipped) */
 .fo-dive-location-modal .fo-map-confirm-bar,
 .modal.fo-dive-location-modal .fo-map-confirm-bar {
-  flex: 0 0 auto !important;
-  position: sticky !important;
-  bottom: 0 !important;
-  z-index: 40 !important;
-  display: flex !important;
+  flex: 0 0 auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.65rem 1rem;
-  margin: 0 !important;
-  padding: 0.85rem 1.1rem calc(0.85rem + env(safe-area-inset-bottom, 0px)) !important;
-  background: var(--fo-paper, #f7f4ee) !important;
-  border-top: 2px solid var(--fo-ink, #1c2420) !important;
+  margin: 0;
+  padding: 0.85rem 1.1rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  background: var(--fo-paper, #f7f4ee);
+  border-top: 2px solid var(--fo-ink, #1c2420);
   box-shadow: 0 -6px 16px rgba(28, 36, 32, 0.08);
   box-sizing: border-box;
 }
@@ -4008,31 +4008,31 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 }
 .fo-dive-location-modal .fo-map-confirm-cta {
   min-width: 7.5rem;
-  font-weight: 700 !important;
-  padding: 0.55rem 1.1rem !important;
+  font-weight: 700;
+  padding: 0.55rem 1.1rem;
 }
 .fo-dive-location-map .leaflet-container,
 .fo-dive-location-modal .fo-dive-location-map .leaflet-container {
-  position: absolute !important;
-  inset: 0 !important;
-  width: auto !important;
-  height: auto !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: none !important;
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
   font: inherit;
   background: #dfe8df;
-  transform: none !important;
+  transform: none;
 }
 .fo-dive-location-map .leaflet-map-pane,
 .fo-dive-location-map .leaflet-tile-pane,
 .leaflet-container .leaflet-map-pane,
 .leaflet-container .leaflet-tile-pane {
   /* let Leaflet own transforms — never pin left/top in CSS */
-  margin: 0 !important;
-  padding: 0 !important;
+  margin: 0;
+  padding: 0;
 }
 /*
  * CRITICAL: Obsidian (and many themes) set `img { max-width: 100% }`.
@@ -4045,23 +4045,23 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 .leaflet-container .leaflet-tile-pane img,
 .leaflet-container img.leaflet-tile,
 .leaflet-container .leaflet-tile {
-  max-width: none !important;
-  max-height: none !important;
-  width: 256px !important;
-  height: 256px !important;
-  min-width: 256px !important;
-  min-height: 256px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: none !important;
-  box-shadow: none !important;
-  object-fit: fill !important;
+  max-width: none;
+  max-height: none;
+  width: 256px;
+  height: 256px;
+  min-width: 256px;
+  min-height: 256px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  box-shadow: none;
+  object-fit: fill;
 }
 /* Do NOT force left/top on .leaflet-tile-container — Leaflet sets those inline. */
 .fo-dive-location-map .leaflet-marker-icon,
 .leaflet-container .leaflet-marker-icon {
-  max-width: none !important;
-  max-height: none !important;
+  max-width: none;
+  max-height: none;
 }
 .fo-dive-location-modal .fo-dive-location-map .leaflet-control-container {
   pointer-events: auto;
@@ -4081,7 +4081,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 /* Weather panel itself must not hover-float (transform breaks nested maps) */
 .fo-os-root .fo-dive-weather.fo-dual-panel,
 .fo-os-root .fo-dive-weather.fo-dual-panel:hover {
-  transform: none !important;
+  transform: none;
 }
 .fo-dive-weather-coords {
   font: 650 0.8rem/1.35 var(--fo-font-serif);
@@ -4139,8 +4139,8 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 }
 .fo-dive-profile-canvas {
   display: block;
-  width: 100% !important;
-  height: 100% !important;
+  width: 100%;
+  height: 100%;
 }
 .fo-dive-profile-svg {
   display: block;
@@ -4551,20 +4551,20 @@ body.fo-skin-parchment .fo-os-root.fo-native-main {
 }
 
 body.fo-skin-parchment.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace {
-  background-color: #d8c08a !important;
+  background-color: #d8c08a;
   background-image:
     radial-gradient(circle, rgba(74, 52, 24, 0.16) 1px, transparent 1.4px),
-    radial-gradient(900px 520px at 50% -10%, rgb(255 220 150 / 35%), transparent 55%) !important;
-  background-size: 22px 22px, auto !important;
-  background-repeat: repeat, no-repeat !important;
+    radial-gradient(900px 520px at 50% -10%, rgb(255 220 150 / 35%), transparent 55%);
+  background-size: 22px 22px, auto;
+  background-repeat: repeat, no-repeat;
 }
 
 body.fo-skin-parchment.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off)
   .workspace-ribbon.mod-left,
 body.fo-skin-parchment.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off)
   .workspace-ribbon {
-  border-left-color: #7a5a2e !important;
-  border-right-color: #7a5a2e !important;
+  border-left-color: #7a5a2e;
+  border-right-color: #7a5a2e;
 }
 
 body.fo-skin-parchment.fo-theme-enabled[data-fo-desk="stack"]:not(.fo-chrome-off)
@@ -4575,7 +4575,7 @@ body.fo-skin-parchment.fo-theme-enabled[data-fo-desk="island"]:not(.fo-chrome-of
   .workspace-split.mod-left-split,
 body.fo-skin-parchment.fo-theme-enabled[data-fo-desk="island"]:not(.fo-chrome-off)
   .workspace-split.mod-horizontal.mod-left-split {
-  border-color: #7a5a2e !important;
+  border-color: #7a5a2e;
 }
 
 body.fo-skin-parchment .fo-page-toolbar,
@@ -4637,8 +4637,8 @@ body.fo-skin-parchment .fo-lesson-card {
 }
 .fo-btn.is-accent,
 .fo-btn-ghost.is-accent {
-  border-color: var(--fo-accent) !important;
-  color: var(--fo-accent) !important;
+  border-color: var(--fo-accent);
+  color: var(--fo-accent);
 }
 .fo-board-canvas { position: relative; margin-top: 0.35rem; }
 .fo-board-link-chips {
@@ -4913,8 +4913,14 @@ body.fo-skin-parchment .fo-lesson-card {
   right: 9px;
   width: 7px;
   height: 22px;
-  background: var(--fo-rl-accent);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  /* 底部 V 形缺口：两片三角形拼出来（不用 clip-path） */
+  background:
+    linear-gradient(to top right, var(--fo-rl-accent) 0 50%, transparent 50%)
+      left bottom / 50% 24% no-repeat,
+    linear-gradient(to top left, var(--fo-rl-accent) 0 50%, transparent 50%)
+      right bottom / 50% 24% no-repeat,
+    linear-gradient(var(--fo-rl-accent), var(--fo-rl-accent)) left top / 100% 76%
+      no-repeat;
   pointer-events: none;
 }
 .fo-rl-spine.is-native {
@@ -5023,7 +5029,7 @@ body.fo-skin-parchment .fo-lesson-card {
   color: var(--fo-ink-80, #3a403c);
 }
 .fo-rl-suibo-loading {
-  color: var(--fo-ink-55, #6a716c) !important;
+  color: var(--fo-ink-55, #6a716c);
   font-style: italic;
 }
 
@@ -5140,7 +5146,7 @@ button.fo-rl-group-tab,
   border: 0;
   border-radius: 0;
   background: none;
-  box-shadow: none !important;
+  box-shadow: none;
   color: var(--fo-rl-ink);
   font: 400 0.82rem/1.5 var(--fo-font-sans);
   letter-spacing: 0;
@@ -5153,11 +5159,11 @@ button.fo-rl-group-tab,
 .fo-rl-group-tab[aria-pressed='true'] {
   color: var(--fo-rl-accent);
   font-weight: 650;
-  text-decoration: underline;
+  text-decoration-line: underline;
   text-underline-offset: 8px;
 }
 .fo-rl-group-tab:hover {
-  text-decoration: underline;
+  text-decoration-line: underline;
   text-underline-offset: 8px;
 }
 
@@ -5331,7 +5337,7 @@ button.fo-rl-card-close,
   border: 0;
   border-radius: 0;
   background: transparent;
-  box-shadow: none !important;
+  box-shadow: none;
   color: #999186;
   font: 400 1.35rem/1 var(--fo-font-serif);
   cursor: pointer;
@@ -5394,7 +5400,7 @@ button.fo-rl-card-close,
 }
 .fo-rl-browse-drawer {
   margin-left: auto;
-  font-size: 0.72rem !important;
+  font-size: 0.72rem;
 }
 @keyframes fo-rl-card-arrive {
   from {
@@ -5409,9 +5415,8 @@ button.fo-rl-card-close,
 
 /* 资料目录↗ underline (一息-like link mark) */
 .fo-rl-catalogue-link.fo-page-text-link {
-  text-decoration: underline;
+  text-decoration-line: underline;
   text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
 }
 
 /* ===== 资料目录 — 一息 mid: header · tabs · side index · category cards ===== */
@@ -5435,8 +5440,8 @@ button.fo-rl-card-close,
 }
 .fo-rl-catalogue-back {
   justify-self: start;
-  color: #6a6458 !important;
-  font: 400 0.78rem/1.4 var(--fo-font-sans) !important;
+  color: #6a6458;
+  font: 400 0.78rem/1.4 var(--fo-font-sans);
 }
 .fo-rl-catalogue-head h1 {
   margin: 0;
@@ -5476,7 +5481,7 @@ button.fo-rl-card-close,
   border-bottom: 3px solid transparent;
   border-radius: 0;
   background: transparent;
-  box-shadow: none !important;
+  box-shadow: none;
   color: #5c5850;
   font: 500 1.05rem/1.3 var(--fo-font-sans);
   letter-spacing: 0.02em;
@@ -5523,7 +5528,7 @@ button.fo-rl-card-close,
   border: 0;
   border-radius: 0;
   background: transparent;
-  box-shadow: none !important;
+  box-shadow: none;
   color: #3a3833;
   font: 400 0.78rem/1.4 var(--fo-font-sans);
   text-align: left;
@@ -5559,7 +5564,7 @@ button.fo-rl-card-close,
   border: 1px solid #c9c3b8;
   border-radius: 0;
   background: #f7f5f0;
-  box-shadow: none !important;
+  box-shadow: none;
   color: #5c5850;
   font: 400 0.68rem/1.3 var(--fo-font-sans);
   cursor: pointer;
@@ -5654,7 +5659,7 @@ button.fo-rl-card-close,
   border-bottom: 1px solid #e2dfd8;
   border-radius: 0;
   background: transparent;
-  box-shadow: none !important;
+  box-shadow: none;
   color: #3a3833;
   font: 400 0.78rem/1.4 var(--fo-font-sans);
   text-align: left;
@@ -5707,7 +5712,7 @@ button.fo-rl-card-close,
   border-bottom: 1px solid #e2dfd8;
   border-radius: 0;
   background: transparent;
-  box-shadow: none !important;
+  box-shadow: none;
   color: #3a3833;
   font: 400 0.82rem/1.4 var(--fo-font-sans);
   text-align: left;
@@ -5886,8 +5891,8 @@ button.fo-rl-card-close,
 .fo-rl-catalogue-article.markdown-rendered,
 .fo-rl-md-body.markdown-rendered {
   /* Obsidian MarkdownRenderer output — warm FO paper, not default preview chrome */
-  background: transparent !important;
-  padding: 0 !important;
+  background: transparent;
+  padding: 0;
   overflow-wrap: anywhere;
 }
 .fo-rl-catalogue-article.markdown-rendered > *:first-child,
@@ -5994,9 +5999,9 @@ button.fo-rl-card-close,
   text-align: left;
 }
 .fo-rl-catalogue-article.markdown-rendered .math,
-.fo-rl-catalogue-article.markdown-rendered mjx-container,
+.fo-rl-catalogue-article.markdown-rendered .mjx-container,
 .fo-rl-md-body.markdown-rendered .math,
-.fo-rl-md-body.markdown-rendered mjx-container {
+.fo-rl-md-body.markdown-rendered .mjx-container {
   color: #2c2a26;
 }
 .fo-rl-md-body.markdown-rendered .fo-wiki-md-img {
@@ -6008,22 +6013,21 @@ button.fo-wiki-link {
   display: inline;
   margin: 0;
   padding: 0;
-  border: 0 !important;
+  border: 0;
   border-radius: 0;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: #2f9e44 !important;
+  background: transparent;
+  box-shadow: none;
+  color: #2f9e44;
   font: inherit;
   line-height: inherit;
-  text-decoration: underline dashed #2f9e44 !important;
-  text-decoration-thickness: 1px;
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
   text-underline-offset: 0.18em;
   cursor: pointer;
 }
 .fo-wiki-link:hover,
 button.fo-wiki-link:hover {
-  color: #217a32 !important;
-  text-decoration-color: #217a32 !important;
+  color: #217a32;
 }
 .fo-wiki-md-bold {
   font-weight: 650;
@@ -6116,15 +6120,15 @@ button.fo-wiki-link:hover {
   padding-right: 0.35rem;
 }
 .fo-rl-catalogue-hydrating {
-  margin: 0 0 0.75rem !important;
+  margin: 0 0 0.75rem;
   color: #8a5a48;
-  font: 500 0.82rem/1.45 var(--fo-font-sans) !important;
-  white-space: normal !important;
+  font: 500 0.82rem/1.45 var(--fo-font-sans);
+  white-space: normal;
 }
 .fo-rl-catalogue-preview {
-  margin: 0 !important;
+  margin: 0;
   color: #6a6458;
-  font: 400 0.92rem/1.7 var(--fo-font-serif) !important;
+  font: 400 0.92rem/1.7 var(--fo-font-serif);
   opacity: 0.85;
 }
 .fo-rl-catalogue-article .fo-rl-catalogue-h {
@@ -6203,11 +6207,11 @@ button.fo-wiki-link:hover {
   min-height: 44px;
   margin: 0;
   padding: 0.7rem 0;
-  border: 0 !important;
+  border: 0;
   border-radius: 0;
   color: var(--fo-rl-ink);
-  background: none !important;
-  box-shadow: none !important;
+  background: none;
+  box-shadow: none;
   font: 400 1.05rem/normal var(--fo-font-serif);
 }
 .fo-rl-search-submit {
@@ -6313,9 +6317,9 @@ button.fo-wiki-link:hover {
   gap: 1.15rem;
 }
 .fo-rl-result-title {
-  font: 500 1.25rem/1.5 var(--fo-font-serif) !important;
-  letter-spacing: 0 !important;
-  text-transform: none !important;
+  font: 500 1.25rem/1.5 var(--fo-font-serif);
+  letter-spacing: 0;
+  text-transform: none;
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -7077,7 +7081,7 @@ body.fo-motion-off .fo-os-root :is(
   .fo-jinnang-drawn,
   .fo-pool-footnote-box
 ):hover {
-  transform: none !important;
+  transform: none;
 }
 
 /* ===== 能力画像 detail ===== */
@@ -7225,7 +7229,7 @@ body.fo-motion-off .fo-os-root :is(
   cursor: grab;
 }
 .fo-ag-node.is-dragging {
-  cursor: grabbing !important;
+  cursor: grabbing;
 }
 .fo-ag-hit {
   cursor: grab;
@@ -7295,12 +7299,12 @@ body.theme-light img.leaflet-tile,
 body.theme-dark img.leaflet-tile,
 .modal img.leaflet-tile,
 .modal .leaflet-container img.leaflet-tile {
-  max-width: none !important;
-  max-height: none !important;
-  width: 256px !important;
-  height: 256px !important;
-  min-width: 256px !important;
-  min-height: 256px !important;
+  max-width: none;
+  max-height: none;
+  width: 256px;
+  height: 256px;
+  min-width: 256px;
+  min-height: 256px;
 }
 
 /* ===== 笔记本 (一息 layout 1:1 · FO warm paper) ===== */
@@ -7615,8 +7619,13 @@ body.theme-dark img.leaflet-tile,
   right: 0;
   width: 14px;
   height: 36px;
-  background: #7a1f18;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  /* 底部 V 形缺口：两片三角形拼出来（不用 clip-path） */
+  background:
+    linear-gradient(to top right, #7a1f18 0 50%, transparent 50%)
+      left bottom / 50% 22% no-repeat,
+    linear-gradient(to top left, #7a1f18 0 50%, transparent 50%)
+      right bottom / 50% 22% no-repeat,
+    linear-gradient(#7a1f18, #7a1f18) left top / 100% 78% no-repeat;
   opacity: 0.9;
   pointer-events: none;
 }
@@ -7890,40 +7899,40 @@ button.fo-nb-edit-thought.is-saving {
  * 这里只补它跟 Obsidian 全局样式的冲突：Obsidian 的 img{max-width:100%}
  * 会把 256×256 的瓦片压扁，所以要用 !important 顶回去。
  */
-.fo-leaflet-hardened-tile {
-  max-width: none !important;
-  max-height: none !important;
-  width: 256px !important;
-  height: 256px !important;
-  min-width: 256px !important;
-  min-height: 256px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: 0 !important;
+.leaflet-tile.fo-leaflet-hardened-tile {
+  max-width: none;
+  max-height: none;
+  width: 256px;
+  height: 256px;
+  min-width: 256px;
+  min-height: 256px;
+  padding: 0;
+  margin: 0;
+  border: 0;
 }
 .leaflet-container img.leaflet-tile,
 .leaflet-container .leaflet-tile,
 .leaflet-tile-pane img,
 .leaflet-tile-container img,
 img.leaflet-tile {
-  max-width: none !important;
-  max-height: none !important;
-  width: 256px !important;
-  height: 256px !important;
-  min-width: 256px !important;
-  min-height: 256px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: none !important;
-  box-sizing: content-box !important;
+  max-width: none;
+  max-height: none;
+  width: 256px;
+  height: 256px;
+  min-width: 256px;
+  min-height: 256px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  box-sizing: content-box;
 }
 .fo-dive-location-map .leaflet-container {
-  position: absolute !important;
-  inset: 0 !important;
-  width: auto !important;
-  height: auto !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: none !important;
-  background: #dfe8df !important;
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: #dfe8df;
 }

@@ -4,6 +4,7 @@ import type { McpServerConfig, McpTransport } from './types'
 import { McpAuthError } from './authErrors'
 import { resolveHeaderSecrets } from './secretStore'
 import { nodeRequire as nodeRequireBridge } from './nodeBridge'
+import { fmStr } from './frontmatter'
 
 export type McpConnStatus =
   | 'idle'
@@ -368,9 +369,14 @@ function sanitizeErrText(s: string): string {
 /**
  * SSE (legacy MCP): GET event-stream for `endpoint`, POST JSON-RPC to it.
  * Responses arrive as SSE `message` events (matched by id).
+ *
+ * 流式读取用 XMLHttpRequest，不用 fetch：Obsidian 的网络约定是「用 requestUrl
+ * 代替 fetch」，而 requestUrl 会把整个 body 读完才返回 —— SSE 的连接本来就一直
+ * 开着，等它结束等于永远等不到。XHR 的 onprogress 能增量拿到 responseText，
+ * 效果一样。
  */
 class SseSession extends McpTransportSession {
-  private abort: AbortController | null = null
+  private xhr: XMLHttpRequest | null = null
   private messageUrl: string | null = null
   private readerDone: Promise<void> | null = null
 
@@ -382,78 +388,104 @@ class SseSession extends McpTransportSession {
   }
 
   async connect(): Promise<void> {
-    this.abort = new AbortController()
-    const res = await fetch(this.url, {
-      method: 'GET',
-      headers: {
-        Accept: 'text/event-stream',
-        ...this.extraHeaders,
-      },
-      signal: this.abort.signal,
-    })
-    if (!res.ok || !res.body) {
-      if (res.status === 401 || res.status === 403) {
-        throw new McpAuthError(res.status, 'SSE open failed')
-      }
-      throw new Error(`SSE open failed: HTTP ${res.status}`)
+    const xhr = new XMLHttpRequest()
+    this.xhr = xhr
+    xhr.open('GET', this.url, true)
+    // 保证 responseText 一定能读（服务端偶尔会回 application/octet-stream）
+    xhr.overrideMimeType('text/plain; charset=utf-8')
+    xhr.setRequestHeader('Accept', 'text/event-stream')
+    for (const [k, v] of Object.entries(this.extraHeaders)) {
+      xhr.setRequestHeader(k, v)
     }
 
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
     let buf = ''
+    let consumed = 0
     let endpointWait: EndpointWaiter | null = null
     const endpointPromise = new Promise<string>((resolve, reject) => {
       endpointWait = { resolve, reject }
       window.setTimeout(() => reject(new Error('SSE endpoint timeout')), 12000)
     })
 
-    this.readerDone = (async () => {
+    const fail = (e: unknown) => {
+      const err = e instanceof Error ? e : new Error(String(e))
+      failEndpoint(endpointWait, err)
+      for (const [, p] of this.pending) p.reject(err)
+      this.pending.clear()
+    }
+
+    const drain = () => {
+      let text = ''
       try {
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          buf += decoder.decode(value, { stream: true })
-          let split
-          while ((split = buf.indexOf('\n\n')) >= 0) {
-            const block = buf.slice(0, split)
-            buf = buf.slice(split + 2)
-            const event = parseSseBlock(block)
-            if (event.event === 'endpoint' && event.data) {
-              const abs = resolveUrl(this.url, event.data.trim())
-              this.messageUrl = abs
-              settleEndpoint(endpointWait, abs)
-              endpointWait = null
-            } else if (
-              (event.event === 'message' || !event.event) &&
-              event.data
-            ) {
-              try {
-                this.settle(JSON.parse(event.data) as JsonRpcRes)
-              } catch {
-                /* ignore */
-              }
-            }
+        text = xhr.responseText
+      } catch {
+        return
+      }
+      if (text.length <= consumed) return
+      buf += text.slice(consumed)
+      consumed = text.length
+      let split: number
+      while ((split = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, split)
+        buf = buf.slice(split + 2)
+        const event = parseSseBlock(block)
+        if (event.event === 'endpoint' && event.data) {
+          const abs = resolveUrl(this.url, event.data.trim())
+          this.messageUrl = abs
+          settleEndpoint(endpointWait, abs)
+          endpointWait = null
+        } else if (
+          (event.event === 'message' || !event.event) &&
+          event.data
+        ) {
+          try {
+            this.settle(JSON.parse(event.data) as JsonRpcRes)
+          } catch {
+            /* ignore */
           }
         }
-      } catch (e) {
-        if ((e as Error)?.name === 'AbortError') return
-        failEndpoint(
-          endpointWait,
-          e instanceof Error ? e : new Error(String(e)),
-        )
-        for (const [, p] of this.pending) {
-          p.reject(e instanceof Error ? e : new Error(String(e)))
-        }
-        this.pending.clear()
       }
-    })()
+    }
 
-    await endpointPromise
+    this.readerDone = new Promise<void>((resolve) => {
+      xhr.onreadystatechange = () => {
+        // HEADERS_RECEIVED：这时候才拿得到状态码
+        if (xhr.readyState !== 2) return
+        if (xhr.status === 401 || xhr.status === 403) {
+          fail(new McpAuthError(xhr.status, 'SSE open failed'))
+          xhr.abort()
+          return
+        }
+        if (xhr.status < 200 || xhr.status >= 300) {
+          fail(new Error(`SSE open failed: HTTP ${xhr.status}`))
+          xhr.abort()
+          return
+        }
+        drain()
+      }
+      xhr.onprogress = () => drain()
+      xhr.onload = () => {
+        drain()
+        resolve()
+      }
+      xhr.onerror = () => {
+        fail(new Error('SSE open failed'))
+        resolve()
+      }
+      xhr.onabort = () => resolve()
+      xhr.send()
+    })
+
+    try {
+      await endpointPromise
+    } catch (e) {
+      xhr.abort()
+      throw e
+    }
   }
 
   async disconnect(): Promise<void> {
-    this.abort?.abort()
-    this.abort = null
+    this.xhr?.abort()
+    this.xhr = null
     this.messageUrl = null
     for (const [, p] of this.pending) p.reject(new Error('disconnected'))
     this.pending.clear()
@@ -617,7 +649,7 @@ export class McpRuntime {
 
   /** Flatten tool result content blocks to text (no secrets assumed). */
   toolText(result: unknown): string {
-    if (!result || typeof result !== 'object') return String(result ?? '')
+    if (!result || typeof result !== 'object') return fmStr(result)
     const r = result as {
       content?: Array<{ type?: string; text?: string }>
       isError?: boolean

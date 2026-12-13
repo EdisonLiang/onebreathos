@@ -114,7 +114,7 @@ export default class FreedivingOsPlugin extends Plugin {
   /** 锦囊 (resources room) runtime */
   resourceQuery = ''
   /** Wiki menu id / title filter (全部 = all) */
-  resourceCategory: string | '全部' = '全部'
+  resourceCategory: string = '全部'
   resourceSelectedId = 'd1'
   resourceDrawerOpen = false
   resourceDrawnId: string | null = null
@@ -136,7 +136,7 @@ export default class FreedivingOsPlugin extends Plugin {
   suiboSyncPromise: Promise<import('./suiboQa').SuiboQaCache> | null = null
   /** 词典抽屉：抽出词卡是否收起；wiki 目录菜单 id 或 全部 */
   resourceDictCardHidden = false
-  resourceDictGroup: string | '全部' = '全部'
+  resourceDictGroup: string = '全部'
   /** 词典抽屉 grid：是否展开其余分类 */
   resourceDrawersExpanded = false
   /** 词典数据源：static seed 或 DiveBuddy MCP（连接成功时替换） */
@@ -162,13 +162,13 @@ export default class FreedivingOsPlugin extends Plugin {
   resourceCatalogueBrowseKey: string | null = null
   /** 笔记本 room runtime (一息 layout) */
   notebookQuery = ''
-  notebookCategory: string | '全部' = '全部'
+  notebookCategory: string = '全部'
   /** Selected list item: notebook note id OR shelf path */
   notebookSelectedId: string | null = null
   notebookSelectedKind: 'note' | 'shelf' = 'note'
   notebookSort: 'recent' | 'created' | 'title' = 'recent'
   /** Optional filter: 全部 | none (unlinked) | project id */
-  notebookProjectFilter: string | '全部' | 'none' = '全部'
+  notebookProjectFilter: string = '全部'
   notebookDetailQuery = ''
   capability: FoCapability = {
     external_goal: '',

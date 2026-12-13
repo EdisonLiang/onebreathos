@@ -11,6 +11,6 @@ export function nodeRequire(id: string): unknown {
     electronRequire?: (id: string) => unknown
   }
   if (typeof g.require === 'function') return g.require(id)
-  if (typeof require === 'function') return require(id)
+  if (typeof g.electronRequire === 'function') return g.electronRequire(id)
   throw new Error(`Node require unavailable for ${id}`)
 }

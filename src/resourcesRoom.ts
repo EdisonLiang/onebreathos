@@ -13,7 +13,7 @@ export type DictEntry = {
   title: string
   en: string
   /** Wiki menu id/title or classic FO cue category */
-  category: DictCategory | string
+  category: string
   tags: string[]
   scene: string
   symptom?: string
@@ -230,7 +230,7 @@ export const JINNANG_TIPS: JinnangTip[] = [
 export function filterEntries(
   entries: DictEntry[],
   query: string,
-  category: DictCategory | string | '全部',
+  category: string,
 ): DictEntry[] {
   const q = query.trim().toLowerCase()
   return entries.filter((e) => {

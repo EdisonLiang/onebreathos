@@ -1,4 +1,5 @@
 import { Modal, Notice, Setting, requestUrl } from 'obsidian'
+import { onAsync } from './async'
 import {
   cardFromAbility,
   kindLabel,
@@ -175,7 +176,7 @@ export class LessonCardModal extends Modal {
       attr: { 'data-apply-custom': '1' },
     })
     apply.toggleAttribute('disabled', !active)
-    apply.addEventListener('click', async () => {
+    apply.addEventListener('click', onAsync(async () => {
       if (!active) return
       const project = this.plugin.getActiveProject()
       if (!project) {
@@ -197,13 +198,13 @@ export class LessonCardModal extends Modal {
           this.plugin.data.activeSessionId
         await this.plugin.saveSettings()
         new Notice(`已套用课卡：${file.basename}`)
-        this.plugin.openRoom('desk')
+        void this.plugin.openRoom('desk')
         this.close()
       } catch (e) {
         console.error(e)
         new Notice('套用失败')
       }
-    })
+    }))
   }
 
   private renderCreate(root: HTMLElement) {
@@ -299,7 +300,7 @@ export class LessonCardModal extends Modal {
       attr: { 'data-save-template': '1' },
     })
     save.toggleAttribute('disabled', this.draftCards.length === 0)
-    save.addEventListener('click', async () => {
+    save.addEventListener('click', onAsync(async () => {
       if (!this.draftCards.length) return
       const file = await createTemplateNote(this.app, {
         title: this.draftTitle,
@@ -315,7 +316,7 @@ export class LessonCardModal extends Modal {
         ''
       this.pane = 'list'
       this.render()
-    })
+    }))
   }
 
   private renderLib(
@@ -841,11 +842,11 @@ export class SettingsModal extends Modal {
           'aria-selected': String(d.settingsPage === p.id),
         },
       })
-      tab.addEventListener('click', async () => {
+      tab.addEventListener('click', onAsync(async () => {
         d.settingsPage = p.id
         await this.plugin.saveSettings()
         this.onOpen()
-      })
+      }))
     }
 
     const panel = contentEl.createDiv({ cls: 'fo-settings-page' })
@@ -1284,9 +1285,9 @@ export class DiveLocationMapModal extends Modal {
   }
 
   private async confirmPick() {
-    const saveBtn = this.contentEl.querySelector(
+    const saveBtn = this.contentEl.querySelector<HTMLButtonElement>(
       '[data-fo-map-save]',
-    ) as HTMLButtonElement | null
+    )
     const prevLabel = saveBtn?.textContent
     saveBtn?.setAttribute('disabled', 'true')
     if (saveBtn) saveBtn.setText(t('diveLogs.weatherFetching'))
