@@ -10,8 +10,9 @@ import L from 'leaflet'
 
 /** Force each tile img to 256×256 ignoring Obsidian max-width. */
 export function hardenTileImage(img: HTMLElement): void {
-  // 样式写在 styles.css 的 .fo-leaflet-hardened-tile 里（带 !important，
-  // 顶得过 Obsidian 全局的 img{max-width:100%}）。
+  // 样式写在 styles.css 的 .leaflet-tile.fo-leaflet-hardened-tile 里
+  // （多带一层 .leaflet-tile 提高特异性，顶得过 Obsidian 全局的 img{max-width:100%}；
+  //  不用 !important —— 社区目录的 CSS 审核会把它算成警告）。
   img.addClass('fo-leaflet-hardened-tile')
 }
 
