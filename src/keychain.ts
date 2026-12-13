@@ -15,7 +15,7 @@
  * 没有从 stdin 读的口子（见 `security add-generic-password -h`）。
  * 这是工具本身的限制，不是我们代码的选择；也正是首选 Obsidian 自带钥匙串的原因之一。
  */
-import { nodeRequire } from './nodeBridge'
+import { desktopChildProcess, desktopFs, desktopProcess } from './nodeBridge'
 
 export const KEYCHAIN_SCHEME = 'keychain://'
 
@@ -42,18 +42,14 @@ export function formatKeychainRef(service: string, account: string): string {
   return `${KEYCHAIN_SCHEME}${service}/${account}`
 }
 
-/** 钥匙串可用性：macOS 且有 security 二进制。 */
+/** 钥匙串可用性：macOS 且有 security 二进制。移动端永远不可用（没有 Node）。 */
 export function keychainSupported(): boolean {
+  const proc = desktopProcess()
+  if (!proc) return false
+  if (proc.platform !== 'darwin') return false
+  const fs = desktopFs()
+  if (!fs) return false
   try {
-    const proc = nodeRequire('process') as { platform?: string }
-    if (proc.platform !== 'darwin') return false
-  } catch {
-    return false
-  }
-  try {
-    const fs = nodeRequire('fs') as {
-      existsSync: (p: string) => boolean
-    }
     return fs.existsSync(SECURITY_BIN)
   } catch {
     return false
@@ -63,19 +59,11 @@ export function keychainSupported(): boolean {
 type ExecResult = { ok: true; stdout: string } | { ok: false; stderr: string; code: number }
 
 function runSecurity(args: string[]): ExecResult {
-  let cp: {
-    execFileSync: (
-      file: string,
-      args: string[],
-      opts: { encoding?: string; timeout?: number; stdio?: string[] },
-    ) => string
-  }
-  try {
-    cp = nodeRequire('child_process') as typeof cp
-  } catch (e) {
+  const cp = desktopChildProcess()
+  if (!cp) {
     return {
       ok: false,
-      stderr: e instanceof Error ? e.message : String(e),
+      stderr: '本平台没有 Node，无法调用 security 命令行',
       code: -1,
     }
   }

@@ -90,7 +90,10 @@ else fail('manifest 缺 minAppVersion（或不是 x.y.z）')
 
 if (typeof manifest.isDesktopOnly === 'boolean') {
   if (manifest.isDesktopOnly) ok('isDesktopOnly: true')
-  else warn('isDesktopOnly: false —— 若代码里用了 Node/Electron API，提交要求里必须改成 true')
+  else
+    warn(
+      'isDesktopOnly: false —— 移动端也会装这份插件。所有 Node 调用必须收口在 src/nodeBridge.ts 并有 Platform 守卫（下面那道闸门会查）',
+    )
 } else {
   fail('manifest 缺 isDesktopOnly')
 }
@@ -247,23 +250,125 @@ else ok('没有用全局 app')
 
 /* ------------------------------------------------- Node API 与 isDesktopOnly */
 
-const nodeApis = [
-  /nodeRequire\(\s*['"](fs|child_process|os|crypto|path|process|http|https)['"]/g,
-  /from\s+['"](fs|child_process|os|crypto)['"]/g,
-  /require\(\s*['"](fs|child_process|os|crypto)['"]\s*\)/g,
+/**
+ * 移动端没有 Node：
+ * "The Node.js API, and the Electron API aren't available on mobile devices.
+ *  Any calls to these libraries made by your plugin or it's dependencies can cause
+ *  your plugin to crash." —— docs.obsidian.md/Plugins/Getting started/Mobile development
+ *
+ * 所以规则不是「不许用 Node」，而是「**用 Node 的地方必须能被证明在移动端不可达**」。
+ * 具体做法：所有 Node 调用集中在唯一的 src/nodeBridge.ts，那里的每个入口都先问
+ * Platform.isDesktopApp，不是桌面端就返回 null。散落在别处的 Node 调用一律失败。
+ *
+ * 这道闸门比「isDesktopOnly 为 true 就放行」更严：isDesktopOnly 可以是 false，
+ * 但只要 Node 调用越过了 nodeBridge 这个收口，移动端就会崩。
+ */
+const NODE_MODULE_NAMES = [
+  'fs',
+  'child_process',
+  'os',
+  'crypto',
+  'path',
+  'process',
+  'http',
+  'https',
+  'zlib',
+  'buffer',
 ]
-const nodeHits = []
-for (const re of nodeApis) {
-  for (const m of srcText.matchAll(re)) nodeHits.push(m[0])
+const NODE_BRIDGE = 'src/nodeBridge.ts'
+/**
+ * 扫源码前先把注释剥掉 —— 注释里写「原来用的是 Node 的 zlib 模块」这种说明，
+ * 不该被当成代码里的 Node 调用。
+ *
+ * 剥的时候要护住两种东西：字符串里的 `//`（'a//b'）和 URL（https://…）。
+ * 所以逐字符走一遍，跟踪引号状态；`//` 前一个字符是 `:` 时当作 URL 不动。
+ */
+function stripComments(text) {
+  const noBlock = text.replace(/\/\*[\s\S]*?\*\//g, ' ')
+  return noBlock
+    .split('\n')
+    .map((line) => {
+      let quote = null
+      for (let i = 0; i < line.length; i += 1) {
+        const ch = line[i]
+        if (quote) {
+          if (ch === quote) quote = null
+          continue
+        }
+        if (ch === '"' || ch === "'" || ch === '`') {
+          quote = ch
+          continue
+        }
+        if (ch === '/' && line[i + 1] === '/') {
+          if (line[i - 1] === ':') continue
+          return line.slice(0, i)
+        }
+      }
+      return line
+    })
+    .join('\n')
 }
-if (nodeHits.length === 0) ok('源码没有 Node/Electron API 调用')
-else {
-  const uniq = [...new Set(nodeHits)]
-  if (manifest.isDesktopOnly === true)
-    warn(`用了 ${uniq.length} 种 Node API（${uniq.join(', ')}）—— isDesktopOnly 已是 true，符合要求`)
-  else
+const nodeHits = []
+{
+  const re = new RegExp(
+    `\\b(?:desktopRequire|nodeRequire)\\(\\s*['"](${NODE_MODULE_NAMES.join('|')})['"]`,
+    'g',
+  )
+  for (const f of srcFiles) {
+    const text = stripComments(readFileSync(f, 'utf8'))
+    for (const m of text.matchAll(re)) {
+      const rel = f.slice(ROOT.length + 1).split('\\').join('/')
+      nodeHits.push({ file: rel, id: m[1] })
+    }
+  }
+}
+{
+  // 直接 import 内置模块也算
+  const re = new RegExp(
+    `from\\s+['"](${NODE_MODULE_NAMES.join('|')})['"]|require\\(\\s*['"](${NODE_MODULE_NAMES.join('|')})['"]\\s*\\)`,
+    'g',
+  )
+  for (const f of srcFiles) {
+    const text = stripComments(readFileSync(f, 'utf8'))
+    for (const m of text.matchAll(re)) {
+      const rel = f.slice(ROOT.length + 1).split('\\').join('/')
+      if (rel === NODE_BRIDGE) continue
+      nodeHits.push({ file: rel, id: m[1] || m[2] })
+    }
+  }
+}
+{
+  const outside = [...new Set(nodeHits.filter((h) => h.file !== NODE_BRIDGE).map((h) => h.file))]
+  if (outside.length === 0) {
+    ok(`Node 调用全部收口在 ${NODE_BRIDGE}`)
+  } else {
     fail(
-      `用了 Node API（${uniq.join(', ')}）但 isDesktopOnly 是 false —— 提交要求里这种情况必须改成 true`,
+      `这些文件里出现了 Node 调用：${outside.join(', ')} —— ` +
+        `移动端没有 Node，调用到就会崩。Node 能力只能从 ${NODE_BRIDGE} 取（那里有 Platform.isDesktopApp 守卫）。`,
+    )
+  }
+}
+{
+  const bridgePath = join(ROOT, NODE_BRIDGE)
+  if (!existsSync(bridgePath)) {
+    fail(`缺 ${NODE_BRIDGE} —— Node 能力的收口模块不见了`)
+  } else {
+    const bridge = readFileSync(bridgePath, 'utf8')
+    if (!/Platform\.isDesktopApp/.test(bridge)) {
+      fail(`${NODE_BRIDGE} 里没有 Platform.isDesktopApp 守卫 —— 移动端会直接拿到 Node 能力`)
+    } else {
+      ok(`${NODE_BRIDGE} 有 Platform.isDesktopApp 守卫`)
+    }
+  }
+}
+{
+  const uniq = [...new Set(nodeHits.map((h) => h.id))]
+  if (uniq.length === 0) ok('源码没有 Node/Electron API 调用')
+  else if (manifest.isDesktopOnly === true)
+    warn(`用了 ${uniq.length} 种 Node API（${uniq.join(', ')}）—— isDesktopOnly 是 true，符合要求`)
+  else
+    ok(
+      `用了 ${uniq.length} 种 Node API（${uniq.join(', ')}），但都收口在 ${NODE_BRIDGE} 的 Platform 守卫后面 —— isDesktopOnly 可以是 false`,
     )
 }
 
@@ -391,6 +496,7 @@ const THIRD_PARTY = [
   { readme: 'epub.js', pkg: 'epubjs' },
   { readme: 'JSZip', pkg: 'jszip' },
   { readme: '@xmldom/xmldom', pkg: '@xmldom/xmldom' },
+  { readme: 'pako', pkg: 'pako' },
   { readme: 'Leaflet', pkg: 'leaflet' },
   { readme: 'Chart.js', pkg: 'chart.js' },
   { readme: 'fit-file-parser', pkg: 'fit-file-parser' },
@@ -430,6 +536,73 @@ if (has('README.md')) {
     }
   }
   if (drift === 0) ok(`README 的第三方库版本与实际打包一致（${THIRD_PARTY.length} 个）`)
+}
+
+/* ------------------------------- @xmldom/xmldom：必须高于所有已知受影响版本 */
+
+/**
+ * 已知 advisory 对 @xmldom/xmldom 0.8.x 线的受影响上限是 0.8.14
+ * （GHSA-c7q8-3ch8-vqpv / CVE-2026-83616、GHSA-93r5-fhx6-vmg9 / CVE-2026-83614
+ *   等都写作 `>= 0.7.0, <= 0.8.14`），0.8.15 在全部区间之外。
+ * 依据核对于 2026-12-13：GitHub Advisory API 与 OSV，两者都报 0.8.15 无已知漏洞。
+ *
+ * 这道闸门守两件事：
+ *   1) 真正打进产物的版本不低于 0.8.15；
+ *   2) package.json 里 overrides 的下限也不低于 0.8.15 —— 只守第 1 条的话，
+ *      一次全新安装仍可能解析到 0.8.12 / 0.8.13 / 0.8.14 这些仍受影响的版本。
+ */
+const XMLDOM_SAFE_FLOOR = '0.8.15'
+
+function cmpVer(a, b) {
+  const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0)
+  const pb = String(b).split('.').map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0)
+    if (d !== 0) return d
+  }
+  return 0
+}
+
+{
+  const installedPath = join(ROOT, 'node_modules', '@xmldom/xmldom', 'package.json')
+  if (!existsSync(installedPath)) {
+    warn('node_modules 里没有 @xmldom/xmldom —— 跳过版本下限比对')
+  } else {
+    let installed = ''
+    try {
+      installed = JSON.parse(readFileSync(installedPath, 'utf8')).version || ''
+    } catch {
+      installed = ''
+    }
+    if (!installed) {
+      warn('@xmldom/xmldom/package.json 读不出来 —— 跳过版本下限比对')
+    } else if (cmpVer(installed, XMLDOM_SAFE_FLOOR) < 0) {
+      fail(
+        `打进产物的 @xmldom/xmldom 是 ${installed}，低于安全下限 ${XMLDOM_SAFE_FLOOR} —— 0.8.14 及更早都在已知 advisory 的受影响区间内`,
+      )
+    } else {
+      ok(`@xmldom/xmldom ${installed} 不在任何已知受影响区间内（下限 ${XMLDOM_SAFE_FLOOR}）`)
+    }
+  }
+
+  let override = ''
+  try {
+    override = JSON.parse(read('package.json')).overrides?.['@xmldom/xmldom'] ?? ''
+  } catch {
+    override = ''
+  }
+  if (!override) {
+    fail('package.json 里没有 @xmldom/xmldom 的 overrides —— 全新安装会跟着 epub.js 解析到 ^0.7.5')
+  } else {
+    const floor = override.replace(/^[\^~>=<\s]+/, '')
+    if (cmpVer(floor, XMLDOM_SAFE_FLOOR) < 0) {
+      fail(
+        `package.json 的 overrides 下限是 ${override}，低于 ${XMLDOM_SAFE_FLOOR} —— 全新安装可能解析到仍受影响的版本`,
+      )
+    } else {
+      ok(`package.json 的 overrides 下限是 ${override}（≥ ${XMLDOM_SAFE_FLOOR}）`)
+    }
+  }
 }
 
 /* ---------------------------------------------------------------- 输出 */

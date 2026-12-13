@@ -11,14 +11,23 @@
 
 .fo-lesson-card {
   --fo-ink: #1c2420;
+  --fo-ink-rgb: 28 36 32;
   --fo-muted: #5c6b64;
+  --fo-muted-rgb: 92 107 100;
   --fo-paper: #f7f4ee;
+  --fo-paper-rgb: 247 244 238;
   --fo-line: #ddd5c4;
+  --fo-line-rgb: 221 213 196;
   --fo-skill: #2a6f5b;
+  --fo-skill-rgb: 42 111 91;
   --fo-skill-bg: #e5f2ec;
+  --fo-skill-bg-rgb: 229 242 236;
   --fo-assess: #8a4b2a;
+  --fo-assess-rgb: 138 75 42;
   --fo-assess-bg: #f6ebe3;
+  --fo-assess-bg-rgb: 246 235 227;
   --fo-accent: #c0392b;
+  --fo-accent-rgb: 192 57 43;
   color: var(--fo-ink);
   font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC",
     "Noto Serif SC", serif;
@@ -440,6 +449,7 @@
 .fo-os-root {
   /* Default Freediving warm paper */
   --fo-ink: #1c2420;
+  --fo-ink-rgb: 28 36 32;
   --fo-ink-62: rgb(28 36 32 / 62%);
   --fo-ink-48: rgb(28 36 32 / 48%);
   --fo-ink-30: rgb(28 36 32 / 30%);
@@ -447,13 +457,20 @@
   --fo-ink-12: rgb(28 36 32 / 12%);
   --fo-ink-04: rgb(28 36 32 / 4%);
   --fo-muted: #5c6b64;
+  --fo-muted-rgb: 92 107 100;
   --fo-paper: #f7f4ee;
+  --fo-paper-rgb: 247 244 238;
   --fo-side: #f3eee4;
+  --fo-side-rgb: 243 238 228;
   --fo-line: #ddd5c4;
+  --fo-line-rgb: 221 213 196;
   --fo-accent: #c0392b;
+  --fo-accent-rgb: 192 57 43;
   --fo-blush: rgb(192 57 43 / 12%);
   --fo-skill: #2a6f5b;
+  --fo-skill-rgb: 42 111 91;
   --fo-assess: #8a4b2a;
+  --fo-assess-rgb: 138 75 42;
   --fo-hover: rgba(255, 255, 255, 0.45);
   --fo-font-sans: "Helvetica Neue", "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", sans-serif;
@@ -467,6 +484,7 @@
 
 .fo-os-root.fo-theme-night {
   --fo-ink: #e8e2d6;
+  --fo-ink-rgb: 232 226 214;
   --fo-ink-62: rgb(232 226 214 / 62%);
   --fo-ink-48: rgb(232 226 214 / 48%);
   --fo-ink-30: rgb(232 226 214 / 30%);
@@ -474,10 +492,15 @@
   --fo-ink-12: rgb(232 226 214 / 12%);
   --fo-ink-04: rgb(232 226 214 / 4%);
   --fo-muted: #9aa396;
+  --fo-muted-rgb: 154 163 150;
   --fo-paper: #2a2c2a;
+  --fo-paper-rgb: 42 44 42;
   --fo-side: #232523;
+  --fo-side-rgb: 35 37 35;
   --fo-line: #3a3d3a;
+  --fo-line-rgb: 58 61 58;
   --fo-accent: #d4655a;
+  --fo-accent-rgb: 212 101 90;
   --fo-blush: rgb(212 101 90 / 16%);
   --fo-hover: rgba(255, 255, 255, 0.06);
   background: #1f211f;
@@ -1031,6 +1054,7 @@ button.fo-room-btn,
 }
 
 .fo-tree-item:hover {
+  background: rgb(var(--fo-muted-rgb, 92 107 100) / 0.07);
   background: color-mix(in srgb, var(--fo-muted) 7%, transparent);
 }
 
@@ -1161,6 +1185,7 @@ button.fo-room-btn,
   min-width: 0;
   max-width: 28rem;
   padding-left: 1.25rem;
+  border-left: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.28);
   border-left: 1px solid color-mix(in srgb, var(--fo-ink) 28%, transparent);
 }
 
@@ -1285,6 +1310,7 @@ button.fo-room-btn,
   gap: 0.85rem;
   margin-bottom: 0.95rem;
   padding-bottom: 0.65rem;
+  border-bottom: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.14);
   border-bottom: 1px solid color-mix(in srgb, var(--fo-ink) 14%, transparent);
 }
 
@@ -1386,6 +1412,7 @@ button.fo-room-btn,
 
 .fo-page-tab:hover {
   color: var(--fo-ink);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 88%, #fff);
 }
 
@@ -1806,11 +1833,13 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   overflow: visible;
   border: 1px solid var(--fo-ink);
   /* Warm paper field (一息 sticky parting lives on the canvas, not CSS gels) */
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 92%, #fff);
   margin: 0 0 1rem;
   box-shadow: 3px 3px 0 var(--fo-ink-12);
 }
 .fo-motion-off .fo-pool-field {
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 92%, #fff);
 }
 .fo-pool-field-canvas {
@@ -1854,6 +1883,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   display: flex;
   gap: 0.75rem;
   padding: 0.15rem 0.4rem;
+  background: rgb(var(--fo-paper-rgb, 247 244 238) / 0.88);
   background: color-mix(in srgb, var(--fo-paper) 88%, transparent);
   color: var(--fo-muted);
   font: 500 0.68rem/1.3 var(--fo-font-mono, ui-monospace, monospace);
@@ -1921,6 +1951,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   margin: 0 0 1.1rem;
   padding: 0.85rem 0.9rem;
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 90%, #fff);
   box-shadow: 3px 3px 0 var(--fo-ink-12);
 }
@@ -1966,6 +1997,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   margin: 0 0 1.1rem;
   padding: 0.85rem 0.9rem;
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 90%, #fff);
   box-shadow: 3px 3px 0 var(--fo-ink-12);
 }
@@ -2000,6 +2032,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   width: 100%;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 88%, #fff);
   box-shadow: 2px 2px 0 var(--fo-ink-12);
 }
@@ -2046,8 +2079,10 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   font: 650 0.62rem/1 var(--fo-font-sans);
   letter-spacing: 0.04em;
   color: var(--fo-accent);
+  border: 1px solid rgb(var(--fo-accent-rgb, 192 57 43) / 0.45);
   border: 1px solid color-mix(in srgb, var(--fo-accent) 45%, transparent);
   padding: 0.18rem 0.35rem;
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 70%, #fff);
 }
 .fo-shelf-import-modal .modal-content {
@@ -2066,6 +2101,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-shelf-import-empty {
   padding: 1.1rem 0.9rem;
   border: 1px dashed var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 92%, #fff);
   text-align: left;
 }
@@ -2093,6 +2129,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   gap: 0.75rem;
   padding: 0.55rem 0.65rem;
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 90%, #fff);
 }
 .fo-shelf-import-name {
@@ -2132,6 +2169,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   align-items: center;
   padding: 0.65rem 1rem;
   border-bottom: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 92%, #fff);
 }
 .fo-reader-back {
@@ -2183,6 +2221,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   gap: 0.35rem 0.45rem;
   padding: 0.45rem 1rem;
   border-bottom: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 88%, #fff);
 }
 .fo-reader-size {
@@ -2248,6 +2287,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-reader-notes {
   min-height: 0;
   overflow: auto;
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 94%, #fff);
   padding: 0.75rem 0.55rem 1.25rem;
 }
@@ -2284,6 +2324,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 }
 .fo-reader-ann {
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 88%, #fff);
   padding: 0.5rem 0.55rem;
   display: flex;
@@ -2327,6 +2368,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   padding: 0.35rem 0;
   border: 1px solid var(--fo-ink, #1c2420);
   border-radius: 6px;
+  background: var(--fo-paper, #f7f4ee);
   background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 94%, #fff);
   box-shadow: 4px 4px 0 var(--fo-ink-12, rgb(28 36 32 / 12%));
   color: var(--fo-ink, #1c2420);
@@ -2373,6 +2415,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 }
 .fo-reader-selmenu-item:hover,
 .fo-reader-selmenu-item:focus-visible {
+  background: rgb(var(--fo-accent-rgb, 192 57 43) / 0.1);
   background: color-mix(in srgb, var(--fo-accent, #c0392b) 10%, transparent);
   color: var(--fo-ink, #1c2420);
 }
@@ -2429,6 +2472,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-reader-note-excerpt {
   margin: 0;
   padding: 16px 20px;
+  background: var(--fo-paper, #f7f4ee);
   background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 88%, #fff);
   border-bottom: 1px solid var(--fo-ink-12, rgb(28 36 32 / 12%));
   border-left: 3px solid var(--fo-accent, #c0392b);
@@ -2486,6 +2530,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   padding: 0.75rem 0.85rem;
   border: 1px solid var(--fo-ink-18, rgb(28 36 32 / 18%));
   border-radius: 2px;
+  background: var(--fo-paper, #f7f4ee);
   background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 70%, #fff);
   color: var(--fo-ink, #1c2420);
   font: 400 0.9rem/1.65 var(--fo-font-sans);
@@ -2500,6 +2545,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   gap: 0.5rem;
   padding: 12px 16px;
   border-top: 1px solid var(--fo-ink-12, rgb(28 36 32 / 12%));
+  background: var(--fo-paper, #f7f4ee);
   background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 85%, #ebe4d6);
 }
 .fo-reader-note-spacer {
@@ -2564,6 +2610,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   box-sizing: border-box;
   border: 1px solid var(--fo-ink, #1c2420);
   border-radius: 2px;
+  background: var(--fo-paper, #f7f4ee);
   background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 70%, #fff);
   color: var(--fo-ink, #1c2420);
   font: 400 0.9rem/1.5 var(--fo-font-sans);
@@ -2640,6 +2687,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   padding: 0.55rem 0.7rem 0.6rem;
   border: 1px solid var(--fo-ink-18, rgb(28 36 32 / 18%));
   border-radius: 6px;
+  background: var(--fo-paper, #f7f4ee);
   background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 92%, #fff);
   box-shadow: 4px 4px 0 var(--fo-ink-12, rgb(28 36 32 / 12%));
   color: var(--fo-ink, #1c2420);
@@ -2685,6 +2733,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   gap: 0.35rem;
   padding: 0.55rem;
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 90%, #fff);
   box-shadow: 3px 3px 0 var(--fo-ink-12);
   min-height: 14rem;
@@ -2698,6 +2747,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   aspect-ratio: 3 / 4;
   overflow: hidden;
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 70%, #ddd);
 }
 .fo-bookshelf-cover img {
@@ -2748,6 +2798,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   cursor: pointer;
 }
 .fo-reader-toc-item:hover {
+  background: rgb(var(--fo-accent-rgb, 192 57 43) / 0.1);
   background: color-mix(in srgb, var(--fo-accent) 10%, transparent);
 }
 .fo-reader-stage {
@@ -2892,12 +2943,14 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-feeling-card {
   position: relative;
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 88%, #fff);
   padding: 0.75rem 0.7rem 0.6rem;
   margin-bottom: 0.55rem;
   box-shadow: 2px 2px 0 var(--fo-ink-12);
 }
 .fo-feeling-card.is-hatched {
+  border-color: var(--fo-ink-18);
   border-color: color-mix(in srgb, #2a4a55 45%, var(--fo-ink-18));
   box-shadow: inset 0 2px 0 var(--fo-accent), 2px 2px 0 var(--fo-ink-12);
 }
@@ -2967,6 +3020,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   margin: 0.35rem 0 0.85rem;
   padding: 0.55rem 0.7rem;
   border-left: 3px solid var(--fo-accent);
+  background: rgb(var(--fo-paper-2-rgb, 239 232 218) / 0.7);
   background: color-mix(in srgb, var(--fo-paper-2, #efe8da) 70%, transparent);
 }
 .fo-hatch-error {
@@ -3468,8 +3522,11 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)) .nav-buttons-container {
 
 body.fo-theme-enabled {
   --fo-paper: #f7f4ee;
+  --fo-paper-rgb: 247 244 238;
   --fo-side: #f3eee4;
+  --fo-side-rgb: 243 238 228;
   --fo-ink: #1c2420;
+  --fo-ink-rgb: 28 36 32;
   --fo-ink-04: rgb(28 36 32 / 4%);
   --fo-ink-06: rgb(28 36 32 / 6%);
   --fo-ink-08: rgb(28 36 32 / 8%);
@@ -3479,10 +3536,12 @@ body.fo-theme-enabled {
   --fo-ink-48: rgb(28 36 32 / 48%);
   --fo-ink-62: rgb(28 36 32 / 62%);
   --fo-accent: #c0392b;
+  --fo-accent-rgb: 192 57 43;
   --fo-paper-56: rgb(247 244 238 / 56%);
   --fo-paper-72: rgb(247 244 238 / 72%);
   --fo-paper-88: rgb(247 244 238 / 88%);
   --fo-panel: #efe8da;
+  --fo-panel-rgb: 239 232 218;
   --fo-glass: rgb(247 244 238 / 86%);
 }
 
@@ -3865,6 +3924,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
   margin: 0 0 0.85rem;
   padding: 0.7rem 0.75rem 0.8rem;
   border: 1px solid var(--fo-ink);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 82%, #fff8e8);
   box-shadow: 3px 3px 0 var(--fo-ink-12);
 }
@@ -4091,6 +4151,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 }
 .fo-dive-weather-cell {
   border: 1px solid var(--fo-ink);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 88%, #fff);
   box-shadow: 2px 2px 0 var(--fo-ink-12);
   padding: 0.45rem 0.55rem 0.55rem;
@@ -4384,8 +4445,11 @@ body.fo-skin-parchment .fo-dive-profile-dot {
 /* ===== optional skin: 羊皮纸 / parchment epic (body.fo-skin-parchment) ===== */
 body.fo-skin-parchment.fo-theme-enabled {
   --fo-paper: #e8d5a8;
+  --fo-paper-rgb: 232 213 168;
   --fo-side: #ddc894;
+  --fo-side-rgb: 221 200 148;
   --fo-ink: #2a2218;
+  --fo-ink-rgb: 42 34 24;
   --fo-ink-04: rgb(42 34 24 / 4%);
   --fo-ink-06: rgb(42 34 24 / 6%);
   --fo-ink-08: rgb(42 34 24 / 8%);
@@ -4395,13 +4459,17 @@ body.fo-skin-parchment.fo-theme-enabled {
   --fo-ink-48: rgb(42 34 24 / 48%);
   --fo-ink-62: rgb(42 34 24 / 62%);
   --fo-accent: #a11620;
+  --fo-accent-rgb: 161 22 32;
   --fo-crimson: #a11620;
+  --fo-crimson-rgb: 161 22 32;
   --fo-copper: #7a5a2e;
+  --fo-copper-rgb: 122 90 46;
   --fo-copper-soft: rgb(122 90 46 / 28%);
   --fo-paper-56: rgb(232 213 168 / 56%);
   --fo-paper-72: rgb(232 213 168 / 72%);
   --fo-paper-88: rgb(232 213 168 / 88%);
   --fo-panel: #e2c98e;
+  --fo-panel-rgb: 226 201 142;
   --fo-glass: rgb(232 213 168 / 86%);
   --fo-sun: rgb(255 214 140 / 55%);
   --fo-sun-core: rgb(255 236 190 / 70%);
@@ -4432,6 +4500,7 @@ body.fo-skin-parchment.fo-theme-enabled:where(:not(.fo-chrome-off)) {
 
 body.fo-skin-parchment .fo-os-root {
   --fo-ink: #2a2218;
+  --fo-ink-rgb: 42 34 24;
   --fo-ink-62: rgb(42 34 24 / 62%);
   --fo-ink-48: rgb(42 34 24 / 48%);
   --fo-ink-30: rgb(42 34 24 / 30%);
@@ -4439,13 +4508,20 @@ body.fo-skin-parchment .fo-os-root {
   --fo-ink-12: rgb(42 34 24 / 12%);
   --fo-ink-04: rgb(42 34 24 / 4%);
   --fo-muted: #6e5c45;
+  --fo-muted-rgb: 110 92 69;
   --fo-paper: #e8d5a8;
+  --fo-paper-rgb: 232 213 168;
   --fo-side: #ddc894;
+  --fo-side-rgb: 221 200 148;
   --fo-line: #c4a86a;
+  --fo-line-rgb: 196 168 106;
   --fo-copper: #7a5a2e;
+  --fo-copper-rgb: 122 90 46;
   --fo-copper-soft: rgb(122 90 46 / 28%);
   --fo-accent: #a11620;
+  --fo-accent-rgb: 161 22 32;
   --fo-crimson: #a11620;
+  --fo-crimson-rgb: 161 22 32;
   --fo-blush: rgb(161 22 32 / 12%);
   --fo-sun: rgb(255 214 140 / 55%);
   --fo-sun-core: rgb(255 236 190 / 70%);
@@ -4599,10 +4675,15 @@ body.fo-skin-parchment .fo-page-stat-val {
 
 body.fo-skin-parchment .fo-lesson-card {
   --fo-ink: #2a2218;
+  --fo-ink-rgb: 42 34 24;
   --fo-muted: #6e5c45;
+  --fo-muted-rgb: 110 92 69;
   --fo-paper: #e8d5a8;
+  --fo-paper-rgb: 232 213 168;
   --fo-line: #c4a86a;
+  --fo-line-rgb: 196 168 106;
   --fo-accent: #a11620;
+  --fo-accent-rgb: 161 22 32;
   background:
     radial-gradient(1200px 400px at 10% -10%, #fff9ef 0%, transparent 55%),
     linear-gradient(180deg, #fbf8f2 0%, var(--fo-paper) 100%);
@@ -4692,6 +4773,7 @@ body.fo-skin-parchment .fo-lesson-card {
 }
 .fo-cycle-card {
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 90%, #fff);
   padding: 0.45rem 0.5rem 0.5rem;
   cursor: grab;
@@ -4747,6 +4829,7 @@ body.fo-skin-parchment .fo-lesson-card {
   --fo-rl-accent: var(--fo-accent, #8e2b3f);
   --fo-rl-muted: var(--fo-muted, #6b655c);
   --fo-rl-faint: #857e74;
+  --fo-rl-faint-rgb: 133 126 116;
   --fo-rl-spine-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   position: relative;
   min-width: 0;
@@ -4759,6 +4842,9 @@ body.fo-skin-parchment .fo-lesson-card {
   height: 100vh;
   margin-bottom: -100vh;
   pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 50% at 12% 0%, rgb(255 248 230 / 0.55), transparent 55%),
+    linear-gradient(180deg, var(--fo-rl-paper), #f5f1e7);
   background:
     radial-gradient(ellipse 80% 50% at 12% 0%, rgb(255 248 230 / 0.55), transparent 55%),
     linear-gradient(180deg, var(--fo-rl-paper), color-mix(in srgb, var(--fo-rl-paper) 88%, #e8e0d0));
@@ -4776,6 +4862,13 @@ body.fo-skin-parchment .fo-lesson-card {
 .fo-rl-shelf-stage {
   isolation: isolate;
   padding: 0.65rem 1rem 0;
+  /* Safari < 16.2 的回退：color-mix() 不支持时用等效的静态混色 */
+  background: linear-gradient(
+    0deg,
+    #f3eee4 0,
+    #f8f4ec 30%,
+    #f7f3eb 100%
+  );
   background: linear-gradient(
     0deg,
     color-mix(in srgb, var(--fo-rl-paper) 70%, #e8e2d6) 0,
@@ -4970,8 +5063,11 @@ body.fo-skin-parchment .fo-lesson-card {
   position: relative;
   margin-top: 1rem;
   padding: 1rem 1.1rem 1.05rem 1.25rem;
+  border: 1px solid rgb(var(--fo-ink-rgb) / 0.16);
   border: 1px solid color-mix(in srgb, var(--fo-rl-ink) 16%, transparent);
+  background: var(--fo-rl-paper);
   background: color-mix(in srgb, var(--fo-rl-paper) 92%, #fff);
+  box-shadow: 2px 3px 0 rgb(var(--fo-ink-rgb) / 0.1);
   box-shadow: 2px 3px 0 color-mix(in srgb, var(--fo-rl-ink) 10%, transparent);
 }
 .fo-rl-drawn-card::before {
@@ -5017,6 +5113,7 @@ body.fo-skin-parchment .fo-lesson-card {
 .fo-rl-suibo-answer-body {
   min-height: 2.5rem;
   padding-top: 0.35rem;
+  border-top: 1px dashed rgb(var(--fo-ink-rgb, 28 36 32) / 0.18);
   border-top: 1px dashed color-mix(in srgb, var(--fo-ink) 18%, transparent);
 }
 .fo-rl-suibo-answer-body.fo-rl-md-body,
@@ -5049,14 +5146,17 @@ body.fo-skin-parchment .fo-lesson-card {
   font: 650 10px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
   letter-spacing: 0.04em;
   color: var(--text-muted, var(--fo-muted));
+  background: var(--fo-paper, #f4efe6);
   background: color-mix(in srgb, var(--fo-paper, #f4efe6) 75%, #ddd);
 }
 .fo-rl-dict-source.is-mcp {
   color: #1f4d36;
+  background: var(--fo-paper, #f4efe6);
   background: color-mix(in srgb, #2f6f4e 16%, var(--fo-paper, #f4efe6));
 }
 .fo-rl-dict-source.is-cache {
   color: #5a4630;
+  background: var(--fo-paper, #f4efe6);
   background: color-mix(in srgb, #c4a574 22%, var(--fo-paper, #f4efe6));
 }
 .fo-rl-wiki-nodes {
@@ -5084,6 +5184,7 @@ button.fo-rl-wiki-node,
   padding: 10px 12px;
   border: 1px solid var(--fo-ink-12, rgba(40, 32, 24, 0.12));
   border-radius: 10px;
+  background: var(--fo-paper, #f4efe6);
   background: color-mix(in srgb, var(--fo-paper, #f4efe6) 92%, #fff);
   box-shadow: 1px 1px 0 var(--fo-ink-12, rgba(40, 32, 24, 0.08));
   color: inherit;
@@ -5096,6 +5197,7 @@ button.fo-rl-wiki-node:hover,
 }
 button.fo-rl-wiki-node.is-current,
 .fo-rl-wiki-node.is-current {
+  border-color: #c78a84;
   border-color: color-mix(in srgb, #c0392b 45%, #ccc);
   box-shadow: inset 3px 0 0 #c0392b;
 }
@@ -5798,6 +5900,7 @@ button.fo-rl-card-close,
 .fo-rl-catalogue-sub:hover,
 .fo-rl-catalogue-sub.is-active {
   color: #8e2b3f;
+  background: rgb(142 43 63 / 0.04);
   background: color-mix(in srgb, #8e2b3f 4%, transparent);
   box-shadow: inset 2px 0 #8e2b3f;
 }
@@ -5845,6 +5948,7 @@ button.fo-rl-card-close,
 }
 .fo-rl-catalogue-leaf.is-active {
   color: #8e2b3f;
+  background: rgb(142 43 63 / 0.06);
   background: color-mix(in srgb, #8e2b3f 6%, transparent);
   box-shadow: inset 2px 0 #8e2b3f;
   font-weight: 500;
@@ -6303,6 +6407,7 @@ button.fo-wiki-link:hover {
   margin-top: 1rem;
 }
 .fo-rl-result-row.is-current {
+  background: var(--fo-rl-paper);
   background: color-mix(in srgb, var(--fo-rl-paper) 70%, #fff8e8);
 }
 .fo-rl-result-heading {
@@ -6535,6 +6640,7 @@ button.fo-wiki-link:hover {
   border: 1px solid var(--fo-accent);
   padding: 0.7rem 0.75rem;
   margin-bottom: 0.75rem;
+  background: var(--fo-accent);
   background: color-mix(in srgb, var(--fo-accent) 6%, var(--fo-paper));
 }
 .fo-jinnang-drawn .tone {
@@ -6604,6 +6710,36 @@ button.fo-wiki-link:hover {
 }
 .fo-planet-ring-legend li[data-tone="ink"] .dot { background: #1a1a1a; }
 .fo-planet-ring-legend li[data-tone="accent"] .dot { background: #8b2e2e; }
+/* ===== 水灵雷达图（深度仪页 · 星球台下方）===== */
+/* 版式照之前那版：小标题 → 圆点图例 → 大圆盘，三样都竖着排在一张窄卡片里 */
+.fo-planet-chart {
+  grid-column: 1 / -1;
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  height: 420px;
+  margin: 0.35rem auto 0;
+  padding: 6px 8px 2px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.fo-planet-chart-title {
+  font-family: var(--fo-font-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--fo-ink);
+  line-height: 1.3;
+  text-align: center;
+}
+.fo-planet-chart .fo-planet-ring-legend { margin: 0.25rem 0 0.1rem; }
+.fo-planet-chart-canvas {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
 .fo-planet-stats { display: flex; flex-direction: column; gap: 0.45rem; }
 .fo-planet-stat {
   border: 1px solid var(--fo-ink-18);
@@ -6664,6 +6800,7 @@ button.fo-wiki-link:hover {
 .fo-depth-fill {
   position: absolute;
   left: 0; right: 0; bottom: 0;
+  background: var(--fo-accent);
   background: color-mix(in srgb, var(--fo-accent) 35%, #c4b7a4);
 }
 .fo-depth-now {
@@ -6718,6 +6855,10 @@ button.fo-wiki-link:hover {
   .fo-board-columns--month { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fo-dict-split { grid-template-columns: 1fr; }
   .fo-planet-layout { grid-template-columns: 1fr; }
+  /* 单栏时把水灵图挪到星球台正下方 */
+  .fo-planet-chart { order: 1; }
+  .fo-planet-stats { order: 2; }
+  .fo-planet-depth { order: 3; }
 }
 
 /* ===== Dual track · 运动神经 / 自主神经 ===== */
@@ -6732,11 +6873,14 @@ button.fo-wiki-link:hover {
 }
 .fo-track--motor, .fo-track-pill.fo-track--motor {
   --fo-track-accent: #2a4a55;
+  --fo-track-accent-rgb: 42 74 85;
+  border-color: var(--fo-ink-18);
   border-color: color-mix(in srgb, #2a4a55 45%, var(--fo-ink-18));
   color: #2a4a55;
 }
 .fo-track--ans, .fo-track-pill.fo-track--ans {
   --fo-track-accent: var(--fo-accent, #c0392b);
+  border-color: var(--fo-accent);
   border-color: color-mix(in srgb, var(--fo-accent) 50%, var(--fo-ink-18));
   color: var(--fo-accent, #c0392b);
 }
@@ -6766,6 +6910,7 @@ button.fo-wiki-link:hover {
 .fo-dual-review-col {
   border: 1px solid var(--fo-ink-18);
   padding: 0.55rem 0.65rem;
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 88%, #fff);
 }
 .fo-dual-goal.fo-track--motor,
@@ -6874,6 +7019,7 @@ button.fo-wiki-link:hover {
   text-align: left;
   padding: 0.45rem 0.55rem;
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 90%, #fff);
   box-shadow: 2px 2px 0 var(--fo-ink-12);
   cursor: pointer;
@@ -6990,6 +7136,7 @@ button.fo-wiki-link:hover {
   .fo-os-root .fo-capability-card:hover,
   .fo-os-root .fo-set-card:hover,
   .fo-os-root .fo-resource-card:hover {
+    background: var(--fo-paper);
     background: color-mix(in srgb, var(--fo-paper) 92%, #fff);
   }
 }
@@ -7090,6 +7237,7 @@ body.fo-motion-off .fo-os-root :is(
 }
 .fo-ability-field {
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 90%, #fff);
   padding: 0.5rem 0.6rem;
 }
@@ -7134,6 +7282,7 @@ body.fo-motion-off .fo-os-root :is(
 }
 .fo-ability-point-card {
   border: 1px solid var(--fo-ink-18);
+  background: var(--fo-paper);
   background: color-mix(in srgb, var(--fo-paper) 88%, #fff);
   padding: 0.55rem 0.6rem 0.5rem;
   box-shadow: 2px 2px 0 var(--fo-ink-12);
@@ -7841,6 +7990,12 @@ button.fo-nb-edit-thought.is-saving {
   background:
     linear-gradient(
       180deg,
+      #f5f0e8,
+      #f4eee5
+    );
+  background:
+    linear-gradient(
+      180deg,
       color-mix(in srgb, var(--fo-paper, #f4efe6) 92%, #fff),
       color-mix(in srgb, var(--fo-paper, #f4efe6) 96%, #e8e0d4)
     );
@@ -7852,11 +8007,13 @@ button.fo-nb-edit-thought.is-saving {
   border-radius: 999px;
   font: 650 11px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
   letter-spacing: 0.02em;
+  background: var(--fo-paper, #f4efe6);
   background: color-mix(in srgb, var(--fo-paper, #f4efe6) 70%, #ddd);
   color: var(--text-muted, var(--fo-muted));
 }
 
 .fo-plugin-settings-panel .fo-license-badge--active {
+  background: var(--fo-paper, #f4efe6);
   background: color-mix(in srgb, #2f6f4e 18%, var(--fo-paper, #f4efe6));
   color: #1f4d36;
 }
@@ -7864,11 +8021,13 @@ button.fo-nb-edit-thought.is-saving {
 .fo-plugin-settings-panel .fo-license-badge--expired,
 .fo-plugin-settings-panel .fo-license-badge--invalid,
 .fo-plugin-settings-panel .fo-license-badge--error {
+  background: var(--fo-paper, #f4efe6);
   background: color-mix(in srgb, #c0392b 16%, var(--fo-paper, #f4efe6));
   color: #8a2e24;
 }
 
 .fo-plugin-settings-panel .fo-license-badge--checking {
+  background: var(--fo-paper, #f4efe6);
   background: color-mix(in srgb, #b7791f 16%, var(--fo-paper, #f4efe6));
   color: #7a5312;
 }
@@ -7886,6 +8045,7 @@ button.fo-nb-edit-thought.is-saving {
 }
 
 .fo-license-notice__go:hover {
+  background: var(--fo-paper, #f4efe6);
   background: color-mix(in srgb, var(--fo-paper, #f4efe6) 88%, #fff);
 }
 
@@ -7931,4 +8091,76 @@ img.leaflet-tile {
   padding: 0;
   border: none;
   background: #dfe8df;
+}
+
+/* ===================================================================
+   手机窄屏适配（≤720px / ≤480px）
+
+   手机竖屏 390–430 CSS px。桌面端并排的几栏，在手机上要么挤成一团、
+   要么根本放不下 —— 这里统一改成一栏；周/月视图这种天生多列的，
+   改成横向滚动，不压扁成细条。
+
+   断点沿用文件里已有的 640 / 720 / 800 / 860 / 900 这一档，
+   跟前面的规则保持同一套刻度。
+   =================================================================== */
+@media (max-width: 720px) {
+  .fo-libraries,
+  .fo-rl-catalogue-body,
+  .fo-reader-note-colors,
+  .fo-review-quick,
+  .fo-rl-drawer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fo-rl-catalogue-body {
+    min-height: 0;
+    gap: 1rem;
+  }
+  .fo-board-columns--week,
+  .fo-board-columns--month {
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    padding-bottom: 0.4rem;
+  }
+  .fo-board-columns--week > *,
+  .fo-board-columns--month > * {
+    flex: 0 0 76vw;
+    max-width: 76vw;
+    scroll-snap-align: start;
+  }
+}
+
+/* 触屏没有 hover —— 看板卡片的「移动」按钮只在这种设备上出现。
+   桌面端继续用拖拽，界面上不多个多余按钮。 */
+.fo-cycle-card-move {
+  display: none;
+}
+@media (hover: none) {
+  .fo-cycle-card-move {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 0.4rem;
+    padding: 0.3rem 0.6rem;
+    min-height: 32px;
+    font: 650 0.7rem/1.2 var(--fo-font-sans);
+    color: var(--fo-accent);
+    background: transparent;
+    border: 1px dashed var(--fo-accent);
+    border-radius: 2px;
+    cursor: pointer;
+  }
+}
+
+/* 隐藏的文件选择框。
+   触屏上 display:none 的 file input 有时不弹系统文件选择器（iOS 尤其明显），
+   所以留在 DOM 里、只是看不见。官方规则不允许用 element.style 直接设样式，
+   这条样式走 class。 */
+.fo-file-input-hidden {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
 }

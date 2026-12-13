@@ -582,12 +582,16 @@ export const en = {
     providerDesc: 'Bring your own third-party API (no bundled keys).',
     providerPh: 'e.g. DeepSeek / local',
   },
+  mcp: {
+    stdioMobile:
+      'A stdio server starts a local process on this machine, which mobile Obsidian cannot do. Point this server at an http/sse URL instead.',
+  },
   license: {
     title: 'License',
     needEndpoint: 'No usable MCP endpoint',
     needCode: 'Enter the activation code',
     noSecretStore:
-      'No secret storage available (needs Obsidian 1.11.4+ or the macOS keychain)',
+      'No secret storage available (needs Obsidian 1.11.4+; mobile has no OS keychain to fall back to, so update Obsidian)',
     storeFailed: 'Could not store the activation code: {detail}',
     lockedNotice:
       '「{action}」needs an activated license · read-only demo for now',

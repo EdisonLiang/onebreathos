@@ -146,7 +146,7 @@ export class FreedivingSettingTab extends PluginSettingTab {
    * 这里只做一层适配，真正的渲染在 renderAll()。分开的原因是：
    *
    * 1. display() 从 Obsidian 1.13 起被标记 deprecated，但本插件 minAppVersion 是
-   *    1.8.7 —— eslint-plugin-obsidianmd 的 require-display 规则明确要求
+   *    1.11.4 —— eslint-plugin-obsidianmd 的 require-display 规则明确要求
    *    minAppVersion < 1.13.0 的插件必须实现 display()（否则旧版 Obsidian 上设置页
    *    根本不渲染）；no-deprecated-display 只在 minAppVersion ≥ 1.13.0 且
    *    getSettingDefinitions() 返回非空数组时才要求删掉它。两条我们都不满足，

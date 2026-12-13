@@ -3,8 +3,9 @@ import type FreedivingOsPlugin from './main'
 import type { McpServerConfig, McpTransport } from './types'
 import { McpAuthError } from './authErrors'
 import { resolveHeaderSecrets } from './secretStore'
-import { nodeRequire as nodeRequireBridge } from './nodeBridge'
+import { desktopChildProcess, desktopProcess } from './nodeBridge'
 import { fmStr } from './frontmatter'
+import { t } from './i18n'
 
 export type McpConnStatus =
   | 'idle'
@@ -79,8 +80,15 @@ function emptyState(serverId: string): McpSessionState {
   }
 }
 
-function nodeRequire(id: string): unknown {
-  return nodeRequireBridge(id)
+/**
+ * 移动端能不能起本地进程。
+ *
+ * stdio 传输要 spawn 一个本地 MCP 服务器进程 —— 移动端没有 Node，
+ * 也就没有子进程，这条路在移动端**不存在**。这里提前拦住并说清楚，
+ * 而不是等 spawn 抛一个看不懂的错。
+ */
+export function stdioSupported(): boolean {
+  return desktopChildProcess() !== null
 }
 
 function pluginAbsDir(plugin: FreedivingOsPlugin): string | null {
@@ -152,12 +160,9 @@ class StdioSession extends McpTransportSession {
   }
 
   async connect(): Promise<void> {
-    const cp = nodeRequire('child_process') as {
-      spawn: (
-        cmd: string,
-        args: string[],
-        opts: Record<string, unknown>,
-      ) => StdioSession['child']
+    const cp = desktopChildProcess()
+    if (!cp) {
+      throw new Error(t('mcp.stdioMobile'))
     }
     this.child = cp.spawn(this.command, this.args, {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -252,12 +257,8 @@ class StdioSession extends McpTransportSession {
 }
 
 function processEnv(): Record<string, string> {
-  try {
-    const proc = nodeRequire('process') as { env?: Record<string, string> }
-    return { ...(proc.env || {}) }
-  } catch {
-    return {}
-  }
+  const proc = desktopProcess()
+  return { ...(proc?.env || {}) }
 }
 
 /** HTTP: JSON-RPC POST round-trips (streamable-http / simple JSON). */

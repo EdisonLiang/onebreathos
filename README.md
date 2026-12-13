@@ -45,7 +45,12 @@ The dive log parses **FIT** files from Garmin / Shearwater computers and **UDDF*
 2. Browse the community directory and install **OneBreath OS**, or download the three release assets (`main.js`, `manifest.json`, `styles.css`) from the [GitHub releases](https://github.com/EdisonLiang/onebreathos/releases) and drop them into `<vault>/.obsidian/plugins/freediving-os/`.
 3. Enable the plugin. On first launch it seeds a small demo project, a set of ability-point templates and a starter knowledge-base note, so you are not staring at an empty vault.
 
-**Requires Obsidian 1.8.7 or later.** The plugin uses `getLanguage()` (1.8.7) and `Workspace.revealLeaf()` (1.7.2); on an older app the plugin falls back to its own locale guess instead of failing to start. **Desktop only** — it reads dive-computer files and stores your activation code in the operating system keychain, both of which need Node/Electron APIs.
+**Requires Obsidian 1.11.4 or later.** That floor is not arbitrary: it is the release that introduced Obsidian's own keychain (`app.secretStorage`), which is where the activation code is kept. On desktop the operating system encrypts it (macOS Keychain / Windows DPAPI / Linux libsecret); on mobile Obsidian keeps it in the app's device-local storage — not OS-encrypted there, but still outside the vault, so it never syncs to iCloud or Obsidian Sync. Older Obsidian versions have no keychain at all, and on mobile there is no system keychain to fall back to, so the plugin does not pretend to work there: it refuses to store the activation code rather than dropping it into `data.json` where it would travel to the cloud. If you are on an older Obsidian, the plugin keeps working through version 0.5.128.
+
+**Runs on desktop and mobile.** Dive-computer import, the bookshelf (EPUB / DOCX / PDF) reader, the dive-site map and the knowledge-base lookups all work the same on iOS and Android — the archive and PDF decompression is pure JavaScript (pako), not Node's `zlib`, because mobile Obsidian has no Node runtime at all. Two things differ by platform, and neither is hidden:
+
+- **Local-process MCP servers are desktop-only.** A `stdio` MCP server is a program started on your own machine; iOS and Android cannot start one. Remote MCP servers (`http` / `sse`) work on every platform — including the built-in DiveBuddy knowledge base. If a `stdio` server is configured, connecting on mobile says so plainly instead of failing silently.
+- **Where your activation code sits.** On desktop, Obsidian encrypts it with the operating system keychain (macOS Keychain / Windows DPAPI / Linux libsecret) and the plugin configuration only holds a reference. On mobile, Obsidian keeps secrets in the app's own device-local storage — **not encrypted by the operating system**, but still outside the vault, so it never syncs to iCloud or Obsidian Sync.
 
 ---
 
@@ -75,7 +80,7 @@ The code is verified with a single MCP `initialize` handshake against the built-
 - **Nothing from your vault is uploaded.** Notes, training records and dive logs never leave your machine.
 - **No telemetry.** The plugin reports no usage data of any kind, client-side or server-side.
 - **No advertising.** No ads, no banners, no pop-ups, and no network-loaded scripts.
-- **Your activation code never enters the vault.** It is written to the operating system keychain — Obsidian's own keychain first (`Settings → Keychain`), falling back to the macOS login keychain — and the plugin configuration only stores a reference such as `obsidian-secret://freediving-os-license-key`. Because the vault is often synced with iCloud or Obsidian Sync, storing the code in `data.json` would have put it in the cloud; the keychain reference keeps it on the machine.
+- **Your activation code never enters the vault.** It is written to Obsidian's own keychain — on desktop the operating system keychain encrypts it (`Settings → Keychain`), on mobile Obsidian keeps it in the app's device-local storage (not OS-encrypted there, but still outside the vault and never synced) — and the plugin configuration only stores a reference such as `obsidian-secret://freediving-os-license-key`. Because the vault is often synced with iCloud or Obsidian Sync, storing the code in `data.json` would have put it in the cloud; the keychain reference keeps it on the machine.
 - **Weather and geocoding lookups carry only coordinates.** They never include note text, project names or anything else from your vault.
 
 ---
@@ -112,10 +117,11 @@ The plugin bundles the libraries below. Each remains under its own license, and 
 | [Leaflet](https://leafletjs.com/) | 1.9.4 | BSD-2-Clause | The dive-site map |
 | [Chart.js](https://www.chartjs.org/) | 4.4.8 | MIT | Dive profile charts |
 | [fit-file-parser](https://github.com/dgrtwo/fit-file-parser) | 6.2.9 | MIT | Parsing FIT dive logs |
+| [pako](https://github.com/nodeca/pako) | 1.0.11 | MIT | Pure-JS DEFLATE decompression for EPUB/DOCX/PDF import (works on mobile, where Node's zlib does not exist) |
 
-The browser build of JSZip additionally contains pako, lie, readable-stream and setimmediate (all MIT). Their license notices are preserved in the built `main.js`.
+The browser build of JSZip additionally contains pako, lie, readable-stream and setimmediate (all MIT). Their license notices are preserved in the built `main.js`. pako is also bundled **directly** (the inflate-only build) — it is what decompresses EPUB / DOCX / PDF on mobile, where Node's `zlib` does not exist.
 
-**One dependency was upgraded past a security advisory.** epub.js 0.3.93 pins `@xmldom/xmldom` to `^0.7.5`, and that range falls inside the span flagged by the security advisory (< 0.8.12). The plugin overrides that pin and ships **0.8.15**, so the affected versions are not in the bundle. The library is only used to parse the OPF and NCX metadata of an EPUB **that you yourself imported into your own vault**. `npm run preflight` fails the release if the version listed in this table ever drifts from what is actually bundled.
+**One dependency was upgraded past a series of security advisories.** epub.js 0.3.93 pins `@xmldom/xmldom` to `^0.7.5`. Several advisories affect that library, and on the `0.8.x` line they reach up to **0.8.14** (for example CVE-2026-83616 and CVE-2026-83614, both scoped `>= 0.7.0, <= 0.8.14`), so every release from 0.7.0 through 0.8.14 is covered by at least one of them. The plugin overrides that pin and ships **0.8.15**, which is above every affected range — both the OSV database and `npm audit` report no known advisory for the bundled version. The library is only used to parse the OPF and NCX metadata of an EPUB **that you yourself imported into your own vault**. The override floor in `package.json` is pinned to `^0.8.15` so a fresh install cannot resolve to an affected release, and `npm run preflight` fails the release if the version listed in this table ever drifts from what is actually bundled.
 
 **The plugin's own code is not obfuscated.** There is no `eval`, no `new Function`, and no runtime code generation of any kind in the shipped bundle — the release gate in `npm run preflight` fails if any of those appear in the built artifact.
 

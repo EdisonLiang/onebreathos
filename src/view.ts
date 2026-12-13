@@ -1,6 +1,7 @@
 import {
   ItemView,
   MarkdownRenderer,
+  Menu,
   Notice,
   WorkspaceLeaf,
   requestUrl,
@@ -2930,11 +2931,13 @@ export class FreedivingMainView extends ItemView {
   }
 
   private async pickAndImportDiveLogs(btn: HTMLButtonElement) {
-    const input = createEl('input')
-    input.type = 'file'
-    input.accept = '.fit,.uddf,.FIT,.UDDF'
-    input.multiple = true
-    input.hidden = true
+    const input = createEl('input', {
+      cls: 'fo-file-input-hidden',
+      attr: { type: 'file', accept: '.fit,.uddf,.FIT,.UDDF', multiple: 'true' },
+    })
+    // 触屏上 display:none 的 file input 有时不弹文件选择器（iOS 尤其明显）——
+    // 用一个"在 DOM 里但看不见"的 class（见 styles.css）代替 hidden，
+    // 桌面端行为不变，手机端能正常调起系统文件选择器。
     activeDocument.body.appendChild(input)
 
     const files = await new Promise<FileList | null>((resolve) => {
@@ -3194,6 +3197,32 @@ export class FreedivingMainView extends ItemView {
         art.addEventListener('dragstart', (ev) => {
           ev.dataTransfer?.setData('text/board-card', card.id)
           if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move'
+        })
+        // 触屏没有 HTML5 拖放 —— 拖不动的功能在手机上也得有等价路径。
+        // 按钮只在无 hover 的设备上出现（CSS 控制），桌面端继续用拖拽。
+        const moveBtn = art.createEl('button', {
+          cls: 'fo-cycle-card-move',
+          text: '移动',
+          attr: {
+            type: 'button',
+            'aria-label': `把「${card.title}」移动到其他列`,
+          },
+        })
+        moveBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation()
+          const menu = new Menu()
+          for (const col of cols) {
+            if (col.id === card.column) continue
+            menu.addItem((item) =>
+              item.setTitle(col.label).onClick(() => {
+                this.plugin.boardCards = this.plugin.boardCards.map((c) =>
+                  c.id === card.id ? { ...c, column: col.id } : c,
+                )
+                this.render()
+              }),
+            )
+          }
+          menu.showAtMouseEvent(ev)
         })
         art.addEventListener('click', () => {
           if (!this.plugin.boardLinkMode) return

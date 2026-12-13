@@ -1,5 +1,61 @@
 # 更新日志
 
+## 0.5.129（未发布）—— 移动端可用：不再声明桌面专属
+
+这一版把 `isDesktopOnly` 从 `true` 改成 `false`，并把插件里所有会在移动端出问题的
+地方改成「能跑就跑，跑不了就说清楚」。**训练数据格式没有变化。**
+
+> 当前仓库的版本号仍是 0.5.128（对应已发布的 release）—— 这批改动**已入库但未发版**。
+> 真机验证（iOS / Android）通过后再 bump 版本号、打 tag、发 release。
+
+### 为什么之前是桌面专属
+
+不是功能上做不到，而是当时有两处硬依赖 Node/Electron：
+
+| 原依赖 | 移动端的后果 | 现在的做法 |
+|---|---|---|
+| `window.require('zlib')` 解压 EPUB/DOCX/PDF | 拿不到 → **导入静默变成空内容**（用户看到"导入成功但正文是空的"） | 换 pako（zlib 的纯 JS 移植），桌面移动同一条路径 |
+| `child_process` 起 stdio MCP 服务器 / `security` 调 macOS 钥匙串 | 没有子进程 → 崩溃或连不上 | Node 能力收口到 `src/nodeBridge.ts`，入口先问 `Platform.isDesktopApp`，不是桌面端就返回 `null` |
+
+### `minAppVersion` 1.8.7 → 1.11.4
+
+底线不是随便挑的：**1.11.4 才引入 Obsidian 自带的钥匙串（`app.secretStorage`）**，
+而激活码要存在那里。桌面端由系统钥匙串加密（macOS Keychain / Windows DPAPI /
+Linux libsecret）；移动端 Obsidian 存在应用自己的设备本地存储 —— **移动端不是加密存储**，
+但仍在 vault 之外，不会跟着 iCloud / Obsidian Sync 走。
+
+更老的 Obsidian 没有钥匙串，移动端也没有系统钥匙串可回落，插件**不假装能用**：
+宁可明确拒绝存激活码，也不把它写进会同步到云端的 `data.json`。
+老版本 Obsidian 继续用 0.5.128（`versions.json` 会把它们挡回去）。
+
+### 两个平台差异（都写在明处）
+
+- **stdio MCP 只有桌面端能用**：要在这台机器上起进程，iOS/Android 做不到。
+  移动端连接时明确提示改用 http/sse；远程 MCP（含内置 DiveBuddy 知识库）两端都正常。
+- **看板拖拽**：HTML5 拖放在触屏不工作 → 卡片上加「移动」菜单（只在 `@media (hover: none)`
+  的设备上出现，桌面端界面不变）。
+
+### 其他改动
+
+| 位置 | 处理 |
+|---|---|
+| `src/nodeBridge.ts` | 重写：Node 能力的唯一入口，每个入口先问 `Platform.isDesktopApp` |
+| `src/inflate.ts`（新） | pako 封装，raw / zlib 两种格式 |
+| `src/bookshelfImport.ts` | 解压换 pako；文件选择器从 `display:none` 改成视觉隐藏的 class（iOS 上隐藏的 file input 不弹选择器） |
+| `src/view.ts` | 看板「移动」菜单；同上 |
+| `src/mcpRuntime.ts` | stdio 在移动端明确报错（走 i18n） |
+| `src/i18n/{zh,en}.ts` | 新增 `mcp.stdioMobile`；`license.noSecretStore` 补上移动端说明 |
+| `styles.css` | 60 条 `color-mix()` 老 Safari（<16.2）回退 + 50 条通道变量 + 4 处渐变回退 + ≤720px 窄屏断点 + 隐藏 file input 的 class |
+| `scripts/publish-preflight.mjs` | Node 收口规则重写（散落在 `nodeBridge.ts` 之外 = 失败；那里没有 `Platform` 守卫 = 失败）；第三方库表加 pako |
+| `vendor/licenses/` | 加 pako 的 MIT 许可证 |
+
+### 验证
+
+`typecheck` / `build` / `preflight`（退出码 0）/ 官方 eslint（0 error）全过；
+解压往返测试 5 组、发布闸门规则自测 6 组全过。
+**真机（iOS / Android）还没验** —— 窄屏布局与老 Safari 配色需要实机过一遍，
+桌面端可以先用 `this.app.emulateMobile(true)` 排一遍。
+
 ## 0.5.128 —— 全局课次笔记落在「66-笔记本」
 
 把 session 笔记的两类分清楚：**课次笔记只在项目下**，**全局笔记不挂项目**。

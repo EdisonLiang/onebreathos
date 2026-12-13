@@ -4,6 +4,7 @@ import { extractEpubCoverToVault } from './bookshelfCover'
 import { FO_SCHEMA } from './types'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
 import { licenseGate } from './license'
+import { inflateBytes, inflateRawBytes } from './inflate'
 import { t } from './i18n'
 
 /** Formats mirrored from reference shelf import, plus PDF. */
@@ -100,15 +101,6 @@ function decodeUtf8(bytes: Uint8Array): string {
   }
 }
 
-function getNodeRequire(): ((id: string) => unknown) | null {
-  try {
-    const w = window as unknown as { require?: (id: string) => unknown }
-    return typeof w.require === 'function' ? w.require : null
-  } catch {
-    return null
-  }
-}
-
 type ZipEntry = { name: string; data: Uint8Array }
 
 /** Minimal ZIP reader (stored + deflate) for EPUB / DOCX. */
@@ -117,22 +109,6 @@ async function readZipEntries(buf: ArrayBuffer): Promise<ZipEntry[]> {
   const view = new DataView(buf)
   const entries: ZipEntry[] = []
   let offset = 0
-  const req = getNodeRequire()
-  let inflateRaw: ((data: Uint8Array) => Uint8Array) | null = null
-  if (req) {
-    try {
-      const zlib = req('zlib') as {
-        inflateRawSync: (data: Buffer) => Buffer
-      }
-      inflateRaw = (data) => {
-        const BufferCtor = (req('buffer') as { Buffer: typeof Buffer }).Buffer
-        return new Uint8Array(zlib.inflateRawSync(BufferCtor.from(data)))
-      }
-    } catch {
-      inflateRaw = null
-    }
-  }
-
   while (offset + 30 <= bytes.length) {
     const sig = view.getUint32(offset, true)
     if (sig !== 0x04034b50) break
@@ -147,12 +123,9 @@ async function readZipEntries(buf: ArrayBuffer): Promise<ZipEntry[]> {
     let data: Uint8Array
     if (method === 0) {
       data = compressed
-    } else if (method === 8 && inflateRaw) {
-      try {
-        data = inflateRaw(compressed)
-      } catch {
-        data = new Uint8Array(0)
-      }
+    } else if (method === 8) {
+      // 纯 JS 解压（pako）—— 移动端没有 Node 的 zlib，这里必须能跑
+      data = inflateRawBytes(compressed) ?? new Uint8Array(0)
     } else {
       data = new Uint8Array(0)
     }
@@ -379,27 +352,8 @@ export function extractPdfText(buf: ArrayBuffer): string {
   }
 
   // 2) content stream：按 obj 边界切；FlateDecode 就解，没滤镜就用原文
-  const req = getNodeRequire()
-  let inflate: ((data: Uint8Array) => Uint8Array) | null = null
-  if (req) {
-    try {
-      const zlib = req('zlib') as {
-        inflateSync: (data: Buffer) => Buffer
-        inflateRawSync: (data: Buffer) => Buffer
-      }
-      const BufferCtor = (req('buffer') as { Buffer: typeof Buffer }).Buffer
-      inflate = (data) => {
-        const b = BufferCtor.from(data)
-        try {
-          return new Uint8Array(zlib.inflateSync(b))
-        } catch {
-          return new Uint8Array(zlib.inflateRawSync(b))
-        }
-      }
-    } catch {
-      inflate = null
-    }
-  }
+  //    解压走纯 JS 的 pako（见 inflate.ts）—— 移动端同样可用。
+  const inflate = (data: Uint8Array): Uint8Array | null => inflateBytes(data) ?? inflateRawBytes(data)
 
   const streamRe = /(\d+)\s+(\d+)\s+obj([\s\S]{0,800}?)stream\r?\n/g
   let sm: RegExpExecArray | null
@@ -410,12 +364,9 @@ export function extractPdfText(buf: ArrayBuffer): string {
     if (endIdx < 0) continue
     let content: string
     if (/FlateDecode/.test(dict)) {
-      if (!inflate) continue
-      try {
-        content = toLatin1(inflate(bytes.subarray(start, endIdx)))
-      } catch {
-        continue
-      }
+      const out = inflate(bytes.subarray(start, endIdx))
+      if (!out) continue
+      content = toLatin1(out)
     } else if (/\/Filter/.test(dict)) {
       continue // 图像 / CCITT 等其它滤镜，不是文本流
     } else {
@@ -576,11 +527,11 @@ export class BookshelfImportModal extends Modal {
 
   private async choose() {
     if (this.running) return
-    const input = createEl('input')
-    input.type = 'file'
-    input.accept = SHELF_IMPORT_ACCEPT
-    input.multiple = true
-    input.hidden = true
+    const input = createEl('input', {
+      cls: 'fo-file-input-hidden',
+      attr: { type: 'file', accept: SHELF_IMPORT_ACCEPT, multiple: 'true' },
+    })
+    // 触屏上 display:none 的 file input 有时不弹文件选择器 —— 视觉隐藏即可
     activeDocument.body.appendChild(input)
     const files = await new Promise<FileList | null>((resolve) => {
       input.onchange = () => resolve(input.files)

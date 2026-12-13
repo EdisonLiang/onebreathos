@@ -572,12 +572,16 @@ export const zh: FoMessages = {
     providerDesc: '自行接入第三方 API（未内置密钥）。',
     providerPh: '例如 DeepSeek / 本地',
   },
+  mcp: {
+    stdioMobile:
+      'stdio 服务器要在这台机器上启动一个本地进程，移动端做不到。请把这个服务器改成 http/sse 地址。',
+  },
   license: {
     title: '授权',
     needEndpoint: '没有可用的 MCP 端点地址',
     needCode: '请填写激活码',
     noSecretStore:
-      '当前环境没有可用的密钥存储（需要 Obsidian 1.11.4+ 或 macOS 钥匙串）',
+      '当前环境没有可用的密钥存储（需要 Obsidian 1.11.4+；移动端没有系统钥匙串可回落，只能升级 Obsidian）',
     storeFailed: '激活码存进钥匙串失败：{detail}',
     lockedNotice: '「{action}」需要激活授权 · 当前为只读演示',
     openLicense: '打开授权设置',

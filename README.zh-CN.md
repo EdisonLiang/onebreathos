@@ -11,6 +11,22 @@
 `future`（比当前版本新，**一律跳过**，绝不按旧语义硬解）。所以下次改 frontmatter 语义时，
 把 `FO_SCHEMA_VERSION` +1 并补迁移，老数据不会被新代码误读成新语义。
 
+**环境要求：Obsidian 1.11.4 或更新**，桌面端与移动端（iOS / Android）都一样。
+这个底线不是随便挑的：1.11.4 才引入 Obsidian 自带的钥匙串（`app.secretStorage`），
+激活码要存在那里 —— 桌面端由系统钥匙串加密，移动端存在应用自己的设备本地存储
+（**移动端不是加密存储**，但仍然在 vault 之外，不会跟着 iCloud / Obsidian Sync 走）。
+更老的 Obsidian 根本没有钥匙串，移动端也没有系统钥匙串可回落，插件不会假装能用：
+宁可明确拒绝存激活码，也不把它写进会同步到云端的 `data.json`。
+老版本 Obsidian 可以继续用 0.5.128。
+
+**两个平台差异**（都写在明处，不静默）：
+
+- **本地进程 MCP 服务器（stdio）只有桌面端能用** —— 它要在这台机器上起一个进程，
+  iOS / Android 做不到。移动端连接时会明确提示改用 http/sse 地址；
+  远程 MCP（包括内置的 DiveBuddy 知识库）在两端都正常。
+- **激活码的存放位置不同** —— 桌面端进系统钥匙串（加密），移动端进 Obsidian 的应用级存储
+  （不加密，但设备本地、不同步）。
+
 ## 仓库结构
 
 ```
@@ -390,7 +406,7 @@ npm run build && npm run package:release
 - `name`：**只用 Basic Latin**，不能有特殊符号或 emoji（所以是 `OneBreath OS`，不是 `OneBreath·OS`）
 - `description`：≤250 字符、**以英文句号 `.` 结尾**、不要出现 "This is a plugin"、避免特殊符号
 - `author`：要和仓库 owner 对得上
-- `isDesktopOnly`：用了 `fs` / `child_process` 等 Node API 就**必须**是 `true`
+- `isDesktopOnly`：用了 `fs` / `child_process` 等 Node API 就**必须**是 `true`。本插件的做法是**不用** Node 做任何移动端需要的事：所有 Node 调用都收口在 `src/nodeBridge.ts`，入口先问 `Platform.isDesktopApp`，不是桌面端就返回 `null`。因此可以声明 `isDesktopOnly: false` —— 官方要求的实质是「移动端别崩」，而这条由 `npm run preflight` 的闸门守着（Node 调用散落在 `nodeBridge.ts` 之外 = 发布失败）。
 - 命令 id 不要重复插件 id —— Obsidian 会自动加前缀
 
 跑 `npm run preflight` 可以把上面这些机械核对一遍。
@@ -449,9 +465,10 @@ npm i -D eslint@9 @typescript-eslint/parser@8 @typescript-eslint/eslint-plugin@8
 它盯得比较紧的几条（本项目已处理）：
 
 - `no-unsupported-api` —— 用了比 `minAppVersion` 更新的 API。**已处理**：
-  `minAppVersion` 抬到 **1.8.7**（`getLanguage` 要 1.8.7、`revealLeaf` 要 1.7.2），
+  `minAppVersion` 现在是 **1.11.4**（Obsidian 自带钥匙串 `app.secretStorage` 从这版才有，
+  激活码要存在那里；`getLanguage` 要 1.8.7、`revealLeaf` 要 1.7.2，都在底线之下）。
   旧的 `Modal.setTitle`（1.5.1）不再是最新的那条。老 Obsidian 装最新版会被
-  `versions.json` 挡回 0.5.119（那版 minAppVersion 还是 1.5.1）。
+  `versions.json` 挡回 0.5.128（那版 minAppVersion 还是 1.8.7）。
 - `no-forbidden-elements` —— 不许自己创建 `<style>`（CSS 走 `styles.css`）。
 - `no-unsanitized/property` —— 不许写 `innerHTML`（SVG 用 `DOMParser` 解析）。
 - `no-static-styles-assignment` —— 不许用 `setCssProps` / `setCssStyles` 直接写样式。
@@ -483,7 +500,9 @@ npm i -D eslint@9 @typescript-eslint/parser@8 @typescript-eslint/eslint-plugin@8
   设置里**没有 MCP 页**，界面上也看不到服务器列表 —— 插件会自动挑出「知识库那一台」——
   id 或名称里含 `divebuddy` / `dive` / `知识库` / `词典` 的优先，否则取第一台启用的
   http / sse 服务器；一台都没有就全程离线，用本地种子词典。
-- `isDesktopOnly: true` —— 代码用了 `child_process`（stdio 传输的 MCP 服务器）和 `fs`（macOS 钥匙串回落），官方要求这种情况必须声明为桌面端。移动端用户装不了。
+- `isDesktopOnly: false` —— 移动端没有 Node，所以 Node 能力全部收口在 `src/nodeBridge.ts`（入口先问 `Platform.isDesktopApp`，不是桌面端就返回 `null`）：macOS 钥匙串回落和 stdio 传输的 MCP 服务器在移动端直接不可用，其余功能一致。
+- **移动端唯一的功能差异**：stdio 传输的 MCP 服务器要在这台机器上起一个进程，iOS/Android 做不到 —— 移动端连接时会明确提示「请改成 HTTP/SSE 地址」。远程 MCP 服务器（http / sse）包括内置的 DiveBuddy 知识库，在移动端照常工作。
+- **解压走纯 JS**：EPUB / DOCX / PDF 的解压用 pako（纯 JS 的 zlib 移植），不是 Node 的 `zlib` —— 移动端没有 Node，用 Node 的话导入会静默变成空内容。
 - `author` 写的是 `Edison Leung`；`authorUrl` 是可选字段，等你的 GitHub 账号定了再补。
 
 ## 启用插件
