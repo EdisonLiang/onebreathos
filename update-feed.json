@@ -1,5 +1,5 @@
 {
-  "version": "0.5.121",
-  "notes": "面向 Obsidian 社区目录自动审核的一版：把审核报出的 Warning 全部清掉 —— 类型收窄（TFile 判断、frontmatter 取值）、事件回调的 Promise 处理、去掉 fetch/localStorage/require、删文件改走 fileManager.trashFile、样式去掉 !important 与 clip-path、@xmldom/xmldom 升到 0.8.15。功能与数据格式无变化。",
+  "version": "0.5.122",
+  "notes": "跟进官方扫描器 0.5.121 的复查：上一版把 text-decoration 改成长写，反而触发「在 Obsidian 1.7.4 只部分支持」这条 CSS 警告 —— 改回短写（underline / none / underline dashed）即可。功能与数据格式无变化。",
   "url": ""
 }

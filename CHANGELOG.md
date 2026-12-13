@@ -1,5 +1,53 @@
 # 更新日志
 
+## 0.5.122 —— 跟进官方扫描器复查：text-decoration 改回短写，清掉最后一条 CSS 警告
+
+功能与数据格式**没有变化**。0.5.121 发出去后目录重扫，**Error 已经清零**，
+只剩一条 CSS 警告 —— 这一版就为它。
+
+### 0.5.121 的官方扫描结果（存档）
+
+| 区块 | 结果 |
+| --- | --- |
+| Releases | Recommendation —— 缺 GitHub artifact attestations |
+| Behavior | 3 条 Recommendation（vault 枚举 / 剪贴板）、2 条 Pass |
+| Source code | 1 条 Recommendation —— `display` 已废弃（见下） |
+| **CSS lint** | **1 条 Warning —— 已在本版修掉** |
+| Dependencies | ✅ Pass —— 无脆弱依赖 |
+| Code obfuscation | ✅ Pass |
+| Build verification | ✅ Pass —— 从 tag 重建 main.js 与发布件逐字节一致 |
+
+### `text-decoration` 改回短写
+
+0.5.121 把 `text-decoration` 的简写改成了长写
+（`text-decoration-line` + `text-decoration-style`），结果扫描器报：
+
+> Unexpected browser feature "text-decoration" is only partially supported by Obsidian 1.7.4
+
+**改反了。** 0.5.120 用的就是短写，扫描器当时只点名了
+`text-decoration-thickness` 与 `text-decoration-color` 这两个**带值**的长写，
+纯短写没被点过。thickness / color 上一版已经删掉了，长写没有存在的必要。
+
+7 处长写 → 6 处短写：
+
+| 位置 | 改前 | 改后 |
+| --- | --- | --- |
+| 链接按钮 | `text-decoration-line: underline` | `text-decoration: underline` |
+| 禁用态 | `text-decoration-line: none` | `text-decoration: none` |
+| 分组标签（选中 / 悬停） | `text-decoration-line: underline` | `text-decoration: underline` |
+| 目录链接 | `text-decoration-line: underline` | `text-decoration: underline` |
+| 外链按钮 | `text-decoration-line: underline` + `text-decoration-style: dashed` | `text-decoration: underline dashed` |
+
+`text-underline-offset` 是独立属性，不受影响。
+
+### 留着没动的两条 Recommendation
+
+- **`display` 已废弃（Obsidian 1.13.0 起）** —— 设置页的 `display()` 是自绘的多页导航。
+  上一版补了 `getSettingDefinitions()` 返回**空数组**：返回非空会让 Obsidian 1.13+
+  改走声明式渲染、把现有 UI 整个换掉。代价只是设置项不进 Obsidian 的设置搜索。
+  换 UI 还是换搜索，保留 UI。
+- **artifact attestations** —— 需要 sigstore / `gh attestation` 签名工具链，本机没有。
+
 ## 0.5.121 —— 社区目录审核的 Warning 清零：类型、Promise、API、CSS 全改合规
 
 功能与数据格式**没有变化**。这一版专门为了把社区目录自动审核里判为 **Warning** 的那几条清掉

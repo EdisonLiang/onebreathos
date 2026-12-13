@@ -1338,7 +1338,7 @@ button.fo-room-btn,
   font-size: 0.78rem;
   letter-spacing: 0.04em;
   cursor: pointer;
-  text-decoration-line: underline;
+  text-decoration: underline;
   text-underline-offset: 0.2em;
   box-shadow: none;
 }
@@ -1352,7 +1352,7 @@ button.fo-room-btn,
 .fo-rl-text-link:disabled {
   opacity: 0.42;
   cursor: not-allowed;
-  text-decoration-line: none;
+  text-decoration: none;
 }
 
 .fo-page-section-body {
@@ -5159,11 +5159,11 @@ button.fo-rl-group-tab,
 .fo-rl-group-tab[aria-pressed='true'] {
   color: var(--fo-rl-accent);
   font-weight: 650;
-  text-decoration-line: underline;
+  text-decoration: underline;
   text-underline-offset: 8px;
 }
 .fo-rl-group-tab:hover {
-  text-decoration-line: underline;
+  text-decoration: underline;
   text-underline-offset: 8px;
 }
 
@@ -5415,7 +5415,7 @@ button.fo-rl-card-close,
 
 /* 资料目录↗ underline (一息-like link mark) */
 .fo-rl-catalogue-link.fo-page-text-link {
-  text-decoration-line: underline;
+  text-decoration: underline;
   text-underline-offset: 3px;
 }
 
@@ -6020,8 +6020,7 @@ button.fo-wiki-link {
   color: #2f9e44;
   font: inherit;
   line-height: inherit;
-  text-decoration-line: underline;
-  text-decoration-style: dashed;
+  text-decoration: underline dashed;
   text-underline-offset: 0.18em;
   cursor: pointer;
 }
