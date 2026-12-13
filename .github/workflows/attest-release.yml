@@ -1,0 +1,97 @@
+# 给 GitHub Release 的发布件签 artifact attestation。
+#
+# 社区目录的自动审核会检查 Release 的发布件有没有 provenance 证明
+# （Recommendation 级，不挡提交，但页面上会一直挂着）。
+#
+# 为什么必须在 GitHub Actions 里做：证明由 GitHub 的 Sigstore 服务签发，
+# 签发需要向 GitHub 换一个 OIDC token —— 这个 token 只有 Actions 运行时才有，
+# 本机没有 gh CLI 也签不出来。
+#
+# 为什么先重建再比对：
+#   用户从 Release 下载的是「发布件」，attestation 的 subject 必须就是这些字节
+#   （目录按摘要匹配）。所以流程是：从 tag 重建 → 跟 Release 上已发布的资产
+#   逐字节比对 → 比对过了才给「已发布的那些字节」签名。比对不过就直接失败，
+#   绝不签一份跟发布件对不上的证明。
+#
+# 目录自己的 "Build verification" 那一关做的也是同一件事（从源码重建，与发布件
+# 逐字节比对），已经连过好几次 —— 所以这里的重建预期能对上。
+#
+# 校验方式（不需要装 gh CLI）：
+#   gh attestation verify main.js --repo EdisonLiang/onebreathos
+#   或直接看 https://github.com/EdisonLiang/onebreathos/attestations
+name: Attest release assets
+
+on:
+  release:
+    types: [published]
+  # 给已经发过的版本补签（比如先在旧版本上验证这条流水线能跑通）
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要补签的 Release tag，例如 0.5.124'
+        required: true
+
+# 只给最小权限：换 OIDC 签名证书、写 attestation、读源码与 release 资产。
+permissions:
+  id-token: write
+  attestations: write
+  contents: read
+
+jobs:
+  attest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 解析 tag
+        id: ref
+        run: |
+          TAG='${{ github.event.release.tag_name }}'
+          if [ -z "$TAG" ]; then TAG='${{ inputs.tag }}'; fi
+          if [ -z "$TAG" ]; then echo "::error::没拿到 tag"; exit 1; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.tag }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          # 与本地构建环境一致（node v24），减少任何字节差异的可能
+          node-version: '24'
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 从源码重建
+        run: npm run build
+
+      - name: 取已发布的资产
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ref.outputs.tag }}
+        run: |
+          mkdir -p published
+          gh release download "$TAG" --dir published \
+            --pattern 'main.js' --pattern 'styles.css' --pattern 'manifest.json'
+
+      - name: 确认重建与发布件逐字节一致
+        run: |
+          set -euo pipefail
+          for f in main.js styles.css manifest.json; do
+            built=$(sha256sum "dist/$f" | cut -d' ' -f1)
+            published=$(sha256sum "published/$f" | cut -d' ' -f1)
+            echo "$f  rebuilt=$built  published=$published"
+            if [ "$built" != "$published" ]; then
+              echo "::error::$f 重建结果与已发布资产不一致 —— 拒绝签名"
+              exit 1
+            fi
+          done
+
+      - name: 签发 attestation
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            published/main.js
+            published/styles.css
+            published/manifest.json
