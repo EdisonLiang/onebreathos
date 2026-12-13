@@ -108,14 +108,14 @@ The plugin bundles the libraries below. Each remains under its own license, and 
 |---|---|---|---|
 | [epub.js](https://github.com/foliojs/foliojs-epub.js) | 0.3.93 | BSD-2-Clause | Rendering EPUB documents in the Bookshelf reader |
 | [JSZip](https://stuk.github.io/jszip/) | 3.10.2 | MIT | Reading EPUB archives |
-| [@xmldom/xmldom](https://github.com/xmldom/xmldom) | 0.7.13 | MIT | XML parsing inside epub.js |
+| [@xmldom/xmldom](https://github.com/xmldom/xmldom) | 0.8.15 | MIT | XML parsing inside epub.js |
 | [Leaflet](https://leafletjs.com/) | 1.9.4 | BSD-2-Clause | The dive-site map |
 | [Chart.js](https://www.chartjs.org/) | 4.4.8 | MIT | Dive profile charts |
 | [fit-file-parser](https://github.com/dgrtwo/fit-file-parser) | 6.2.9 | MIT | Parsing FIT dive logs |
 
 The browser build of JSZip additionally contains pako, lie, readable-stream and setimmediate (all MIT). Their license notices are preserved in the built `main.js`.
 
-**One known upstream advisory.** epub.js 0.3.93 pins `@xmldom/xmldom` to `^0.7.5`, and the installed 0.7.13 falls inside the range flagged by the security advisory (< 0.8.12). The library is only used to parse the OPF and NCX metadata of an EPUB **that you yourself imported into your own vault**, so the exposure is limited to a book you chose to open. The pinned version is kept rather than force-upgraded because epub.js itself has not been updated since 2021.
+**One dependency was upgraded past a security advisory.** epub.js 0.3.93 pins `@xmldom/xmldom` to `^0.7.5`, and that range falls inside the span flagged by the security advisory (< 0.8.12). The plugin overrides that pin and ships **0.8.15**, so the affected versions are not in the bundle. The library is only used to parse the OPF and NCX metadata of an EPUB **that you yourself imported into your own vault**. `npm run preflight` fails the release if the version listed in this table ever drifts from what is actually bundled.
 
 **The plugin's own code is not obfuscated.** There is no `eval`, no `new Function`, and no runtime code generation of any kind in the shipped bundle — the release gate in `npm run preflight` fails if any of those appear in the built artifact.
 

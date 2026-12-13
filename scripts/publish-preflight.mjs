@@ -378,6 +378,60 @@ else ok('仓库根目录没有 data.json / 密钥文件')
 if (/\/Users\/[a-z]+/.test(srcText))
   warn('源码里出现了本机绝对路径（发布前最好清掉）')
 
+/* --------------------------------------------- 第三方库版本：README 说的 == 装的 */
+
+/**
+ * README「第三方代码」表格里写的版本，必须跟真正打进产物的版本一致。
+ *
+ * 为什么要有这道闸门：0.5.121 把 @xmldom/xmldom 升到了 0.8.15，README 却还写着
+ * 0.7.13，还留着整段「已知漏洞但保留未升级」的说明。目录一旦公开，这种话会直接
+ * 误导使用者与审核的人 —— 而且没人会因为「升级了个依赖」想起来去改 README。
+ */
+const THIRD_PARTY = [
+  { readme: 'epub.js', pkg: 'epubjs' },
+  { readme: 'JSZip', pkg: 'jszip' },
+  { readme: '@xmldom/xmldom', pkg: '@xmldom/xmldom' },
+  { readme: 'Leaflet', pkg: 'leaflet' },
+  { readme: 'Chart.js', pkg: 'chart.js' },
+  { readme: 'fit-file-parser', pkg: 'fit-file-parser' },
+]
+
+if (has('README.md')) {
+  const readme = read('README.md')
+  let drift = 0
+  for (const lib of THIRD_PARTY) {
+    const escaped = lib.readme.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const row = new RegExp(
+      `^\\|\\s*\\[${escaped}\\]\\([^)]*\\)\\s*\\|\\s*([^|]+?)\\s*\\|`,
+      'm',
+    ).exec(readme)
+    if (!row) {
+      warn(`README 的第三方表格里没有 ${lib.readme} —— 目录要求如实列出打包的第三方库`)
+      continue
+    }
+    const stated = row[1].trim()
+    const pkgJson = join(ROOT, 'node_modules', lib.pkg, 'package.json')
+    if (!existsSync(pkgJson)) {
+      warn(`node_modules 里没有 ${lib.pkg} —— 跳过版本比对`)
+      continue
+    }
+    let installed = ''
+    try {
+      installed = JSON.parse(readFileSync(pkgJson, 'utf8')).version || ''
+    } catch {
+      warn(`${lib.pkg}/package.json 读不出来 —— 跳过版本比对`)
+      continue
+    }
+    if (stated !== installed) {
+      drift++
+      fail(
+        `README 说 ${lib.readme} 是 ${stated}，实际打进产物的是 ${installed} —— 把 README 改对（条目已公开，这段是对外披露）`,
+      )
+    }
+  }
+  if (drift === 0) ok(`README 的第三方库版本与实际打包一致（${THIRD_PARTY.length} 个）`)
+}
+
 /* ---------------------------------------------------------------- 输出 */
 
 const line = (s) => console.log(s)
