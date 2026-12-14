@@ -1,7 +1,7 @@
 {
   "id": "freediving-os",
   "name": "OneBreath OS",
-  "version": "0.5.128",
+  "version": "0.5.129",
   "minAppVersion": "1.11.4",
   "description": "Organize freediving training in Markdown: projects, sessions, lesson cards, ability points, dive logs, and reviews.",
   "author": "Edison Leung",

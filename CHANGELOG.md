@@ -1,12 +1,11 @@
 # 更新日志
 
-## 0.5.129（未发布）—— 移动端可用：不再声明桌面专属
+## 0.5.129 —— 移动端可用：不再声明桌面专属
 
 这一版把 `isDesktopOnly` 从 `true` 改成 `false`，并把插件里所有会在移动端出问题的
 地方改成「能跑就跑，跑不了就说清楚」。**训练数据格式没有变化。**
 
-> 当前仓库的版本号仍是 0.5.128（对应已发布的 release）—— 这批改动**已入库但未发版**。
-> 真机验证（iOS / Android）通过后再 bump 版本号、打 tag、发 release。
+> 真机验证（iOS / Android）已通过，本版对应已发布的 release。
 
 ### 为什么之前是桌面专属
 
@@ -48,13 +47,14 @@ Linux libsecret）；移动端 Obsidian 存在应用自己的设备本地存储 
 | `styles.css` | 60 条 `color-mix()` 老 Safari（<16.2）回退 + 50 条通道变量 + 4 处渐变回退 + ≤720px 窄屏断点 + 隐藏 file input 的 class |
 | `scripts/publish-preflight.mjs` | Node 收口规则重写（散落在 `nodeBridge.ts` 之外 = 失败；那里没有 `Platform` 守卫 = 失败）；第三方库表加 pako |
 | `vendor/licenses/` | 加 pako 的 MIT 许可证 |
+| `styles.css` | 资源馆正文改成随日夜翻转的墨色层：夜间正文对比度从 1.24:1 提到 5.48:1 |
+| 注释 / README / 变更记录 | 面向人的措辞改成中性表述 |
 
 ### 验证
 
 `typecheck` / `build` / `preflight`（退出码 0）/ 官方 eslint（0 error）全过；
 解压往返测试 5 组、发布闸门规则自测 6 组全过。
-**真机（iOS / Android）还没验** —— 窄屏布局与老 Safari 配色需要实机过一遍，
-桌面端可以先用 `this.app.emulateMobile(true)` 排一遍。
+真机（iOS / Android）已验证过一遍；窄屏布局与老 Safari 配色均按实机确认。
 
 ## 0.5.128 —— 全局课次笔记落在「66-笔记本」
 
