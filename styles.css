@@ -29,12 +29,25 @@
   --fo-accent: #c0392b;
   --fo-accent-rgb: 192 57 43;
   color: var(--fo-ink);
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC",
-    "Noto Serif SC", serif;
+  /* 课卡是弹层（在 body 下，不在 .fo-os-root 里），所以自带一套令牌；
+     夜里由 :is(... .fo-lesson-card.fo-theme-night) 那块整体换成 Dracula。 */
+  font-family: var(
+    --fo-card-serif,
+    "Iowan Old Style",
+    "Palatino Linotype",
+    Palatino,
+    "Songti SC",
+    "Noto Serif SC",
+    serif
+  );
   padding: 1.25rem 1.4rem 1rem;
   background:
-    radial-gradient(1200px 400px at 10% -10%, #fffdf8 0%, transparent 55%),
-    linear-gradient(180deg, #fbf8f2 0%, var(--fo-paper) 100%);
+    radial-gradient(
+      1200px 400px at 10% -10%,
+      var(--fo-card-hi, #fffdf8) 0%,
+      transparent 55%
+    ),
+    linear-gradient(180deg, var(--fo-card-top, #fbf8f2) 0%, var(--fo-paper) 100%);
 }
 
 .fo-modal-head {
@@ -95,7 +108,7 @@
 }
 
 .fo-btn-primary:hover:not(:disabled) {
-  background: #2a3530;
+  background: var(--fo-accent-hover, #2a3530);
 }
 
 .fo-btn-danger {
@@ -145,7 +158,7 @@
 .fo-template-card {
   text-align: left;
   border: 1px solid var(--fo-line);
-  background: rgba(255, 255, 255, 0.72);
+  background: rgb(var(--fo-glass-rgb, 255 255 255) / 0.72);
   border-radius: 6px;
   padding: 0.75rem 0.8rem;
   cursor: pointer;
@@ -187,7 +200,7 @@
 .fo-preview {
   border: 1px solid var(--fo-line);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.55);
+  background: rgb(var(--fo-glass-rgb, 255 255 255) / 0.55);
   padding: 0.75rem 0.85rem;
   margin-bottom: 0.85rem;
 }
@@ -364,7 +377,7 @@
 .fo-draft {
   border: 1px solid var(--fo-line);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.65);
+  background: rgb(var(--fo-glass-rgb, 255 255 255) / 0.65);
   padding: 0.65rem 0.7rem;
   min-width: 0;
 }
@@ -478,6 +491,9 @@
   --fo-track-accent: #2a4a55;
   --fo-track-accent-rgb: 42 74 85;
   --fo-hover: rgba(255, 255, 255, 0.45);
+  /* 半透明白卡片（模版卡 / 预览 / 草稿）用的白色三元组：
+     夜里换成 Dracula 底色，否则 72% 白会糊成一块惨白。 */
+  --fo-glass-rgb: 255 255 255;
   --fo-font-sans: "Helvetica Neue", "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", sans-serif;
   --fo-font-serif: "Iowan Old Style", "Palatino Linotype", Palatino,
@@ -552,13 +568,28 @@
   --fo-surface-2: #20212b;
   /* 强调色上的字：Dracula 的规矩是深字压亮底（text-on-accent） */
   --fo-on-accent: #282a36;
+  /* 主按钮 hover：亮绿压深一档，别再沿用日间那抹暗红 */
+  --fo-accent-hover: #48e16f;
+  --fo-accent-hover-strong: #3fc95f;
+  /* 课卡（弹层）自己的纸纹渐变：夜里换成抬起来的暗色，不然浅底压深字 */
+  --fo-card-hi: #343746;
+  --fo-card-top: #2f3140;
+  /* 半透明白卡片：夜里改用 Dracula 底色三元组 */
+  --fo-glass-rgb: 40 42 54;
   /* Dracula 是通篇无衬线的界面主题，衬线位也交给 Avenir（中文回落苹方） */
   --fo-font-sans: "Avenir", "Avenir Next", "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", sans-serif;
   --fo-font-serif: "Avenir Next", "Avenir", "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", sans-serif;
-  background: #282a36;
+  --fo-card-serif: "Avenir Next", "Avenir", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
   color-scheme: dark;
+}
+
+/* 夜里的底色：FO 根与 Obsidian 外壳铺满 Dracula 底。
+   课卡模版不在这一条里 —— 它是弹层，要保留自己的纸纹渐变。 */
+:is(.fo-os-root.fo-theme-night, body.fo-theme-night.fo-theme-enabled) {
+  background: #282a36;
 }
 
 /* 外壳专属令牌：与上面 body.fo-theme-enabled 那段一一对应。
@@ -1609,11 +1640,12 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-os-root .fo-btn-primary {
   background: var(--fo-accent);
   border-color: var(--fo-accent);
-  color: #f7f4ee;
+  /* 强调色上的字：夜里 accent 是 Dracula 的亮绿，得压深字才看得清 */
+  color: var(--fo-on-accent, #f7f4ee);
 }
 
 .fo-os-root .fo-btn-primary:hover:not(:disabled) {
-  background: #7f1018;
+  background: var(--fo-accent-hover-strong, #7f1018);
 }
 
 .fo-home-map {
@@ -3211,7 +3243,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   padding: 3px 8px;
   border: 1px solid var(--fo-accent, #c0392b);
   background: var(--fo-accent, #c0392b);
-  color: #f7f4ee;
+  color: var(--fo-on-accent, #f7f4ee);
   font: 700 11px/1 "PingFang SC", sans-serif;
   letter-spacing: 0.04em;
 }
@@ -3621,6 +3653,7 @@ body.fo-theme-enabled {
   --fo-panel: #efe8da;
   --fo-panel-rgb: 239 232 218;
   --fo-glass: rgb(247 244 238 / 86%);
+  --fo-glass-rgb: 255 255 255;
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) {
