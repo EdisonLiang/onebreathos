@@ -5286,7 +5286,9 @@ export class FreedivingMainView extends ItemView {
       this.refreshResourcesInPlace()
     })
 
-    const tones = ['paper', 'linen', 'sage', 'ink'] as const
+    // 四种书脊调：纸 / 亚麻 / 青铜 / 深色。面、棱、字都来自
+    // --fo-rl-spine-* 令牌，日夜自动换（原来的 sage 青灰绿跟 Dune 不搭）
+    const tones = ['paper', 'linen', 'bronze', 'ink'] as const
     const idleCaption = shelfBatch.length
       ? t('resources.shelfHint')
       : t('resources.shelfEmpty')

@@ -502,6 +502,19 @@
   /* 半透明白卡片（模版卡 / 预览 / 草稿）用的白色三元组：
      Dune 的 --math-grad 也是白叠色，白卡压在沙色上是它自己的做法。 */
   --fo-glass-rgb: 255 255 255;
+  /* 锦囊书脊：跟着日/夜走。浅色书脊的面 / 棱 / 字，深色书脊同上。
+     之前全是写死的米白与墨绿，夜里不换色，浅书脊上的字还跟着按钮继承了
+     浅色 --text-normal —— 压米白只有 1.5:1，几乎看不见。 */
+  --fo-rl-spine-face: #e6d7b8;
+  --fo-rl-spine-edge: #c2a97e;
+  --fo-rl-spine-ink: #433721;
+  --fo-rl-spine-dark: #4a3a22;
+  --fo-rl-spine-dark-edge: #2e2413;
+  --fo-rl-spine-dark-ink: #eadfc8;
+  --fo-rl-shelf-lift: #f6f1e4;
+  --fo-rl-shelf-deep: #d3cbb8;
+  --fo-rl-shelf-line: #9d9482;
+  --fo-rl-glow: rgb(255 248 230 / 0.55);
   /* 表面三层：卡片 / 输入框 / 悬停。日间从 Dune 色板里抬一层出来。 */
   --fo-surface: #eae6c3;
   --fo-surface-hi: #f2ecda;
@@ -600,6 +613,17 @@
   --fo-flow-canvas-line: rgb(202 211 235 / 12%);
   --fo-flow-canvas-ripple: rgb(202 211 235 / 18%);
   --fo-flow-canvas-ring: rgb(124 204 207 / 22%);
+  /* 锦囊书脊（夜间）：梅紫面 + 青铜深书脊，全跟 Dune 夜间走 */
+  --fo-rl-spine-face: #54404f;
+  --fo-rl-spine-edge: #3a2c38;
+  --fo-rl-spine-ink: #cad3eb;
+  --fo-rl-spine-dark: #52401f;
+  --fo-rl-spine-dark-edge: #2a2110;
+  --fo-rl-spine-dark-ink: #e2a648;
+  --fo-rl-shelf-lift: #453440;
+  --fo-rl-shelf-deep: #2b2624;
+  --fo-rl-shelf-line: #56475a;
+  --fo-rl-glow: rgb(120 90 60 / 0.18);
   /* 页面表面：卡片 / 输入框 / 悬停。日间每处各用各的字面量做兜底，
      夜里统一成 Dune 的三层表面 —— 抬一点，但不喧宾夺主 */
   --fo-surface: #3b2b36;
@@ -3716,6 +3740,18 @@ body.fo-theme-enabled {
   --fo-paper-2-rgb: 205 180 147;
   --fo-glass: rgb(219 199 171 / 86%);
   --fo-glass-rgb: 255 255 255;
+  /* 锦囊书脊（日间）：面板里用不到，但 body 层也要有，
+     免得哪条规则落在 body 上时 var() 算成空串 */
+  --fo-rl-spine-face: #e6d7b8;
+  --fo-rl-spine-edge: #c2a97e;
+  --fo-rl-spine-ink: #433721;
+  --fo-rl-spine-dark: #4a3a22;
+  --fo-rl-spine-dark-edge: #2e2413;
+  --fo-rl-spine-dark-ink: #eadfc8;
+  --fo-rl-shelf-lift: #f6f1e4;
+  --fo-rl-shelf-deep: #d3cbb8;
+  --fo-rl-shelf-line: #9d9482;
+  --fo-rl-glow: rgb(255 248 230 / 0.55);
   /* Dune 的链接色（正文里的链接） */
   --fo-link: #5e4a1a;
   --fo-link-rgb: 94 74 26;
@@ -5072,10 +5108,10 @@ body.fo-skin-parchment .fo-lesson-card {
 
 /* ===== 锦囊 · 一息 resource-library layout (warm FO paper) ===== */
 .fo-rl {
-  --fo-rl-ink: var(--fo-ink, #1c1916);
-  --fo-rl-paper: var(--fo-paper, #f7f3ea);
-  --fo-rl-accent: var(--fo-accent, #8e2b3f);
-  --fo-rl-muted: var(--fo-muted, #6b655c);
+  --fo-rl-ink: var(--fo-ink, #433721);
+  --fo-rl-paper: var(--fo-paper, #dbc7ab);
+  --fo-rl-accent: var(--fo-accent, #7a2e16);
+  --fo-rl-muted: var(--fo-muted, #2c455f);
   --fo-rl-faint: #857e74;
   --fo-rl-faint-rgb: 133 126 116;
   --fo-rl-spine-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -5091,11 +5127,8 @@ body.fo-skin-parchment .fo-lesson-card {
   margin-bottom: -100vh;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 80% 50% at 12% 0%, rgb(255 248 230 / 0.55), transparent 55%),
-    linear-gradient(180deg, var(--fo-rl-paper), #f5f1e7);
-  background:
-    radial-gradient(ellipse 80% 50% at 12% 0%, rgb(255 248 230 / 0.55), transparent 55%),
-    linear-gradient(180deg, var(--fo-rl-paper), color-mix(in srgb, var(--fo-rl-paper) 88%, #e8e0d0));
+    radial-gradient(ellipse 80% 50% at 12% 0%, var(--fo-rl-glow), transparent 55%),
+    linear-gradient(180deg, var(--fo-rl-paper), color-mix(in srgb, var(--fo-rl-paper) 88%, var(--fo-rl-shelf-deep)));
 }
 .fo-rl .fo-page {
   position: relative;
@@ -5119,9 +5152,9 @@ body.fo-skin-parchment .fo-lesson-card {
   );
   background: linear-gradient(
     0deg,
-    color-mix(in srgb, var(--fo-rl-paper) 70%, #e8e2d6) 0,
-    color-mix(in srgb, var(--fo-rl-paper) 92%, #fff) 30%,
-    color-mix(in srgb, var(--fo-rl-paper) 96%, #fff) 100%
+    color-mix(in srgb, var(--fo-rl-paper) 70%, var(--fo-rl-shelf-deep)) 0,
+    color-mix(in srgb, var(--fo-rl-paper) 92%, var(--fo-rl-shelf-lift)) 30%,
+    color-mix(in srgb, var(--fo-rl-paper) 96%, var(--fo-rl-shelf-lift)) 100%
   );
   border-radius: 2px 2px 0 0;
 }
@@ -5149,6 +5182,11 @@ body.fo-skin-parchment .fo-lesson-card {
   max-width: none;
 }
 .fo-rl-spine {
+  /* 三件套：面 / 棱 / 字。每个 tone 只改这三个局部变量，
+     底色与字色全部来自 --fo-rl-spine-* 令牌 —— 跟着日/夜自动换。 */
+  --sp: var(--fo-rl-spine-face);
+  --se: var(--fo-rl-spine-edge);
+  --si: var(--fo-rl-spine-ink);
   position: relative;
   flex: 0 0 var(--book-w, 56px);
   display: grid;
@@ -5161,18 +5199,34 @@ body.fo-skin-parchment .fo-lesson-card {
   height: var(--book-h, 220px);
   padding: 0.75rem 0.55rem 0.4rem;
   overflow: visible;
-  border: 1px solid #a8a398;
-  border-right-color: #888276;
+  border: 1px solid var(--se);
+  border-right-color: color-mix(in srgb, var(--se) 70%, #000);
   border-radius: 3px 2px 0 0;
-  color: #2f302b;
-  background: linear-gradient(90deg, #e6e0d3 0, #faf8f0 8%, #fffdf5 80%, #ddd7c8 100%);
-  box-shadow: 2px 0 0 #28251f20, inset 3px 0 0 #ffffff85;
+  color: var(--si);
+  background: linear-gradient(
+    90deg,
+    var(--se) 0,
+    var(--sp) 8%,
+    var(--sp) 80%,
+    color-mix(in srgb, var(--sp) 86%, var(--se)) 100%
+  );
+  box-shadow:
+    2px 0 0 color-mix(in srgb, var(--si) 12%, transparent),
+    inset 3px 0 0 color-mix(in srgb, #fff 52%, transparent);
   transform: rotate(var(--lean, 0deg));
   transform-origin: 50% 100%;
   transition: transform 0.24s var(--fo-rl-spine-ease), box-shadow 0.24s var(--fo-rl-spine-ease);
   cursor: pointer;
   appearance: none;
   font: inherit;
+}
+/* 书脊上的字不靠继承 —— Obsidian 基础 CSS 的 button{color:var(--text-color)}
+   会把按钮文字拉向 --text-normal（夜间是浅蓝灰），压在米白书脊上只有 1.5:1。
+   这里直接把颜色钉在字上，特异度 (0,3,0) 压得住那条 button 规则。 */
+.fo-rl .fo-rl-spine .fo-rl-spine-title,
+.fo-rl .fo-rl-spine .fo-rl-spine-no,
+.fo-rl .fo-rl-spine .fo-rl-spine-mark {
+  color: var(--si);
 }
 .fo-rl-spine::after {
   position: absolute;
@@ -5186,7 +5240,7 @@ body.fo-skin-parchment .fo-lesson-card {
 .fo-rl-spine:hover {
   z-index: 3;
   transform: translateY(-9px) rotate(0);
-  box-shadow: 3px 5px 0 #28251f26;
+  box-shadow: 3px 5px 0 color-mix(in srgb, var(--si) 16%, transparent);
 }
 .fo-rl-spine:active {
   transform: translateY(-4px);
@@ -5196,23 +5250,24 @@ body.fo-skin-parchment .fo-lesson-card {
   outline-offset: 1px;
 }
 .fo-rl-spine.tone-linen {
-  background: linear-gradient(90deg, #cec7b8, #eae5d8 10%, #f1ede3 85%, #cfc8bb);
+  --sp: color-mix(in srgb, var(--fo-rl-spine-face) 92%, var(--fo-rl-spine-edge));
 }
-.fo-rl-spine.tone-sage {
-  background: linear-gradient(90deg, #c2c7bd, #e0e4d9 10%, #e6e9e0 85%, #b7bdb3);
+/* 原来的 sage（青灰绿）跟 Dune 毫无关系，换成青铜调 —— 掺一点强调色 */
+.fo-rl-spine.tone-bronze {
+  --sp: color-mix(in srgb, var(--fo-rl-spine-face) 84%, var(--fo-accent));
 }
 .fo-rl-spine.tone-ink {
-  border-color: #30382f;
-  color: #e9e8de;
-  background: linear-gradient(90deg, #242b29, #444c47 12%, #3a423d 85%, #252d28);
-  box-shadow: 2px 0 0 #15191524, inset 3px 0 0 #ffffff18;
+  --sp: var(--fo-rl-spine-dark);
+  --se: var(--fo-rl-spine-dark-edge);
+  --si: var(--fo-rl-spine-dark-ink);
 }
 .fo-rl-spine-no {
   color: inherit;
   font-size: 0.58rem;
   font-family: var(--font-monospace);
   letter-spacing: 0.03em;
-  opacity: 0.65;
+  /* 0.65 压到 3.5:1 —— 编号小字也看不清，抬到 0.8（≈4.8:1） */
+  opacity: 0.8;
 }
 .fo-rl-spine-title {
   display: flex;
@@ -5242,7 +5297,7 @@ body.fo-skin-parchment .fo-lesson-card {
   letter-spacing: 0.1em;
   text-align: center;
   overflow-wrap: anywhere;
-  opacity: 0.72;
+  opacity: 0.85;
 }
 .fo-rl-spine-ribbon {
   position: absolute;
@@ -5274,16 +5329,16 @@ body.fo-skin-parchment .fo-lesson-card {
   position: relative;
   height: 10px;
   margin: 0 -1rem;
-  border-top: 1px solid #989386;
-  border-bottom: 1px solid #aba596;
+  border-top: 1px solid var(--fo-rl-shelf-line);
+  border-bottom: 1px solid color-mix(in srgb, var(--fo-rl-shelf-line) 78%, #fff);
   background: repeating-linear-gradient(
     0deg,
-    #e9e5da 0,
-    #f8f6ee 2px,
-    #d7d1c3 3px,
-    #f8f6ee 4px
+    color-mix(in srgb, var(--fo-rl-shelf-lift) 74%, var(--fo-rl-shelf-deep)) 0,
+    var(--fo-rl-shelf-lift) 2px,
+    color-mix(in srgb, var(--fo-rl-shelf-deep) 80%, var(--fo-rl-shelf-line)) 3px,
+    var(--fo-rl-shelf-lift) 4px
   );
-  box-shadow: 0 2px 0 #38322420;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--fo-rl-shelf-deep) 70%, transparent);
 }
 .fo-rl-shelf-caption {
   display: flex;
