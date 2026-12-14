@@ -16,3 +16,6 @@ initial-history.bundle.lock
 .p3
 .d1/
 .d5/
+
+# npm 本地缓存（共享缓存无写权限，install 必须 --cache "$PWD/.npmcache"）
+.npmcache/

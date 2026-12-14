@@ -6710,36 +6710,6 @@ button.fo-wiki-link:hover {
 }
 .fo-planet-ring-legend li[data-tone="ink"] .dot { background: #1a1a1a; }
 .fo-planet-ring-legend li[data-tone="accent"] .dot { background: #8b2e2e; }
-/* ===== 水灵雷达图（深度仪页 · 星球台下方）===== */
-/* 版式照之前那版：小标题 → 圆点图例 → 大圆盘，三样都竖着排在一张窄卡片里 */
-.fo-planet-chart {
-  grid-column: 1 / -1;
-  position: relative;
-  width: 100%;
-  max-width: 420px;
-  height: 420px;
-  margin: 0.35rem auto 0;
-  padding: 6px 8px 2px;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.fo-planet-chart-title {
-  font-family: var(--fo-font-serif);
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--fo-ink);
-  line-height: 1.3;
-  text-align: center;
-}
-.fo-planet-chart .fo-planet-ring-legend { margin: 0.25rem 0 0.1rem; }
-.fo-planet-chart-canvas {
-  display: block;
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-}
 .fo-planet-stats { display: flex; flex-direction: column; gap: 0.45rem; }
 .fo-planet-stat {
   border: 1px solid var(--fo-ink-18);
@@ -6855,10 +6825,6 @@ button.fo-wiki-link:hover {
   .fo-board-columns--month { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fo-dict-split { grid-template-columns: 1fr; }
   .fo-planet-layout { grid-template-columns: 1fr; }
-  /* 单栏时把水灵图挪到星球台正下方 */
-  .fo-planet-chart { order: 1; }
-  .fo-planet-stats { order: 2; }
-  .fo-planet-depth { order: 3; }
 }
 
 /* ===== Dual track · 运动神经 / 自主神经 ===== */

@@ -18,6 +18,9 @@ import {
   Tooltip,
   type ChartConfiguration,
 } from 'chart.js'
+import { FO_CHART } from './chartTokens'
+import { destroyChartsIn } from './chartLifecycle'
+import { planetStageSvg } from './planetRadar'
 import type FreedivingOsPlugin from './main'
 import { getFoLocale, roomLabel, syncLocaleFromObsidian, t } from './i18n'
 import { confirmFo, promptFo } from './dialogs'
@@ -179,16 +182,6 @@ Chart.register(
   Legend,
 )
 
-const FO_CHART = {
-  paper: '#f7f4ee',
-  ink: '#1c2420',
-  muted: '#5c6b64',
-  accent: '#c0392b',
-  area: 'rgba(192, 57, 43, 0.14)',
-  grid: 'rgba(28, 36, 32, 0.12)',
-  border: 'rgba(28, 36, 32, 0.18)',
-}
-
 /** Native Obsidian left-sidebar leaf. */
 export const VIEW_TYPE_FO_SIDEBAR = 'freediving-os-sidebar'
 /** Main / center pane leaf. */
@@ -254,6 +247,7 @@ export class FreedivingSidebarView extends ItemView {
   }
 
   async onClose() {
+    destroyChartsIn(this.contentEl)
     this.contentEl.empty()
   }
 
@@ -264,6 +258,7 @@ export class FreedivingSidebarView extends ItemView {
   private render() {
     syncLocaleFromObsidian()
     const root = this.contentEl
+    destroyChartsIn(root)
     root.empty()
     themeRoot(root, this.plugin)
     root.addClass('fo-native-sidebar')
@@ -634,6 +629,7 @@ function mountDiveProfileChart(parent: HTMLElement, samples: DiveSample[]) {
     cls: 'fo-dive-profile fo-dive-profile-chartjs',
     attr: {
       'data-fo-profile-engine': 'chartjs',
+      'data-fo-chart': '1',
       role: 'img',
       'aria-label': `${t('diveLogs.profileChart')}: ${t('diveLogs.axisTime')} × ${t('diveLogs.axisDepth')}`,
     },
@@ -763,6 +759,7 @@ function mountDiveProfileChart(parent: HTMLElement, samples: DiveSample[]) {
   const chart = new Chart(canvas, cfg)
   ;(wrap as HTMLElement & { __foChart?: Chart }).__foChart = chart
 }
+
 
 /**
  * 一息 ink-v12 main-pane chrome: masthead (eyebrow/title/lede) + optional
@@ -902,6 +899,7 @@ export class FreedivingMainView extends ItemView {
     this.poolField = null
     this.paper?.destroy()
     this.paper = null
+    destroyChartsIn(this.contentEl)
     this.contentEl.empty()
   }
 
@@ -981,6 +979,7 @@ export class FreedivingMainView extends ItemView {
     this.poolField = null
     this.paper?.destroy()
     this.paper = null
+    destroyChartsIn(root)
     root.empty()
     themeRoot(root, this.plugin)
     root.addClass('fo-native-main')
@@ -6237,29 +6236,13 @@ export class FreedivingMainView extends ItemView {
       cls: 'fo-planet-stage',
       attr: { 'aria-label': '成就星球' },
     })
-    const RING_STROKE = { sea: '#2a4a55', ink: '#1a1a1a', accent: '#8b2e2e' }
-    const ringRadius = (i: number) => 118 - i * 28
-    const ringDash = (i: number, progress: number) => {
-      const r = ringRadius(i)
-      const c = 2 * Math.PI * r
-      const dash = c * progress
-      return `${dash} ${c - dash}`
-    }
-    let ringsSvg = ''
-    pack.rings.forEach((ring, i) => {
-      ringsSvg += `<circle cx="160" cy="160" r="${ringRadius(i)}" fill="none" stroke="${RING_STROKE[ring.tone]}" stroke-width="${i === 2 ? 1.6 : 1.2}" stroke-dasharray="${ringDash(i, ring.progress)}" transform="rotate(-90 160 160)" opacity="0.85"/>`
-    })
-    const planetSvg = `
-      <svg class="fo-planet-svg" viewBox="0 0 320 320" role="img" aria-label="三圈轨道：下水、专注、水灵">
-        <circle cx="160" cy="160" r="148" class="fo-planet-orbit-guide" fill="none" stroke="rgba(28,36,32,0.12)" stroke-width="1"/>
-        ${ringsSvg}
-        <circle cx="160" cy="160" r="42" class="fo-planet-core" fill="#f7f4ee" stroke="#1c2420" stroke-width="1.2"/>
-        <text x="160" y="156" text-anchor="middle" class="fo-planet-core-label" fill="#1c2420" font-size="18" font-weight="700">水</text>
-        <text x="160" y="176" text-anchor="middle" class="fo-planet-core-sub" fill="#5c6b64" font-size="14">灵</text>
-      </svg>`
     stage
       .createDiv({ cls: 'fo-planet-svg-wrap' })
-      .replaceChildren(parseSvg(planetSvg))
+      .replaceChildren(parseSvg(planetStageSvg(pack.rings)))
+    /**
+     * 图例：三条轨道弧各是什么颜色 —— 弧画在图上，图例在图下面，
+     * 两边颜色对得上（都走 RING_STROKE）。
+     */
     const legend = stage.createEl('ul', { cls: 'fo-planet-ring-legend' })
     for (const ring of pack.rings) {
       const li = legend.createEl('li', { attr: { 'data-tone': ring.tone } })

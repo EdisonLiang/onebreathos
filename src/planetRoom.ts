@@ -21,6 +21,13 @@ export type OrbitRing = {
   tone: 'sea' | 'ink' | 'accent'
 }
 
+/** 三条轨道的描边色 —— SVG 星球台与水灵雷达图共用一套，图例才对得上。 */
+export const RING_STROKE: Record<OrbitRing['tone'], string> = {
+  sea: '#2a4a55',
+  ink: '#1a1a1a',
+  accent: '#8b2e2e',
+}
+
 /** Seed logbook totals for prototype (local only). */
 export const ACHIEVEMENT_STATS: AchievementStat[] = [
   {
