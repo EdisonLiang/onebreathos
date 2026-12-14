@@ -9,7 +9,7 @@
  *   T4  链接前缀修正（10-能力点 → 20-能力点；20-课卡模版 → 30-课卡模版）
  *   T5  fo_type: lesson_card_session → session（代码既不写也不读这个类型）
  *   T6  .obsidian/app.json 的新笔记 / 附件目录指向不存在的路径
- *   T7  20-课卡模版/ 孤儿目录 → 写成废弃说明（vault 禁删禁改名，只能改写）
+ *   T7  20-课卡模版/ 空置目录 → 写入用途说明（vault 禁删禁改名，只能改写）
  *
  * 用法：
  *   npm run migrate:vault            # 预览（默认 dry-run，不写盘）
@@ -392,7 +392,7 @@ function fixSessionProtocol(file, raw, parts, ctx) {
 }
 
 /* ------------------------------------------------------------------ */
-/* T7 — 孤儿目录：写成废弃说明（vault 禁删禁改名）                          */
+/* T7 — 空置目录：写入用途说明（vault 禁删禁改名）                          */
 /* ------------------------------------------------------------------ */
 
 const DEPRECATION_NOTE = `---
@@ -402,22 +402,22 @@ tags:
   - fo/迁移
 ---
 
-# 本目录已废弃
+# 本目录不再使用
 
 课卡模版的正式目录是 \`${FOLDERS.templates}/\`。
 
-本文件是旧目录名（\`20-课卡模版\`）留下的空壳。Obsidian 的 iCloud 库不允许
-程序删除或改名文件，所以这里保留一个废弃说明，而不是悄悄躺一个 0 字节文件。
+本文件是旧目录名（\`20-课卡模版\`）留下的占位说明。Obsidian 的 iCloud 库不允许
+程序删除或改名文件，所以这里保留一份用途说明，而不是留一个 0 字节文件。
 
 确认无用后，可以手动删掉本目录。
 `
 
 function fixLegacyFolder(file, raw, ctx) {
   if (raw.trim() !== '') return raw
-  // 只认「和 30-课卡模版 里真实模版同名」的空壳 —— 别把无关的空文件也涂成废弃说明
+  // 只认「和 30-课卡模版 里真实模版同名」的占位文件 —— 别把无关的空文件也改写成用途说明
   const base = file.split('/').pop().replace(/\.md$/, '')
   if (!ctx.templateNames.has(base)) return raw
-  record(file, 'deprecated', '20-课卡模版 空壳 → 废弃说明')
+  record(file, 'deprecated', '20-课卡模版 占位文件 → 用途说明')
   return DEPRECATION_NOTE
 }
 

@@ -94,7 +94,7 @@ npm run verify         # = typecheck，作为门禁单独跑
 书架导入 PDF 时会抽正文写进笔记。抽取器是**手写的**（不引 pdf.js，避免在 Obsidian 的
 Electron 里塞 worker），只解 content stream、只取文本显示算子里的字符串。
 
-早期版本在整份文件的 latin1 串上扫 `(...)` 字面量 —— 真实 PDF 抽出来 60% 是二进制垃圾。
+早期版本在整份文件的 latin1 串上扫 `(...)` 字面量 —— 真实 PDF 抽出来 60% 是非文本字节。
 而插件自带的 4 个占位 PDF 恰好是最容易解析的那种，所以问题一直没被发现。
 
 现在可以离线验：
@@ -126,9 +126,9 @@ el.addClass('a')
 el.addClass('b')
 ```
 
-**这个坑的杀伤力在于它常常打在 `contentEl.empty()` 之后** —— 弹窗已经被清空，
-然后抛异常，结果就是「弹窗只剩空壳，什么都没有」。本仓库已经在 `bookshelfReader.ts`
-和这两个弹窗上各中过一次。
+**这个陷阱的影响在于它常常打在 `contentEl.empty()` 之后** —— 弹窗已经被清空，
+然后抛异常，结果就是「弹窗只剩一个空框架，什么都没有」。本仓库已经在 `bookshelfReader.ts`
+和这两个弹窗上各遇到过一次。
 
 > 验证方式：把 Obsidian 的 `Modal`/`Setting`/DOM 扩展 mock 一份，在 jsdom 里渲染弹窗，
 > 断言 `contentEl` 有内容。mock 必须照抄 Obsidian 的 `addClass` 行为（不拆空格），
@@ -143,9 +143,9 @@ el.addClass('b')
 | 缺 `fo_schema` 的笔记 | 补上 `freediving-os-v1` |
 | 能力点 / 课卡模版缺 `track`、`state_criterion` | 按 `src/abilityPoints.ts` 的种子补齐 |
 | 链接前缀 | `10-能力点` → `20-能力点`、`20-课卡模版` → `30-课卡模版` |
-| `fo_type: lesson_card_session` | 改成 `session`（代码既不写也不读这个类型，那份「今日课卡」在插件里是隐形的） |
+| `fo_type: lesson_card_session` | 改成 `session`（代码既不写也不读这个类型，那份「今日课卡」在插件里不会被读取） |
 | `app.json` 的新笔记 / 附件目录 | 原先指向不存在的 `30-今日课卡` / `90-附件` |
-| `20-课卡模版/` 孤儿目录 | vault 禁删禁改名，改写成一份废弃说明 |
+| `20-课卡模版/` 空置目录 | vault 禁删禁改名，改写成一份用途说明 |
 
 ```bash
 npm run migrate:vault            # 预览（默认 dry-run，不写盘）

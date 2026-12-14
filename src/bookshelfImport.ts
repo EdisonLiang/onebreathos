@@ -331,7 +331,7 @@ function textFromContentStream(content: string): string {
  * PDF 文本抽取。
  *
  * 只解 content stream、只取文本显示算子里的字符串 —— 早期版本在整份文件的
- * latin1 串上扫 `(...)` 字面量，真实 PDF 抽出来 60% 是二进制垃圾。
+ * latin1 串上扫 `(...)` 字面量，真实 PDF 抽出来 60% 是非文本字节。
  * 现在只解 FlateDecode/未压缩的内容流，并对 CID 字体的二进制字面量做可读性过滤。
  *
  * 导出以便离线测试（scripts/verify-pdf-extract.mjs）。

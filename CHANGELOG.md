@@ -794,7 +794,7 @@ Obsidian 1.13+ 会改走声明式渲染、把现有 UI 整个换掉。代价只�
 这一版把会被扫描器判为不合规、或本来就是 bug 的地方一并修掉：
 
 - **确认框 / 输入框改用 Obsidian 原生 Modal**。原来用 `window.prompt` 让用户填分类名 ——
-  Electron 根本不支持 `prompt`，那个功能是坏的；`window.confirm` 会阻塞整个渲染进程。
+  Electron 根本不支持 `prompt`，该功能在当前环境不可用；`window.confirm` 会阻塞整个渲染进程。
 - **Leaflet 样式改为随 `styles.css` 一起分发**，不再运行时往 `<head>` 塞 `<style>`
   （插件规范不允许，自动审核会判 `no-forbidden-elements`）。构建时把 `leaflet.css`
   拼在仓库根的 `styles.css` 前面，产出 `dist/styles.css`。

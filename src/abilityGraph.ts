@@ -122,7 +122,7 @@ export function buildAbilityGraph(
     ...placeRow(assessAns, height - padY - 24, mid + 36, width - padX),
   ]
 
-  /* Orphans (custom abilities) — sprinkle center band */
+  /* 未挂接到其他能力项的自定义能力（单独排在中间一行） */
   const placed = new Set(nodes.map((n) => n.id))
   const orphans = abilities.filter((a) => !placed.has(a.id))
   if (orphans.length) {

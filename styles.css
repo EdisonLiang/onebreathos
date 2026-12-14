@@ -4377,7 +4377,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 /*
  * CRITICAL: Obsidian (and many themes) set `img { max-width: 100% }`.
  * That shrinks Leaflet 256×256 tiles and leaves a mostly-empty map pane
- * with one tile + a far-right sliver — exactly the broken screenshot.
+ * with one tile + a far-right sliver — exactly what the reported screenshot shows.
  */
 .fo-dive-location-map .leaflet-tile-pane img,
 .fo-dive-location-map img.leaflet-tile,

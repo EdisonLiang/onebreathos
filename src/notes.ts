@@ -47,7 +47,7 @@ export async function ensureVaultLayout(app: App): Promise<void> {
  * YAML 标量转义。
  *
  * 含换行的值必须加引号 —— YAML 的 plain scalar 不能跨行，写出去会让整个
- * frontmatter 解析失败，Obsidian 的 metadataCache 读不到，笔记对插件就是隐形的。
+ * frontmatter 解析失败，Obsidian 的 metadataCache 读不到，插件就读不到这篇笔记。
  */
 function yamlEscape(value: string): string {
   if (/[:#{}[\],&*?|>!%@`'"\\\n\r]/.test(value) || /^\s|\s$/.test(value)) {

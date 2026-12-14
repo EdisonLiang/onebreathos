@@ -775,7 +775,7 @@ export class BookshelfReaderView extends ItemView {
     }
   }
 
-  /** Remove empty / orphaned SVG underline/highlight groups for a CFI. */
+  /** Remove empty / detached SVG underline/highlight groups for a CFI. */
   private clearOrphanUnderlineMarks(cfi: string) {
     try {
       const views =
