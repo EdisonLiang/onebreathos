@@ -183,6 +183,14 @@ export default class FreedivingOsPlugin extends Plugin {
     completeness: 0,
     path: '50-能力画像.md',
   }
+  /**
+   * 索引变化后的重读重绘定时器。
+   *
+   * 批量导入时，Obsidian 会连着发一串 changed —— 一次导入 50 条日志就是 50 次
+   * 事件。挨个重读重绘会把导入拖慢（读的数量一轮比一轮多）。这里合并成一次：
+   * 静默一小段时间，等这批改动静下来再重读一次。
+   */
+  private vaultRefreshTimer: number | null = null
 
   async onload() {
     const rawData: unknown = await this.loadData()
@@ -249,7 +257,7 @@ export default class FreedivingOsPlugin extends Plugin {
         // 插件自有目录里的笔记变了 → 数据可能已经过期，重新读一遍并重绘。
         // 用户在 Obsidian 里直接改了笔记（绕开插件写入）时，靠这条保持同步。
         if (!isPluginOwnedPath(file.path)) return
-        void this.refreshFromVault().then(() => this.rerenderOs())
+        this.scheduleVaultRefresh()
       }),
     )
     this.registerEvent(
@@ -328,6 +336,26 @@ export default class FreedivingOsPlugin extends Plugin {
     void this.mcp.onunload()
     this.coverController.destroy()
     this.themeController.clear()
+    if (this.vaultRefreshTimer != null) {
+      window.clearTimeout(this.vaultRefreshTimer)
+      this.vaultRefreshTimer = null
+    }
+  }
+
+  /**
+   * 合并一串索引变化：静默一小段时间，等这批改动静下来再重读一次。
+   *
+   * 插件自己写入的路径在写完之后已经重读过了 —— 这条主要服务「用户在 Obsidian 里
+   * 直接改笔记」的情况，所以延迟一点不影响体感。
+   */
+  private scheduleVaultRefresh(): void {
+    if (this.vaultRefreshTimer != null) {
+      window.clearTimeout(this.vaultRefreshTimer)
+    }
+    this.vaultRefreshTimer = window.setTimeout(() => {
+      this.vaultRefreshTimer = null
+      void this.refreshFromVault().then(() => this.rerenderOs())
+    }, 200)
   }
 
   /** Open in-app warm-paper reader for a local-shelf note. */
