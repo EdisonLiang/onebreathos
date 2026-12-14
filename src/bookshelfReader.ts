@@ -74,9 +74,9 @@ const HL_COLORS: Record<
 > = {
   red: {
     labelKey: 'bookshelf.readerHlRed',
-    stroke: '#c0392b',
+    stroke: '#7a2e16',
     strokeWidth: '2.25',
-    dot: '#c0392b',
+    dot: '#7a2e16',
   },
   sand: {
     labelKey: 'bookshelf.readerHlSand',
@@ -143,8 +143,8 @@ const PREFS_REV = 1
 
 const PAPER: Record<Exclude<PaperTheme, 'auto'>, { bg: string; fg: string }> = {
   paper: { bg: '#ffffff', fg: '#111111' },
-  soft: { bg: '#f7f4ee', fg: '#1c2420' },
-  night: { bg: '#191919', fg: '#f2eee5' },
+  soft: { bg: '#dbc7ab', fg: '#433721' },
+  night: { bg: '#2d2a28', fg: '#cad3eb' },
 }
 
 /** Formats we can open with epub.js (native or wrap-as-epub). */

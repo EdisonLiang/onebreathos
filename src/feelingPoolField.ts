@@ -157,9 +157,9 @@ export function bindFeelingPoolField(
   const palette = () => {
     const style = getComputedStyle(host)
     return {
-      ink: style.getPropertyValue('--fo-ink').trim() || '#1c2420',
-      red: style.getPropertyValue('--fo-accent').trim() || '#c0392b',
-      paper: style.getPropertyValue('--fo-paper').trim() || '#f7f4ee',
+      ink: style.getPropertyValue('--fo-ink').trim() || '#433721',
+      red: style.getPropertyValue('--fo-accent').trim() || '#7a2e16',
+      paper: style.getPropertyValue('--fo-paper').trim() || '#dbc7ab',
     }
   }
 

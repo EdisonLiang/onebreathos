@@ -1,6 +1,6 @@
 import type FreedivingOsPlugin from './main'
 import { t } from './i18n'
-import type { ThemeDesk, ThemeSkin } from './types'
+import type { ThemeDesk, ThemeMode, ThemeSkin } from './types'
 
 export const BODY_THEME_CLASS = 'fo-theme-enabled'
 export const CHROME_OFF_CLASS = 'fo-chrome-off'
@@ -26,11 +26,36 @@ const DEFAULT_DESK: ThemeDesk = 'stack'
 const DEFAULT_SKIN: ThemeSkin = 'default'
 
 /**
+ * Obsidian 当前生效的深浅色。
+ *
+ * 判据是 body 上的 `theme-dark` / `theme-light` —— 这两个 class 由 Obsidian 自己
+ * 维护：外观设为「跟随系统」时，它会跟着 macOS 切深浅色并改这两个 class。
+ * 所以读它就等于「读 Obsidian 眼里的深浅色」，比直接问操作系统更准：
+ * 用户要是把 Obsidian 钉死在浅色，一息也跟着浅色，不会出现外壳浅、面板深。
+ *
+ * Obsidian 没给标记（老版本 / 弹窗还没初始化）时，退回系统偏好。
+ */
+export function obsidianEffectiveTheme(): 'day' | 'night' {
+  // 判据用 activeDocument —— 弹窗里 activeDocument 指向弹窗自己的 document，
+  // 而 Obsidian 同样给弹窗 body 挂 theme-dark / theme-light。
+  const body = activeDocument?.body
+  if (body) {
+    if (body.classList.contains('theme-dark')) return 'night'
+    if (body.classList.contains('theme-light')) return 'day'
+  }
+  try {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day'
+  } catch {
+    return 'day'
+  }
+}
+
+/**
  * Applies appearance flags to activeDocument.body + FO leaves.
  * Mirrors desk / paperLines / motionEffects / themeSkin wiring.
  *
- * Default skin = Freediving warm paper
- *   (paper #f7f4ee · side #f3eee4 · ink #1c2420 · accent #c0392b).
+ * Default skin = Dune 日间（wood-sand）
+ *   (paper #dbc7ab · side #d9b98c · ink #433721 · accent #7a2e16).
  * Optional 羊皮纸: body class `fo-skin-parchment` only when chosen —
  * aged yellow paper, copperplate engraving, crimson serif, sunburst.
  *
@@ -40,7 +65,47 @@ const DEFAULT_SKIN: ThemeSkin = 'default'
  * Motion: fo-motion-off freezes water ripples + kills CSS transitions.
  */
 export class ThemeController {
+  /** 上一次重绘时的生效档 —— 跟随档靠它判断「是不是真的变了」。 */
+  private lastEffective: 'day' | 'night' = 'day'
+
   constructor(private plugin: FreedivingOsPlugin) {}
+
+  /** 当前生效的深浅色：手动档直接用存的值，跟随档读 Obsidian 眼里的深浅色。 */
+  effectiveTheme(): 'day' | 'night' {
+    const mode = this.plugin.data.theme
+    if (mode === 'auto') return obsidianEffectiveTheme()
+    return mode === 'night' ? 'night' : 'day'
+  }
+
+  /**
+   * 跟随档的监听。
+   *   css-change —— Obsidian 换主题 / 改 CSS 片段时响；
+   *   matchMedia —— 系统切深浅色时响（Obsidian 外观若是「跟随系统」，它自己也会跟着切）。
+   * 两条都接上，任一条先到都不漏。真的变了才重绘：css-change 在改片段时也会响，
+   * 每次都 rerender 会把 Obsidian 拖慢。
+   */
+  startAutoWatch(): void {
+    this.lastEffective = this.effectiveTheme()
+    this.plugin.registerEvent(
+      this.plugin.app.workspace.on('css-change', () => this.refreshAuto()),
+    )
+    try {
+      const mql = window.matchMedia('(prefers-color-scheme: dark)')
+      const onChange = () => this.refreshAuto()
+      mql.addEventListener('change', onChange)
+      this.plugin.register(() => mql.removeEventListener('change', onChange))
+    } catch {
+      /* 老环境没有 matchMedia —— 只靠 css-change */
+    }
+  }
+
+  private refreshAuto(): void {
+    if (this.plugin.data.theme !== 'auto') return
+    const eff = this.effectiveTheme()
+    if (eff === this.lastEffective) return
+    this.lastEffective = eff
+    this.applyAll()
+  }
 
   isEnabled(): boolean {
     return this.plugin.data.themeEnabled !== false
@@ -103,7 +168,7 @@ export class ThemeController {
     if (desk) body.setAttribute(DESK_ATTR, desk)
     else body.removeAttribute(DESK_ATTR)
 
-    if (this.plugin.data.theme === 'night') body.classList.add('fo-theme-night')
+    if (this.effectiveTheme() === 'night') body.classList.add('fo-theme-night')
     else body.classList.remove('fo-theme-night')
 
     if (this.plugin.data.themeDensity === 'compact') {
@@ -127,7 +192,7 @@ export class ThemeController {
       themeDesk: ThemeDesk
       paperLines: boolean
       motionEffects: boolean
-      theme: 'day' | 'night'
+      theme: ThemeMode
       themeDensity: 'comfortable' | 'compact'
     }>,
   ): Promise<void> {
@@ -142,7 +207,15 @@ export class ThemeController {
     if (typeof partial.motionEffects === 'boolean') {
       d.motionEffects = partial.motionEffects
     }
-    if (partial.theme === 'day' || partial.theme === 'night') d.theme = partial.theme
+    if (
+      partial.theme === 'day' ||
+      partial.theme === 'night' ||
+      partial.theme === 'auto'
+    ) {
+      d.theme = partial.theme
+      // 用户自己挑过了 —— 之后别再被「旧默认迁移」拽回 auto
+      d.themeAutoMigrated = true
+    }
     if (partial.themeDensity === 'comfortable' || partial.themeDensity === 'compact') {
       d.themeDensity = partial.themeDensity
     }

@@ -28,9 +28,9 @@ export type OrbitRing = {
  * 图例点色（styles.css 里同一组 --fo-ring-*）跟着换，两边不会走散。
  */
 export const RING_STROKE: Record<OrbitRing['tone'], string> = {
-  sea: 'var(--fo-ring-sea, #2a4a55)',
-  ink: 'var(--fo-ring-ink, #1a1a1a)',
-  accent: 'var(--fo-ring-accent, #8b2e2e)',
+  sea: 'var(--fo-ring-sea, #154371)',
+  ink: 'var(--fo-ring-ink, #433721)',
+  accent: 'var(--fo-ring-accent, #7a2e16)',
 }
 
 /** Seed logbook totals for prototype (local only). */

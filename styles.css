@@ -10,27 +10,28 @@
 }
 
 .fo-lesson-card {
-  --fo-ink: #1c2420;
-  --fo-ink-rgb: 28 36 32;
-  --fo-muted: #5c6b64;
-  --fo-muted-rgb: 92 107 100;
-  --fo-paper: #f7f4ee;
-  --fo-paper-rgb: 247 244 238;
-  --fo-line: #ddd5c4;
-  --fo-line-rgb: 221 213 196;
-  --fo-skill: #2a6f5b;
-  --fo-skill-rgb: 42 111 91;
-  --fo-skill-bg: #e5f2ec;
-  --fo-skill-bg-rgb: 229 242 236;
-  --fo-assess: #8a4b2a;
-  --fo-assess-rgb: 138 75 42;
-  --fo-assess-bg: #f6ebe3;
-  --fo-assess-bg-rgb: 246 235 227;
-  --fo-accent: #c0392b;
-  --fo-accent-rgb: 192 57 43;
+  /* 课卡是弹层（在 body 下，不在 .fo-os-root 里），所以自带一套令牌。
+     色值与 .fo-os-root 的日间档一致（Dune 日间）；夜里由
+     :is(... .fo-lesson-card.fo-theme-night) 那块整体换成 Dune 夜间。 */
+  --fo-ink: #433721;
+  --fo-ink-rgb: 67 55 33;
+  --fo-muted: #2c455f;
+  --fo-muted-rgb: 44 69 95;
+  --fo-paper: #dbc7ab;
+  --fo-paper-rgb: 219 199 171;
+  --fo-line: #b1b1b1;
+  --fo-line-rgb: 177 177 177;
+  --fo-skill: #154371;
+  --fo-skill-rgb: 21 67 113;
+  --fo-skill-bg: #d9dde6;
+  --fo-skill-bg-rgb: 217 221 230;
+  --fo-assess: #5e4a1a;
+  --fo-assess-rgb: 94 74 26;
+  --fo-assess-bg: #e8dcc4;
+  --fo-assess-bg-rgb: 232 220 196;
+  --fo-accent: #7a2e16;
+  --fo-accent-rgb: 122 46 22;
   color: var(--fo-ink);
-  /* 课卡是弹层（在 body 下，不在 .fo-os-root 里），所以自带一套令牌；
-     夜里由 :is(... .fo-lesson-card.fo-theme-night) 那块整体换成 Dracula。 */
   font-family: var(
     --fo-card-serif,
     "Iowan Old Style",
@@ -44,10 +45,10 @@
   background:
     radial-gradient(
       1200px 400px at 10% -10%,
-      var(--fo-card-hi, #fffdf8) 0%,
+      var(--fo-card-hi, #f4ecd8) 0%,
       transparent 55%
     ),
-    linear-gradient(180deg, var(--fo-card-top, #fbf8f2) 0%, var(--fo-paper) 100%);
+    linear-gradient(180deg, var(--fo-card-top, #e3d5b8) 0%, var(--fo-paper) 100%);
 }
 
 .fo-modal-head {
@@ -112,8 +113,8 @@
 }
 
 .fo-btn-danger {
-  background: var(--fo-accent, #c0392b);
-  border-color: var(--fo-accent, #c0392b);
+  background: var(--fo-accent, #7a2e16);
+  border-color: var(--fo-accent, #7a2e16);
   color: var(--fo-on-accent, #f8f5ef);
 }
 
@@ -444,8 +445,11 @@
   border-top: 1px solid var(--fo-line);
 }
 
-/* ===== Full Freediving OS · 一息 layout · warm paper palette =====
-   paper #f7f4ee · side #f3eee4 · ink #1c2420 · accent #c0392b */
+/* ===== Full Freediving OS · 一息 layout · Dune 日间色板 (wood-sand) =====
+   色值取自 Obsidian-Dune84 主题（github.com/jopp-gh/Obsidian-Dune84，GPL-2.0）。
+   只取颜色值，不复制其 CSS、不内嵌其字体文件 —— 本仓库是 MIT。
+   paper #dbc7ab (Dune-2) · side #d9b98c (Dune bg-primary)
+   ink #433721 (Dune text-normal) · accent #7a2e16 (Dune bold/italic) */
 
 .workspace-leaf-content[data-type="freediving-os-sidebar"] .view-content,
 .workspace-leaf-content[data-type="freediving-os-main"] .view-content,
@@ -456,44 +460,79 @@
 }
 
 .workspace-leaf-content[data-type="freediving-os-sidebar"] {
-  background: var(--fo-side, #f3eee4);
+  background: var(--fo-side, #d9b98c);
 }
 
 .fo-os-root {
-  /* Default Freediving warm paper */
-  --fo-ink: #1c2420;
-  --fo-ink-rgb: 28 36 32;
-  --fo-ink-62: rgb(28 36 32 / 62%);
-  --fo-ink-48: rgb(28 36 32 / 48%);
-  --fo-ink-30: rgb(28 36 32 / 30%);
-  --fo-ink-18: rgb(28 36 32 / 18%);
-  --fo-ink-12: rgb(28 36 32 / 12%);
-  --fo-ink-04: rgb(28 36 32 / 4%);
-  --fo-muted: #5c6b64;
-  --fo-muted-rgb: 92 107 100;
-  --fo-paper: #f7f4ee;
-  --fo-paper-rgb: 247 244 238;
-  --fo-side: #f3eee4;
-  --fo-side-rgb: 243 238 228;
-  --fo-line: #ddd5c4;
-  --fo-line-rgb: 221 213 196;
-  --fo-accent: #c0392b;
-  --fo-accent-rgb: 192 57 43;
-  --fo-blush: rgb(192 57 43 / 12%);
-  --fo-skill: #2a6f5b;
-  --fo-skill-rgb: 42 111 91;
-  --fo-assess: #8a4b2a;
-  --fo-assess-rgb: 138 75 42;
+  /* Dune 日间：wood-sand / rosé。
+     纸面用 Dune 自己色板里的 Dune-2（#dbc7ab），侧栏带用 bg-primary（#d9b98c）。
+     为什么不用 Dune 原版的 bg-secondary（#977759）当侧栏：它配 Dune 自己的正文色
+     （#433721）只有 2.8:1 对比度，侧栏菜单会糊成一片 —— 换 Dune-2 做纸面后
+     正文对比度回到 6.2–7.1:1，色相仍是同一片沙色。 */
+  --fo-ink: #433721;
+  --fo-ink-rgb: 67 55 33;
+  --fo-ink-62: rgb(67 55 33 / 62%);
+  --fo-ink-48: rgb(67 55 33 / 48%);
+  --fo-ink-30: rgb(67 55 33 / 30%);
+  --fo-ink-18: rgb(67 55 33 / 18%);
+  --fo-ink-12: rgb(67 55 33 / 12%);
+  --fo-ink-04: rgb(67 55 33 / 4%);
+  --fo-muted: #2c455f;
+  --fo-muted-rgb: 44 69 95;
+  --fo-paper: #dbc7ab;
+  --fo-paper-rgb: 219 199 171;
+  --fo-side: #d9b98c;
+  --fo-side-rgb: 217 185 140;
+  --fo-line: #b1b1b1;
+  --fo-line-rgb: 177 177 177;
+  --fo-accent: #7a2e16;
+  --fo-accent-rgb: 122 46 22;
+  --fo-blush: rgb(122 46 22 / 12%);
+  --fo-skill: #154371;
+  --fo-skill-rgb: 21 67 113;
+  --fo-assess: #5e4a1a;
+  --fo-assess-rgb: 94 74 26;
   /* 星球台三条轨道弧：与图例点色共用同一组令牌，night 下才不会再各画各的 */
-  --fo-ring-sea: #2a4a55;
-  --fo-ring-ink: #1a1a1a;
-  --fo-ring-accent: #8b2e2e;
-  --fo-track-accent: #2a4a55;
-  --fo-track-accent-rgb: 42 74 85;
-  --fo-hover: rgba(255, 255, 255, 0.45);
+  --fo-ring-sea: #154371;
+  --fo-ring-ink: #433721;
+  --fo-ring-accent: #7a2e16;
+  --fo-track-accent: #154371;
+  --fo-track-accent-rgb: 21 67 113;
+  --fo-hover: rgba(255, 255, 255, 0.34);
   /* 半透明白卡片（模版卡 / 预览 / 草稿）用的白色三元组：
-     夜里换成 Dracula 底色，否则 72% 白会糊成一块惨白。 */
+     Dune 的 --math-grad 也是白叠色，白卡压在沙色上是它自己的做法。 */
   --fo-glass-rgb: 255 255 255;
+  /* 表面三层：卡片 / 输入框 / 悬停。日间从 Dune 色板里抬一层出来。 */
+  --fo-surface: #eae6c3;
+  --fo-surface-hi: #f2ecda;
+  --fo-surface-2: #cdb493;
+  /* 凹进去一层纸（笔记本页、白板底） */
+  --fo-paper-2: #cdb493;
+  --fo-paper-2-rgb: 205 180 147;
+  /* 强调色上的字：沙色浅字压 Dune 的红棕底 */
+  --fo-on-accent: #fdf6ea;
+  --fo-accent-hover: #6a2712;
+  --fo-accent-hover-strong: #5d2210;
+  /* 课卡（弹层）自己的纸纹渐变 */
+  --fo-card-hi: #efe3cb;
+  --fo-card-top: #e3d5b8;
+  --fo-card-serif: var(--fo-font-serif);
+  /* 笔记本页 */
+  --fo-nb-paper: #eae6c3;
+  --fo-nb-ink: #433721;
+  --fo-nb-ink-2: #2c455f;
+  --fo-nb-muted: #2c455f;
+  --fo-nb-muted-2: #6b5637;
+  --fo-nb-accent: #7a2e16;
+  --fo-nb-danger: #8b2e1f;
+  /* 许可徽标 */
+  --fo-license-brand: #5e4a1a;
+  --fo-license-ink: #5e4a1a;
+  --fo-license-brand-err: #8b2e1f;
+  --fo-license-err: #7a2e16;
+  --fo-license-brand-warn: #5e4a1a;
+  --fo-license-warn: #5e4a1a;
+  --fo-badge-mix: #b1b1b1;
   --fo-font-sans: "Helvetica Neue", "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", sans-serif;
   --fo-font-serif: "Iowan Old Style", "Palatino Linotype", Palatino,
@@ -504,12 +543,12 @@
   background: var(--fo-paper);
 }
 
-/* ===== Dark 模式 · Dracula =====
-   色板与字体按 dracula/obsidian 主题来（github.com/dracula/obsidian，theme.css）：
-   底 #282a36 · 当前行 #44475a · 字 #f8f8f2 · 注释 #6272a4
-   青 #8be9fd · 绿 #50fa7b · 橙 #ffb86c · 粉 #ff79c6 · 紫 #bd93f9
-   红 #ff5555 · 黄 #f1fa8c
-   字体用主题自己声明的 Avenir / Avenir Next —— 不引网络字体，中文回落苹方。
+/* ===== Dark 模式 · Dune 夜间 (dusk-midnight-blacky) =====
+   色值同样取自 Obsidian-Dune84（GPL-2.0），只取颜色，不复制 CSS。
+   底 #2d2a28 · 侧栏 #3b2b36 · 字 #cad3eb · 注释/弱字 #b6b6b6
+   边框 #4b4d45 · 链接 #cfa96f · 强调 #e2a648 · 代码青 #7ccccf
+   Dune 夜间原本是三档预设（Dune-4 #201433 / Dune-5 #141733 / Dune-6 #283037），
+   这里用它的默认档（col-mod-1）—— 近黑的暖灰配蓝灰字，安静、不刺眼。
 
    两个落点一起换：FO 自己的面板（.fo-os-root）与 Obsidian 外壳（body）。
    以前 night 只换了前者，而 body.fo-theme-enabled 那段没排除 night，
@@ -522,103 +561,99 @@
   body.fo-theme-night.fo-theme-enabled,
   .fo-lesson-card.fo-theme-night
 ) {
-  --fo-ink: #f8f8f2;
-  --fo-ink-rgb: 248 248 242;
-  --fo-ink-62: rgb(248 248 242 / 62%);
-  --fo-ink-48: rgb(248 248 242 / 48%);
-  --fo-ink-30: rgb(248 248 242 / 30%);
-  --fo-ink-18: rgb(248 248 242 / 18%);
-  --fo-ink-12: rgb(248 248 242 / 12%);
-  --fo-ink-04: rgb(248 248 242 / 4%);
-  --fo-muted: #6272a4;
-  --fo-muted-rgb: 98 114 164;
-  --fo-paper: #282a36;
-  --fo-paper-rgb: 40 42 54;
-  --fo-side: #20212b;
-  --fo-side-rgb: 32 33 43;
-  --fo-line: #44475a;
-  --fo-line-rgb: 68 71 90;
-  --fo-accent: #50fa7b;
-  --fo-accent-rgb: 80 250 123;
-  --fo-blush: rgb(80 250 123 / 16%);
+  --fo-ink: #cad3eb;
+  --fo-ink-rgb: 202 211 235;
+  --fo-ink-62: rgb(202 211 235 / 62%);
+  --fo-ink-48: rgb(202 211 235 / 48%);
+  --fo-ink-30: rgb(202 211 235 / 30%);
+  --fo-ink-18: rgb(202 211 235 / 18%);
+  --fo-ink-12: rgb(202 211 235 / 12%);
+  --fo-ink-04: rgb(202 211 235 / 4%);
+  --fo-muted: #b6b6b6;
+  --fo-muted-rgb: 182 182 182;
+  --fo-paper: #2d2a28;
+  --fo-paper-rgb: 45 42 40;
+  --fo-side: #3b2b36;
+  --fo-side-rgb: 59 43 54;
+  --fo-line: #4b4d45;
+  --fo-line-rgb: 75 77 69;
+  --fo-accent: #e2a648;
+  --fo-accent-rgb: 226 166 72;
+  --fo-blush: rgb(226 166 72 / 16%);
   --fo-hover: rgba(255, 255, 255, 0.06);
-  --fo-skill: #8be9fd;
-  --fo-skill-rgb: 139 233 253;
-  --fo-skill-bg: rgb(139 233 253 / 12%);
-  --fo-skill-bg-rgb: 139 233 253;
-  --fo-assess: #ffb86c;
-  --fo-assess-rgb: 255 184 108;
-  --fo-assess-bg: rgb(255 184 108 / 12%);
-  --fo-assess-bg-rgb: 255 184 108;
+  --fo-skill: #7ccccf;
+  --fo-skill-rgb: 124 204 207;
+  --fo-skill-bg: rgb(124 204 207 / 12%);
+  --fo-skill-bg-rgb: 124 204 207;
+  --fo-assess: #cfa96f;
+  --fo-assess-rgb: 207 169 111;
+  --fo-assess-bg: rgb(207 169 111 / 12%);
+  --fo-assess-bg-rgb: 207 169 111;
   /* 星球台三条轨道弧：与图例点色共用同一组令牌，night 下才不会再各画各的 */
-  --fo-ring-sea: #8be9fd;
-  --fo-ring-ink: #bd93f9;
-  --fo-ring-accent: #ff79c6;
-  --fo-track-accent: #8be9fd;
-  --fo-track-accent-rgb: 139 233 253;
-  --fo-rl-faint: #6272a4;
-  --fo-rl-faint-rgb: 98 114 164;
-  --fo-flow-canvas-line: rgb(248 248 242 / 12%);
-  --fo-flow-canvas-ripple: rgb(248 248 242 / 18%);
-  --fo-flow-canvas-ring: rgb(139 233 253 / 22%);
+  --fo-ring-sea: #7ccccf;
+  --fo-ring-ink: #d8c07f;
+  --fo-ring-accent: #ff7029;
+  --fo-track-accent: #7ccccf;
+  --fo-track-accent-rgb: 124 204 207;
+  --fo-rl-faint: #b6b6b6;
+  --fo-rl-faint-rgb: 182 182 182;
+  --fo-flow-canvas-line: rgb(202 211 235 / 12%);
+  --fo-flow-canvas-ripple: rgb(202 211 235 / 18%);
+  --fo-flow-canvas-ring: rgb(124 204 207 / 22%);
   /* 页面表面：卡片 / 输入框 / 悬停。日间每处各用各的字面量做兜底，
-     夜里统一成 Dracula 的三层表面 —— 抬一点，但不喧宾夺主 */
-  --fo-surface: #30313f;
-  --fo-surface-hi: #3b3d4d;
-  --fo-surface-2: #20212b;
-  /* 强调色上的字：Dracula 的规矩是深字压亮底（text-on-accent） */
-  --fo-on-accent: #282a36;
-  /* 主按钮 hover：亮绿压深一档，别再沿用日间那抹暗红 */
-  --fo-accent-hover: #48e16f;
-  --fo-accent-hover-strong: #3fc95f;
+     夜里统一成 Dune 的三层表面 —— 抬一点，但不喧宾夺主 */
+  --fo-surface: #3b2b36;
+  --fo-surface-hi: #4a3a46;
+  --fo-surface-2: #232529;
+  /* 凹进去一层纸（笔记本页、白板底） */
+  --fo-paper-2: #232529;
+  --fo-paper-2-rgb: 35 37 41;
+  /* 强调色上的字：Dune 夜间强调是琥珀，深字压亮底 */
+  --fo-on-accent: #2d2a28;
+  /* 主按钮 hover：琥珀提亮一档，别再沿用日间那抹暗红 */
+  --fo-accent-hover: #f0b968;
+  --fo-accent-hover-strong: #f7c884;
   /* 课卡（弹层）自己的纸纹渐变：夜里换成抬起来的暗色，不然浅底压深字 */
-  --fo-card-hi: #343746;
-  --fo-card-top: #2f3140;
-  /* 半透明白卡片：夜里改用 Dracula 底色三元组 */
-  --fo-glass-rgb: 40 42 54;
-  /* 笔记本页：日间那套米色/暗红写死值，夜里换成 Dracula 的对色 */
-  --fo-nb-paper: #282a36;
-  --fo-nb-ink: #f8f8f2;
-  --fo-nb-ink-2: #c9cbd6;
-  --fo-nb-muted: #6272a4;
-  --fo-nb-muted-2: #8b93b8;
-  --fo-nb-accent: #50fa7b;
-  --fo-nb-danger: #ffb86c;
+  --fo-card-hi: #34302d;
+  --fo-card-top: #2f2b28;
+  /* 半透明白卡片：夜里改用 Dune 底色三元组 */
+  --fo-glass-rgb: 45 42 40;
+  /* 笔记本页 */
+  --fo-nb-paper: #2d2a28;
+  --fo-nb-ink: #cad3eb;
+  --fo-nb-ink-2: #b6b6b6;
+  --fo-nb-muted: #b6b6b6;
+  --fo-nb-muted-2: #a8adc4;
+  --fo-nb-accent: #e2a648;
+  --fo-nb-danger: #ff7029;
   /* 许可徽标：底色靠 color-mix 混出来，文字得跟着换，否则深底压深字 */
-  --fo-license-brand: #50fa7b;
-  --fo-license-ink: #50fa7b;
-  --fo-license-brand-err: #ff5555;
-  --fo-license-err: #ff79c6;
-  --fo-license-brand-warn: #f1fa8c;
-  --fo-license-warn: #f1fa8c;
-  --fo-badge-mix: #44475a;
-  /* Dracula 是通篇无衬线的界面主题，衬线位也交给 Avenir（中文回落苹方） */
-  --fo-font-sans: "Avenir", "Avenir Next", "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", sans-serif;
-  --fo-font-serif: "Avenir Next", "Avenir", "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", sans-serif;
-  --fo-card-serif: "Avenir Next", "Avenir", "PingFang SC", "Hiragino Sans GB",
-    "Microsoft YaHei", sans-serif;
+  --fo-license-brand: #cfa96f;
+  --fo-license-ink: #cfa96f;
+  --fo-license-brand-err: #ff7029;
+  --fo-license-err: #ff7029;
+  --fo-license-brand-warn: #e2a648;
+  --fo-license-warn: #e2a648;
+  --fo-badge-mix: #4b4d45;
   color-scheme: dark;
 }
 
-/* 夜里的底色：FO 根与 Obsidian 外壳铺满 Dracula 底。
+/* 夜里的底色：FO 根与 Obsidian 外壳铺满 Dune 底。
    课卡模版不在这一条里 —— 它是弹层，要保留自己的纸纹渐变。 */
 :is(.fo-os-root.fo-theme-night, body.fo-theme-night.fo-theme-enabled) {
-  background: #282a36;
+  background: #2d2a28;
 }
 
 /* 外壳专属令牌：与上面 body.fo-theme-enabled 那段一一对应。
    --fo-ink-06 / 08 只在外壳层用（悬停底色），不进 FO 面板那一组。 */
 body.fo-theme-night.fo-theme-enabled {
-  --fo-ink-06: rgb(248 248 242 / 6%);
-  --fo-ink-08: rgb(248 248 242 / 8%);
-  --fo-paper-56: rgb(40 42 54 / 56%);
-  --fo-paper-72: rgb(40 42 54 / 72%);
-  --fo-paper-88: rgb(40 42 54 / 88%);
-  --fo-panel: #282a36;
-  --fo-panel-rgb: 40 42 54;
-  --fo-glass: rgb(40 42 54 / 86%);
+  --fo-ink-06: rgb(202 211 235 / 6%);
+  --fo-ink-08: rgb(202 211 235 / 8%);
+  --fo-paper-56: rgb(45 42 40 / 56%);
+  --fo-paper-72: rgb(45 42 40 / 72%);
+  --fo-paper-88: rgb(45 42 40 / 88%);
+  --fo-panel: #3b2b36;
+  --fo-panel-rgb: 59 43 54;
+  --fo-glass: rgb(45 42 40 / 86%);
 }
 
 .fo-native-sidebar,
@@ -642,7 +677,7 @@ body.fo-theme-night.fo-theme-enabled {
   box-sizing: border-box;
   padding: 8px 0 0;
   border-right: 1px solid var(--fo-ink-18);
-  box-shadow: 6px 0 18px rgb(28 36 32 / 6%);
+  box-shadow: 6px 0 18px rgb(67 55 33 / 6%);
 }
 
 .fo-side-strip {
@@ -981,11 +1016,11 @@ button.fo-room-btn,
 }
 
 .fo-room-btn:hover {
-  background: rgb(var(--fo-ink-rgb, 28 36 32) / 5%);
+  background: rgb(var(--fo-ink-rgb, 67 55 33) / 5%);
 }
 
 .fo-room-btn.is-active {
-  background: rgb(var(--fo-ink-rgb, 28 36 32) / 8%);
+  background: rgb(var(--fo-ink-rgb, 67 55 33) / 8%);
   color: var(--fo-ink);
 }
 
@@ -1169,7 +1204,7 @@ button.fo-room-btn,
 }
 
 .fo-tree-item:hover {
-  background: rgb(var(--fo-muted-rgb, 92 107 100) / 0.07);
+  background: rgb(var(--fo-muted-rgb, 44 69 95) / 0.07);
   background: color-mix(in srgb, var(--fo-muted) 7%, transparent);
 }
 
@@ -1260,7 +1295,7 @@ button.fo-room-btn,
   gap: 1.25rem 1.75rem;
   min-height: 4.6rem;
   padding: 0.15rem 0 1.1rem;
-  border-bottom: 1.5px solid var(--fo-ink, #1c2420);
+  border-bottom: 1.5px solid var(--fo-ink, #433721);
   isolation: isolate;
 }
 
@@ -1300,7 +1335,7 @@ button.fo-room-btn,
   min-width: 0;
   max-width: 28rem;
   padding-left: 1.25rem;
-  border-left: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.28);
+  border-left: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.28);
   border-left: 1px solid color-mix(in srgb, var(--fo-ink) 28%, transparent);
 }
 
@@ -1370,9 +1405,9 @@ button.fo-room-btn,
   display: flex;
   flex-wrap: wrap;
   gap: 0;
-  border: 1px solid var(--fo-ink-18, rgb(28 36 32 / 18%));
+  border: 1px solid var(--fo-ink-18, rgb(67 55 33 / 18%));
   background: var(--fo-paper);
-  box-shadow: 3px 3px 0 var(--fo-ink-12, rgb(28 36 32 / 12%));
+  box-shadow: 3px 3px 0 var(--fo-ink-12, rgb(67 55 33 / 12%));
 }
 
 .fo-page-tool {
@@ -1383,7 +1418,7 @@ button.fo-room-btn,
   min-height: 2.75rem;
   padding: 0.55rem 1rem;
   border: 0;
-  border-right: 1px solid var(--fo-ink-18, rgb(28 36 32 / 18%));
+  border-right: 1px solid var(--fo-ink-18, rgb(67 55 33 / 18%));
   border-radius: 0;
   background: transparent;
   color: var(--fo-ink);
@@ -1397,7 +1432,7 @@ button.fo-room-btn,
 }
 
 .fo-page-tool:hover {
-  background: var(--fo-blush, rgb(192 57 43 / 10%));
+  background: var(--fo-blush, rgb(122 46 22 / 10%));
 }
 
 .fo-page-tool-icon {
@@ -1425,7 +1460,7 @@ button.fo-room-btn,
   gap: 0.85rem;
   margin-bottom: 0.95rem;
   padding-bottom: 0.65rem;
-  border-bottom: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.14);
+  border-bottom: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.14);
   border-bottom: 1px solid color-mix(in srgb, var(--fo-ink) 14%, transparent);
 }
 
@@ -1589,8 +1624,8 @@ button.fo-room-btn,
 
 .fo-os-root.fo-native-main {
   position: relative;
-  --fo-flow-canvas-line: rgb(28 36 32 / 12%);
-  --fo-flow-canvas-ripple: rgb(28 36 32 / 18%);
+  --fo-flow-canvas-line: rgb(67 55 33 / 12%);
+  --fo-flow-canvas-ripple: rgb(67 55 33 / 18%);
   --fo-flow-canvas-ring: rgb(47 110 130 / 22%);
 }
 
@@ -1656,8 +1691,8 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-os-root .fo-btn-primary {
   background: var(--fo-accent);
   border-color: var(--fo-accent);
-  /* 强调色上的字：夜里 accent 是 Dracula 的亮绿，得压深字才看得清 */
-  color: var(--fo-on-accent, #f7f4ee);
+  /* 强调色上的字：夜里 accent 是 Dune 的琥珀，深字压亮底才看得清 */
+  color: var(--fo-on-accent, #dbc7ab);
 }
 
 .fo-os-root .fo-btn-primary:hover:not(:disabled) {
@@ -1981,7 +2016,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   pointer-events: none;
   /* Anchor at ring center; sit above by default */
   transform: translate(-50%, calc(-100% - 10px));
-  box-shadow: 2px 2px 0 var(--fo-ink-12, rgba(28, 36, 32, 0.12));
+  box-shadow: 2px 2px 0 var(--fo-ink-12, rgba(67, 55, 33, 0.12));
 }
 .fo-pool-field-tip.is-on {
   opacity: 1;
@@ -1999,7 +2034,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   display: flex;
   gap: 0.75rem;
   padding: 0.15rem 0.4rem;
-  background: rgb(var(--fo-paper-rgb, 247 244 238) / 0.88);
+  background: rgb(var(--fo-paper-rgb, 219 199 171) / 0.88);
   background: color-mix(in srgb, var(--fo-paper) 88%, transparent);
   color: var(--fo-muted);
   font: 500 0.68rem/1.3 var(--fo-font-mono, ui-monospace, monospace);
@@ -2195,7 +2230,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   font: 650 0.62rem/1 var(--fo-font-sans);
   letter-spacing: 0.04em;
   color: var(--fo-accent);
-  border: 1px solid rgb(var(--fo-accent-rgb, 192 57 43) / 0.45);
+  border: 1px solid rgb(var(--fo-accent-rgb, 122 46 22) / 0.45);
   border: 1px solid color-mix(in srgb, var(--fo-accent) 45%, transparent);
   padding: 0.18rem 0.35rem;
   background: var(--fo-paper);
@@ -2268,15 +2303,15 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-reader-host {
   height: 100%;
   overflow: hidden;
-  background: var(--fo-paper, #f7f4ee);
-  color: var(--fo-ink, #1c2420);
+  background: var(--fo-paper, #dbc7ab);
+  color: var(--fo-ink, #433721);
 }
 .fo-reader {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--fo-paper, #f7f4ee);
+  background: var(--fo-paper, #dbc7ab);
 }
 .fo-reader-masthead {
   display: grid;
@@ -2482,12 +2517,12 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   min-width: 11.5rem;
   max-width: min(16rem, 92%);
   padding: 0.35rem 0;
-  border: 1px solid var(--fo-ink, #1c2420);
+  border: 1px solid var(--fo-ink, #433721);
   border-radius: 6px;
-  background: var(--fo-paper, #f7f4ee);
-  background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 94%, #fff);
-  box-shadow: 4px 4px 0 var(--fo-ink-12, rgb(28 36 32 / 12%));
-  color: var(--fo-ink, #1c2420);
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 94%, #fff);
+  box-shadow: 4px 4px 0 var(--fo-ink-12, rgb(67 55 33 / 12%));
+  color: var(--fo-ink, #433721);
 }
 .fo-reader-selmenu.is-hidden {
   display: none;
@@ -2531,9 +2566,9 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 }
 .fo-reader-selmenu-item:hover,
 .fo-reader-selmenu-item:focus-visible {
-  background: rgb(var(--fo-accent-rgb, 192 57 43) / 0.1);
-  background: color-mix(in srgb, var(--fo-accent, #c0392b) 10%, transparent);
-  color: var(--fo-ink, #1c2420);
+  background: rgb(var(--fo-accent-rgb, 122 46 22) / 0.1);
+  background: color-mix(in srgb, var(--fo-accent, #7a2e16) 10%, transparent);
+  color: var(--fo-ink, #433721);
 }
 .fo-reader-color-dot {
   display: inline-block;
@@ -2541,7 +2576,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   height: 0.72rem;
   border-radius: 50%;
   flex: 0 0 auto;
-  box-shadow: inset 0 0 0 1px rgb(28 36 32 / 18%);
+  box-shadow: inset 0 0 0 1px rgb(67 55 33 / 18%);
 }
 /* 添加笔记 dialog — 一息 layout, FO warm paper */
 .fo-reader-note-dialog {
@@ -2549,14 +2584,14 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 32px);
   padding: 0;
-  border: 1px solid var(--fo-ink, #1c2420);
+  border: 1px solid var(--fo-ink, #433721);
   border-radius: 3px;
-  background: var(--fo-paper, #f7f4ee);
-  color: var(--fo-ink, #1c2420);
-  box-shadow: 6px 6px 0 rgb(28 36 32 / 22%);
+  background: var(--fo-paper, #dbc7ab);
+  color: var(--fo-ink, #433721);
+  box-shadow: 6px 6px 0 rgb(67 55 33 / 22%);
 }
 .fo-reader-note-dialog::backdrop {
-  background: rgb(28 36 32 / 45%);
+  background: rgb(67 55 33 / 45%);
   backdrop-filter: blur(2px);
 }
 .fo-reader-note-form {
@@ -2569,7 +2604,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   justify-content: space-between;
   gap: 12px;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--fo-ink-18, rgb(28 36 32 / 18%));
+  border-bottom: 1px solid var(--fo-ink-18, rgb(67 55 33 / 18%));
 }
 .fo-reader-note-head h2 {
   margin: 0;
@@ -2581,17 +2616,17 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   font-size: 1.4rem;
   line-height: 1;
   cursor: pointer;
-  color: var(--fo-ink, #1c2420);
+  color: var(--fo-ink, #433721);
   min-width: 2rem;
   min-height: 2rem;
 }
 .fo-reader-note-excerpt {
   margin: 0;
   padding: 16px 20px;
-  background: var(--fo-paper, #f7f4ee);
-  background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 88%, #fff);
-  border-bottom: 1px solid var(--fo-ink-12, rgb(28 36 32 / 12%));
-  border-left: 3px solid var(--fo-accent, #c0392b);
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 88%, #fff);
+  border-bottom: 1px solid var(--fo-ink-12, rgb(67 55 33 / 12%));
+  border-left: 3px solid var(--fo-accent, #7a2e16);
   font: 400 0.95rem/1.7 var(--fo-font-serif, var(--fo-font-sans));
   max-height: 8.5rem;
   overflow: auto;
@@ -2604,7 +2639,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   margin: 0;
   padding: 14px 20px;
   border: 0;
-  border-bottom: 1px solid var(--fo-ink-12, rgb(28 36 32 / 12%));
+  border-bottom: 1px solid var(--fo-ink-12, rgb(67 55 33 / 12%));
 }
 .fo-reader-note-colors legend {
   padding: 0 0 8px;
@@ -2618,7 +2653,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   gap: 0.4rem;
   min-height: 2.6rem;
   padding: 0.4rem 0.5rem;
-  border: 1px solid var(--fo-ink-18, rgb(28 36 32 / 18%));
+  border: 1px solid var(--fo-ink-18, rgb(67 55 33 / 18%));
   cursor: pointer;
   font: 600 0.72rem/1.2 var(--fo-font-sans);
 }
@@ -2629,8 +2664,8 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 }
 /* 选中态由 TS 打 is-picked（不用 :has） */
 .fo-reader-note-color.is-picked {
-  border-color: var(--fo-accent, #c0392b);
-  box-shadow: inset 0 -3px 0 var(--fo-accent, #c0392b);
+  border-color: var(--fo-accent, #7a2e16);
+  box-shadow: inset 0 -3px 0 var(--fo-accent, #7a2e16);
 }
 .fo-reader-note-field {
   display: grid;
@@ -2644,15 +2679,15 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   min-height: 8.25rem;
   resize: vertical;
   padding: 0.75rem 0.85rem;
-  border: 1px solid var(--fo-ink-18, rgb(28 36 32 / 18%));
+  border: 1px solid var(--fo-ink-18, rgb(67 55 33 / 18%));
   border-radius: 2px;
-  background: var(--fo-paper, #f7f4ee);
-  background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 70%, #fff);
-  color: var(--fo-ink, #1c2420);
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 70%, #fff);
+  color: var(--fo-ink, #433721);
   font: 400 0.9rem/1.65 var(--fo-font-sans);
 }
 .fo-reader-note-field textarea:focus-visible {
-  outline: 2px solid var(--fo-accent, #c0392b);
+  outline: 2px solid var(--fo-accent, #7a2e16);
   outline-offset: 1px;
 }
 .fo-reader-note-foot {
@@ -2660,16 +2695,16 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   align-items: center;
   gap: 0.5rem;
   padding: 12px 16px;
-  border-top: 1px solid var(--fo-ink-12, rgb(28 36 32 / 12%));
-  background: var(--fo-paper, #f7f4ee);
-  background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 85%, #ebe4d6);
+  border-top: 1px solid var(--fo-ink-12, rgb(67 55 33 / 12%));
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 85%, #cdb493);
 }
 .fo-reader-note-spacer {
   flex: 1;
 }
 .fo-reader-note-delete {
-  color: var(--fo-accent, #c0392b);
-  border-color: var(--fo-accent, #c0392b);
+  color: var(--fo-accent, #7a2e16);
+  border-color: var(--fo-accent, #7a2e16);
 }
 .fo-reader-note-delete.is-hidden,
 .fo-reader-note-delete[hidden] {
@@ -2684,14 +2719,14 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 32px);
   padding: 0;
-  border: 1px solid var(--fo-ink, #1c2420);
+  border: 1px solid var(--fo-ink, #433721);
   border-radius: 3px;
-  background: var(--fo-paper, #f7f4ee);
-  color: var(--fo-ink, #1c2420);
-  box-shadow: 6px 6px 0 rgb(28 36 32 / 22%);
+  background: var(--fo-paper, #dbc7ab);
+  color: var(--fo-ink, #433721);
+  box-shadow: 6px 6px 0 rgb(67 55 33 / 22%);
 }
 .fo-reader-insp-dialog::backdrop {
-  background: rgb(28 36 32 / 45%);
+  background: rgb(67 55 33 / 45%);
   backdrop-filter: blur(2px);
 }
 .fo-reader-insp-form {
@@ -2717,18 +2752,18 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 }
 .fo-reader-insp-field label {
   font: 650 0.72rem/1.2 var(--fo-font-sans);
-  color: var(--fo-ink, #1c2420);
+  color: var(--fo-ink, #433721);
 }
 .fo-reader-insp-field input,
 .fo-reader-insp-field textarea,
 .fo-reader-insp-field select {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--fo-ink, #1c2420);
+  border: 1px solid var(--fo-ink, #433721);
   border-radius: 2px;
-  background: var(--fo-paper, #f7f4ee);
-  background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 70%, #fff);
-  color: var(--fo-ink, #1c2420);
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 70%, #fff);
+  color: var(--fo-ink, #433721);
   font: 400 0.9rem/1.5 var(--fo-font-sans);
   padding: 0.55rem 0.65rem;
   min-height: 2.4rem;
@@ -2741,9 +2776,9 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-reader-insp-field input:focus-visible,
 .fo-reader-insp-field textarea:focus-visible,
 .fo-reader-insp-field select:focus-visible {
-  outline: 2px solid var(--fo-accent, #c0392b);
+  outline: 2px solid var(--fo-accent, #7a2e16);
   outline-offset: 1px;
-  border-color: var(--fo-accent, #c0392b);
+  border-color: var(--fo-accent, #7a2e16);
 }
 .fo-reader-insp-row {
   display: grid;
@@ -2757,7 +2792,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   gap: 0.5rem;
   margin-top: 0.75rem;
   padding: 14px 22px 18px;
-  border-top: 1px solid var(--fo-ink, #1c2420);
+  border-top: 1px solid var(--fo-ink, #433721);
 }
 .fo-reader-insp-save {
   min-height: 2.6rem;
@@ -2769,20 +2804,20 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 }
 .fo-reader[data-fo-paper='night'] .fo-reader-insp-dialog {
   background: #191919;
-  color: #f2eee5;
-  border-color: #dcdcdc;
+  color: #cad3eb;
+  border-color: #4b4d45;
 }
 .fo-reader[data-fo-paper='night'] .fo-reader-insp-field input,
 .fo-reader[data-fo-paper='night'] .fo-reader-insp-field textarea,
 .fo-reader[data-fo-paper='night'] .fo-reader-insp-field select {
   background: #191919;
-  color: #f2eee5;
+  color: #cad3eb;
   border-color: #888;
 }
 .fo-reader[data-fo-paper='night'] .fo-reader-note-dialog {
   background: #191919;
-  color: #f2eee5;
-  border-color: #dcdcdc;
+  color: #cad3eb;
+  border-color: #4b4d45;
 }
 .fo-reader[data-fo-paper='night'] .fo-reader-note-excerpt,
 .fo-reader[data-fo-paper='night'] .fo-reader-note-foot {
@@ -2790,7 +2825,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 }
 .fo-reader[data-fo-paper='night'] .fo-reader-note-field textarea {
   background: #191919;
-  color: #f2eee5;
+  color: #cad3eb;
   border-color: #525252;
 }
 .fo-reader-ul-tip {
@@ -2801,12 +2836,12 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   max-width: min(20rem, 72%);
   min-width: 10rem;
   padding: 0.55rem 0.7rem 0.6rem;
-  border: 1px solid var(--fo-ink-18, rgb(28 36 32 / 18%));
+  border: 1px solid var(--fo-ink-18, rgb(67 55 33 / 18%));
   border-radius: 6px;
-  background: var(--fo-paper, #f7f4ee);
-  background: color-mix(in srgb, var(--fo-paper, #f7f4ee) 92%, #fff);
-  box-shadow: 4px 4px 0 var(--fo-ink-12, rgb(28 36 32 / 12%));
-  color: var(--fo-ink, #1c2420);
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 92%, #fff);
+  box-shadow: 4px 4px 0 var(--fo-ink-12, rgb(67 55 33 / 12%));
+  color: var(--fo-ink, #433721);
   font: 400 0.82rem/1.45 var(--fo-font-sans, system-ui, sans-serif);
   pointer-events: auto;
 }
@@ -2816,13 +2851,13 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-reader-ul-tip-block + .fo-reader-ul-tip-block {
   margin-top: 0.45rem;
   padding-top: 0.45rem;
-  border-top: 1px solid var(--fo-ink-12, rgb(28 36 32 / 12%));
+  border-top: 1px solid var(--fo-ink-12, rgb(67 55 33 / 12%));
 }
 .fo-reader-ul-tip-label {
   font: 650 0.65rem/1.2 var(--fo-font-sans, system-ui, sans-serif);
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--fo-accent, #c0392b);
+  color: var(--fo-accent, #7a2e16);
   margin-bottom: 0.2rem;
 }
 .fo-reader-ul-tip-body {
@@ -2914,7 +2949,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   cursor: pointer;
 }
 .fo-reader-toc-item:hover {
-  background: rgb(var(--fo-accent-rgb, 192 57 43) / 0.1);
+  background: rgb(var(--fo-accent-rgb, 122 46 22) / 0.1);
   background: color-mix(in srgb, var(--fo-accent) 10%, transparent);
 }
 .fo-reader-stage {
@@ -2947,7 +2982,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   height: 100%;
   min-height: 420px;
   flex: 1 1 auto;
-  background: var(--fo-paper, #f7f4ee);
+  background: var(--fo-paper, #dbc7ab);
   position: relative;
 }
 .fo-reader-epub .epub-container {
@@ -2978,7 +3013,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 }
 .fo-reader-epub .epub-view > svg g.fo-ul--red line,
 .fo-reader-epub .epub-view > svg g.fo-hl--red line {
-  stroke: #c0392b;
+  stroke: #7a2e16;
   stroke-width: 2.25px;
   stroke-opacity: 1;
 }
@@ -3136,8 +3171,8 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   margin: 0.35rem 0 0.85rem;
   padding: 0.55rem 0.7rem;
   border-left: 3px solid var(--fo-accent);
-  background: rgb(var(--fo-paper-2-rgb, 239 232 218) / 0.7);
-  background: color-mix(in srgb, var(--fo-paper-2, #efe8da) 70%, transparent);
+  background: rgb(var(--fo-paper-2-rgb, 234 230 195) / 0.7);
+  background: color-mix(in srgb, var(--fo-paper-2, #eae6c3) 70%, transparent);
 }
 .fo-hatch-error {
   color: var(--fo-accent);
@@ -3241,25 +3276,25 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   gap: 10px;
   margin: 0 0 16px;
   padding: 12px 14px;
-  border: 1px solid var(--fo-ink-18, #ddd5c4);
-  background: var(--fo-paper, #f7f4ee);
-  color: var(--fo-ink, #1c2420);
+  border: 1px solid var(--fo-ink-18, #b1b1b1);
+  background: var(--fo-paper, #dbc7ab);
+  color: var(--fo-ink, #433721);
   font: 500 13px/1.4 "PingFang SC", "Helvetica Neue", sans-serif;
 }
 
 .fo-update-banner.is-available {
-  border-color: var(--fo-accent, #c0392b);
-  background: rgb(192 57 43 / 8%);
-  box-shadow: inset 3px 0 0 var(--fo-accent, #c0392b);
+  border-color: var(--fo-accent, #7a2e16);
+  background: rgb(122 46 22 / 8%);
+  box-shadow: inset 3px 0 0 var(--fo-accent, #7a2e16);
 }
 
 .fo-update-banner__tag {
   display: inline-flex;
   align-items: center;
   padding: 3px 8px;
-  border: 1px solid var(--fo-accent, #c0392b);
-  background: var(--fo-accent, #c0392b);
-  color: var(--fo-on-accent, #f7f4ee);
+  border: 1px solid var(--fo-accent, #7a2e16);
+  background: var(--fo-accent, #7a2e16);
+  color: var(--fo-on-accent, #dbc7ab);
   font: 700 11px/1 "PingFang SC", sans-serif;
   letter-spacing: 0.04em;
 }
@@ -3275,10 +3310,10 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   max-height: 220px;
   overflow: auto;
   white-space: pre-wrap;
-  border: 1px solid var(--fo-ink-18, #ddd5c4);
-  background: var(--fo-side, #f3eee4);
+  border: 1px solid var(--fo-ink-18, #b1b1b1);
+  background: var(--fo-side, #d9b98c);
   font: 12px/1.6 "SFMono-Regular", Consolas, monospace;
-  color: var(--fo-ink, #1c2420);
+  color: var(--fo-ink, #433721);
 }
 
 .fo-update-notice__go {
@@ -3318,7 +3353,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 .fo-plugin-settings-panel button.fo-settings-page-tab[aria-selected="true"],
 .fo-settings-page-tab[aria-selected="true"] {
   color: var(--text-normal, var(--fo-ink));
-  box-shadow: inset 0 -2px 0 #c0392b;
+  box-shadow: inset 0 -2px 0 #7a2e16;
 }
 
 .fo-settings-modal {
@@ -3357,7 +3392,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 
 .modal.mod-settings .vertical-tab-header-group.fo-settings-nav-group .vertical-tab-header-group-title,
 .modal.mod-settings .vertical-tab-header-group-title[data-fo-settings-group="1"] {
-  color: var(--text-muted, rgb(28 36 32 / 48%));
+  color: var(--text-muted, rgb(67 55 33 / 48%));
   font: 700 10px/1.4 "PingFang SC", "Microsoft YaHei", monospace;
   letter-spacing: 0.12em;
   text-transform: none;
@@ -3369,32 +3404,32 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   margin: 1px 8px;
   border: 1px solid transparent;
   border-radius: 0;
-  color: var(--text-muted, rgb(28 36 32 / 62%));
+  color: var(--text-muted, rgb(67 55 33 / 62%));
   background: transparent;
 }
 
 .modal.mod-settings .vertical-tab-nav-item.fo-settings-nav-item.is-active,
 .modal.mod-settings .vertical-tab-nav-item[data-fo-settings-nav="1"].is-active {
-  color: #f7f4ee;
+  color: #dbc7ab;
   font-weight: 700;
-  background: #1c2420;
-  border-color: #1c2420;
-  box-shadow: inset 3px 0 0 #c0392b;
+  background: #433721;
+  border-color: #433721;
+  box-shadow: inset 3px 0 0 #7a2e16;
 }
 
 .modal.mod-settings .vertical-tab-nav-item.fo-settings-nav-item.is-active .vertical-tab-nav-item-title,
 .modal.mod-settings .vertical-tab-nav-item[data-fo-settings-nav="1"].is-active .vertical-tab-nav-item-title {
-  color: #f7f4ee;
+  color: #dbc7ab;
 }
 
 /* ===== Appearance · 一息 themeController flags ===== */
 
 body.fo-theme-enabled:not(.fo-chrome-off) .workspace-leaf-content[data-type="freediving-os-sidebar"] {
-  background: var(--fo-side, #f3eee4);
+  background: var(--fo-side, #d9b98c);
 }
 
 body.fo-theme-enabled:not(.fo-chrome-off) .workspace-leaf-content[data-type="freediving-os-main"] {
-  background: var(--fo-paper, #f7f4ee);
+  background: var(--fo-paper, #dbc7ab);
 }
 
 body.fo-theme-enabled.fo-chrome-off .workspace-leaf-content[data-type="freediving-os-sidebar"],
@@ -3420,14 +3455,14 @@ body.fo-motion-off .fo-side-tab {
 }
 
 /* ===== O148 桌面样式 — 一息 叠纸 / 浮岛 / 中缝 =====
-   Geometry/shadows match 一息; border uses FO ink #1c2420 (not pure #000).
+   Geometry/shadows match 一息; border uses FO ink #433721 (not pure #000).
    No :where() — must beat warm app-chrome !important rules. */
 
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace {
-  background-color: #e7e3dc;
+  background-color: #d9b98c;
   background-image: radial-gradient(
     circle,
-    rgba(28, 36, 32, 0.14) 1px,
+    rgba(67, 55, 33, 0.14) 1px,
     transparent 1.4px
   );
   background-size: 22px 22px;
@@ -3438,8 +3473,8 @@ body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace {
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-ribbon.mod-left,
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-ribbon {
   background: transparent;
-  border-left: 1px solid #1c2420;
-  border-right: 1px solid #1c2420;
+  border-left: 1px solid #433721;
+  border-right: 1px solid #433721;
   border-top: none;
   border-bottom: none;
   box-shadow: none;
@@ -3453,7 +3488,7 @@ body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-leaf-resize-h
 }
 
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-leaf-resize-handle:hover {
-  background: rgb(var(--fo-ink-rgb, 28 36 32) / 0.2);
+  background: rgb(var(--fo-ink-rgb, 67 55 33) / 0.2);
 }
 
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .status-bar {
@@ -3470,9 +3505,9 @@ body.fo-theme-enabled[data-fo-desk="stack"]:not(.fo-chrome-off)
   height: calc(100% - 28px);
   position: relative;
   z-index: 5;
-  border: 1px solid #1c2420;
+  border: 1px solid #433721;
   border-radius: 3px;
-  background: var(--background-primary, var(--fo-paper, #f7f4ee));
+  background: var(--background-primary, var(--fo-paper, #dbc7ab));
   overflow: hidden;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -3485,9 +3520,9 @@ body.fo-theme-enabled[data-fo-desk="island"]:not(.fo-chrome-off)
   .workspace-split.mod-horizontal.mod-left-split {
   margin: 14px;
   height: calc(100% - 28px);
-  border: 1px solid #1c2420;
+  border: 1px solid #433721;
   border-radius: 3px;
-  background: var(--background-primary, var(--fo-paper, #f7f4ee));
+  background: var(--background-primary, var(--fo-paper, #dbc7ab));
   overflow: hidden;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -3509,9 +3544,9 @@ body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off)
   .workspace-split.mod-horizontal.mod-left-split {
   margin: 0 16px 0 0;
   border: none;
-  border-right: 1px solid #1c2420;
+  border-right: 1px solid #433721;
   border-radius: 0;
-  background: var(--background-primary, var(--fo-paper, #f7f4ee));
+  background: var(--background-primary, var(--fo-paper, #dbc7ab));
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -3520,29 +3555,29 @@ body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off)
 body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off) .workspace-split.mod-root,
 body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off)
   .workspace-split.mod-vertical.mod-root {
-  border-left: 1px solid #1c2420;
+  border-left: 1px solid #433721;
 }
 
 body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off) .workspace-ribbon {
-  background: var(--background-primary, var(--fo-paper, #f7f4ee));
+  background: var(--background-primary, var(--fo-paper, #dbc7ab));
 }
 
-/* FO night desk (一息 theme-dark desk) —— 桌面底色走 Dracula：
-   secondary #20212b，点阵用 current line #44475a */
+/* FO night desk (一息 theme-dark desk) —— 桌面底色走 Dune 夜间：
+   secondary #3b2b36，点阵用 current line #4b4d45 */
 body.fo-theme-night.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace {
-  background-color: #20212b;
-  background-image: radial-gradient(circle, rgba(68, 71, 90, 0.55) 1px, transparent 1.4px);
+  background-color: #3b2b36;
+  background-image: radial-gradient(circle, rgba(75, 77, 69, 0.55) 1px, transparent 1.4px);
   background-size: 22px 22px;
 }
 
 body.fo-theme-night.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off)
   :is(.app-container, .horizontal-main-container) {
-  background-color: #20212b;
+  background-color: #3b2b36;
 }
 
 body.fo-theme-night.fo-theme-enabled[data-fo-desk="stack"]:not(.fo-chrome-off)
   .workspace-split.mod-left-split {
-  border-color: rgba(68, 71, 90, 0.9);
+  border-color: rgba(75, 77, 69, 0.9);
   box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.7);
 }
 
@@ -3592,11 +3627,11 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)) .nav-buttons-container {
   flex-direction: column;
   justify-content: flex-end;
   gap: 8px;
-  color: #f7f4ee;
+  color: #dbc7ab;
   background:
-    linear-gradient(180deg, rgb(28 36 32 / 18%) 0%, rgb(28 36 32 / 62%) 100%),
+    linear-gradient(180deg, rgb(67 55 33 / 18%) 0%, rgb(67 55 33 / 62%) 100%),
     var(--fo-cover-image) var(--fo-cover-position, center) / cover no-repeat;
-  border: 1px solid #1c2420;
+  border: 1px solid #433721;
   box-shadow: 4px 4px 0 rgb(40 36 28 / 12%);
 }
 
@@ -3639,42 +3674,56 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)) .nav-buttons-container {
   display: none;
 }
 
-/* ===== 一息全局主题 → entire Obsidian chrome (warm paper) =====
-   Gated by body.fo-theme-enabled:not(.fo-chrome-off). FO pages keep paper when chrome-off. */
+/* ===== 一息全局主题 → entire Obsidian chrome (Dune) =====
+   Gated by body.fo-theme-enabled:not(.fo-chrome-off). FO pages keep paper when chrome-off.
+   色值取自 Obsidian-Dune84（GPL-2.0）—— 只取颜色，不复制其 CSS。 */
 
 body.fo-theme-enabled {
   /* 这里必须是直接赋值，不能写 var(--fo-paper, …)：自定义属性自引用会触发
      CSS 变量循环，该属性会算成 guaranteed-invalid，于是下面所有
      var(--fo-paper) / var(--fo-side)（--background-primary、--modal-background …）
      一起失效，深色下外壳背景直接透明。night 的值由上面 :is() 那块覆盖。 */
-  --fo-paper: #f7f4ee;
-  --fo-paper-rgb: 247 244 238;
-  --fo-side: #f3eee4;
-  --fo-side-rgb: 243 238 228;
-  --fo-ink: #1c2420;
-  --fo-ink-rgb: 28 36 32;
-  --fo-ink-04: rgb(28 36 32 / 4%);
-  --fo-ink-06: rgb(28 36 32 / 6%);
-  --fo-ink-08: rgb(28 36 32 / 8%);
-  --fo-ink-12: rgb(28 36 32 / 12%);
-  --fo-ink-18: rgb(28 36 32 / 18%);
-  --fo-ink-30: rgb(28 36 32 / 30%);
-  --fo-ink-48: rgb(28 36 32 / 48%);
-  --fo-ink-62: rgb(28 36 32 / 62%);
-  --fo-accent: #c0392b;
-  --fo-accent-rgb: 192 57 43;
-  --fo-paper-56: rgb(247 244 238 / 56%);
-  --fo-paper-72: rgb(247 244 238 / 72%);
-  --fo-paper-88: rgb(247 244 238 / 88%);
-  --fo-panel: #efe8da;
-  --fo-panel-rgb: 239 232 218;
-  --fo-glass: rgb(247 244 238 / 86%);
+  --fo-paper: #dbc7ab;
+  --fo-paper-rgb: 219 199 171;
+  --fo-side: #d9b98c;
+  --fo-side-rgb: 217 185 140;
+  --fo-ink: #433721;
+  --fo-ink-rgb: 67 55 33;
+  --fo-ink-04: rgb(67 55 33 / 4%);
+  --fo-ink-06: rgb(67 55 33 / 6%);
+  --fo-ink-08: rgb(67 55 33 / 8%);
+  --fo-ink-12: rgb(67 55 33 / 12%);
+  --fo-ink-18: rgb(67 55 33 / 18%);
+  --fo-ink-30: rgb(67 55 33 / 30%);
+  --fo-ink-48: rgb(67 55 33 / 48%);
+  --fo-ink-62: rgb(67 55 33 / 62%);
+  /* 弱字 / 技术色 / 考核色：外壳层直接引用它们（Dune 的 --text-muted 是不透明色，
+     不是半透明墨色），所以 body 上必须真的有定义，否则 var() 算成空串。 */
+  --fo-muted: #2c455f;
+  --fo-muted-rgb: 44 69 95;
+  --fo-skill: #154371;
+  --fo-skill-rgb: 21 67 113;
+  --fo-assess: #5e4a1a;
+  --fo-assess-rgb: 94 74 26;
+  --fo-accent: #7a2e16;
+  --fo-accent-rgb: 122 46 22;
+  --fo-paper-56: rgb(219 199 171 / 56%);
+  --fo-paper-72: rgb(219 199 171 / 72%);
+  --fo-paper-88: rgb(219 199 171 / 88%);
+  --fo-panel: #eae6c3;
+  --fo-panel-rgb: 234 230 195;
+  --fo-paper-2: #cdb493;
+  --fo-paper-2-rgb: 205 180 147;
+  --fo-glass: rgb(219 199 171 / 86%);
   --fo-glass-rgb: 255 255 255;
+  /* Dune 的链接色（正文里的链接） */
+  --fo-link: #5e4a1a;
+  --fo-link-rgb: 94 74 26;
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) {
   --background-primary: var(--fo-paper);
-  --background-primary-alt: #faf6ee;
+  --background-primary-alt: #eae6c3;
   --background-secondary: var(--fo-side);
   --background-secondary-alt: var(--fo-panel);
   --background-modifier-border: var(--fo-ink-18);
@@ -3682,25 +3731,30 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)) {
   --background-modifier-hover: var(--fo-ink-06);
   --background-modifier-active-hover: var(--fo-ink-08);
   --background-modifier-form-field: var(--fo-paper);
-  --background-modifier-form-field-highlighted: #fffdf8;
+  --background-modifier-form-field-highlighted: #f4ecd8;
   --interactive-normal: var(--fo-paper);
-  --interactive-hover: #fffdf8;
-  --interactive-accent: var(--fo-accent);
-  --interactive-accent-hover: #a93226;
+  --interactive-hover: #f4ecd8;
+  /* Dune 的 --interactive-accent 就是 darkorange；上面的文字压深色才看得清 */
+  --interactive-accent: darkorange;
+  --interactive-accent-hover: #c66102;
   --text-normal: var(--fo-ink);
-  --text-muted: var(--fo-ink-62);
-  --text-faint: var(--fo-ink-48);
-  --text-on-accent: var(--fo-paper);
-  --text-accent: var(--fo-accent);
-  --text-accent-hover: #a93226;
-  --icon-color: var(--fo-ink-62);
+  --text-muted: var(--fo-muted);
+  --text-faint: var(--fo-ink-62);
+  --text-on-accent: #1a1206;
+  --text-accent: #5e4a1a;
+  --text-accent-hover: #7a2e16;
+  /* Dune 自家的两个变量 */
+  --text-accent-special: #4e80b2;
+  --text-selection: rgba(239, 206, 116, 0.7);
+  --icon-color: var(--fo-muted);
   --icon-color-hover: var(--fo-ink);
   --icon-color-active: var(--fo-accent);
-  --nav-item-color: var(--fo-ink-62);
+  --nav-item-color: var(--fo-muted);
   --nav-item-color-hover: var(--fo-ink);
   --nav-item-color-active: var(--fo-ink);
   --nav-item-background-hover: var(--fo-ink-06);
-  --nav-item-background-active: rgb(192 57 43 / 12%);
+  --nav-item-background-active: rgb(122 46 22 / 12%);
+  --nav-item-background-selected: rgb(122 46 22 / 30%);
   --tab-text-color: var(--fo-ink-62);
   --tab-text-color-active: var(--fo-ink);
   --tab-container-background: var(--fo-panel);
@@ -3714,20 +3768,75 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)) {
   --scrollbar-active-thumb-bg: var(--fo-ink-30);
   --modal-background: var(--fo-paper);
   --modal-border-color: var(--fo-ink-30);
+  /* Dune 的代码色（日间档） */
+  --code-normal: var(--fo-muted);
+  --code-comment: var(--fo-muted);
+  --code-function: #154371;
+  --code-important: #7a3f00;
+  --code-keyword: #7a3f00;
+  --code-operator: #7a2e16;
+  --code-property: #60090a;
+  --code-punctuation: var(--fo-muted);
+  --code-string: #17294e;
+  --code-tag: #7a2e16;
+  --code-value: #1c5488;
+  --code-color: var(--fo-muted);
+  /* Dune 自家的变量组：标题色 / 链接色 / 设置页渐变 */
+  --header-col: #c66102;
+  --h1-color: #c66102;
+  --h2-color: #c66102;
+  --h3-color: #c66102;
+  --link-color: #5e4a1a;
+  --prefs-grad: linear-gradient(
+    180deg,
+    var(--background-secondary),
+    var(--background-primary),
+    var(--background-primary),
+    var(--background-secondary)
+  );
   color: var(--fo-ink);
   color-scheme: light;
   background: var(--fo-paper);
 }
 
-/* 外壳层的 Obsidian 变量：night 下这几个写死的暖色换成 Dracula。
-   其余变量都跟着 --fo-* 令牌走，Dracula 化后自动就是对的。 */
+/* 外壳层的 Obsidian 变量：night 下这几个写死的日间暖色换成 Dune 夜间。
+   其余变量都跟着 --fo-* 令牌走，Dune 化后自动就是对的。 */
 body.fo-theme-night.fo-theme-enabled:where(:not(.fo-chrome-off)) {
-  --background-primary-alt: #44475a;
-  --background-modifier-form-field-highlighted: #44475a;
-  --interactive-hover: #44475a;
-  --interactive-accent-hover: var(--fo-accent);
-  --text-accent-hover: var(--fo-accent);
-  --nav-item-background-active: rgb(80 250 123 / 12%);
+  --background-primary-alt: #3b2b36;
+  --background-modifier-form-field-highlighted: #453440;
+  --interactive-hover: #453440;
+  --interactive-accent-hover: #ff7029;
+  --text-accent: #cfa96f;
+  --text-accent-hover: #e2a648;
+  --text-accent-special: #378dff;
+  --text-selection: rgba(255, 110, 47, 0.3);
+  --nav-item-background-active: rgb(226 166 72 / 12%);
+  --nav-item-background-selected: rgb(226 166 72 / 32%);
+  /* Dune 的代码色（夜间档） */
+  --code-normal: var(--fo-muted);
+  --code-comment: var(--fo-muted);
+  --code-function: #7ccccf;
+  --code-important: orange;
+  --code-keyword: orange;
+  --code-operator: #ff7029;
+  --code-property: #af8657;
+  --code-punctuation: var(--fo-muted);
+  --code-string: #d8c07f;
+  --code-tag: #ff7029;
+  --code-value: #e07f52;
+  --code-color: var(--fo-muted);
+  --header-col: #f3f2e9;
+  --h1-color: #f3f2e9;
+  --h2-color: #f3f2e9;
+  --h3-color: #f3f2e9;
+  --link-color: #cfa96f;
+  --prefs-grad: linear-gradient(
+    180deg,
+    var(--background-primary),
+    var(--background-secondary),
+    var(--background-secondary),
+    var(--background-primary)
+  );
   color-scheme: dark;
 }
 
@@ -3742,10 +3851,10 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)):not([data-fo-desk])
   background-image: none;
 }
 
-/* When desk is on, workspace uses O148 dotted desk (#e7e3dc) — keep tab strip paper */
+/* When desk is on, workspace uses O148 dotted desk (#d9b98c) — keep tab strip paper */
 body.fo-theme-enabled[data-fo-desk]:where(:not(.fo-chrome-off))
   :is(.app-container, .horizontal-main-container) {
-  background-color: #e7e3dc;
+  background-color: #d9b98c;
 }
 
 body.fo-theme-enabled[data-fo-desk]:where(:not(.fo-chrome-off))
@@ -3833,7 +3942,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
   .workspace-ribbon
   .clickable-icon:is(:hover, .is-active) {
   color: var(--fo-accent);
-  background: rgb(192 57 43 / 10%);
+  background: rgb(122 46 22 / 10%);
   box-shadow: inset 2px 0 0 var(--fo-accent);
 }
 
@@ -3872,7 +3981,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .nav-file-title.is-active {
   color: var(--fo-ink);
-  background: rgb(192 57 43 / 10%);
+  background: rgb(122 46 22 / 10%);
   box-shadow: inset 3px 0 0 var(--fo-accent);
 }
 
@@ -3887,7 +3996,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .modal-bg {
-  background: rgb(28 36 32 / 36%);
+  background: rgb(67 55 33 / 36%);
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)) .modal.mod-settings {
@@ -3982,7 +4091,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 body.fo-theme-enabled:where(:not(.fo-chrome-off))
   :is(.menu-item, .suggestion-item):is(:hover, .selected, .is-selected) {
   color: var(--fo-ink);
-  background: rgb(192 57 43 / 10%);
+  background: rgb(122 46 22 / 10%);
 }
 
 
@@ -4069,7 +4178,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 }
 .fo-dive-location-title {
   font: 700 0.95rem/1.3 var(--fo-font-serif);
-  color: var(--fo-accent, #c0392b);
+  color: var(--fo-accent, #7a2e16);
   margin-bottom: 0.25rem;
 }
 .fo-dive-location-hint {
@@ -4184,9 +4293,9 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
   gap: 0.65rem 1rem;
   margin: 0;
   padding: 0.85rem 1.1rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
-  background: var(--fo-paper, #f7f4ee);
-  border-top: 2px solid var(--fo-ink, #1c2420);
-  box-shadow: 0 -6px 16px rgba(28, 36, 32, 0.08);
+  background: var(--fo-paper, #dbc7ab);
+  border-top: 2px solid var(--fo-ink, #433721);
+  box-shadow: 0 -6px 16px rgba(67, 55, 33, 0.08);
   box-sizing: border-box;
 }
 .fo-dive-location-modal .fo-map-confirm-hint {
@@ -4308,7 +4417,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
 }
 .fo-dive-weather-cell.is-temp .fo-dive-weather-val,
 .fo-dive-weather-cell.is-sea .fo-dive-weather-val {
-  color: var(--fo-accent, #c0392b);
+  color: var(--fo-accent, #7a2e16);
 }
 .fo-dive-weather-meta {
   margin-top: 0.65rem;
@@ -4329,8 +4438,8 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
   height: min(320px, 42vh);
   min-height: 240px;
   padding: 8px 10px 6px;
-  background: var(--fo-paper, #f7f4ee);
-  border: 1px solid var(--fo-ink-18, rgb(28 36 32 / 18%));
+  background: var(--fo-paper, #dbc7ab);
+  border: 1px solid var(--fo-ink-18, rgb(67 55 33 / 18%));
   box-sizing: border-box;
 }
 .fo-dive-profile-canvas {
@@ -4357,37 +4466,37 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
   stroke-dasharray: 3 4;
 }
 .fo-dive-profile-area {
-  fill: rgb(192 57 43 / 14%);
+  fill: rgb(122 46 22 / 14%);
 }
 .fo-dive-profile-line {
-  stroke: var(--fo-accent, #c0392b);
+  stroke: var(--fo-accent, #7a2e16);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 .fo-dive-profile-dot {
-  fill: var(--fo-accent, #c0392b);
+  fill: var(--fo-accent, #7a2e16);
   stroke: var(--fo-paper);
   stroke-width: 1;
 }
 .fo-dive-profile-axis {
-  fill: var(--fo-muted, #5c6b64);
+  fill: var(--fo-muted, #2c455f);
   font-size: 11px;
   font-family: var(--fo-font-sans, sans-serif);
 }
 .fo-dive-profile-axis-title {
-  fill: var(--fo-ink-62, rgb(28 36 32 / 62%));
+  fill: var(--fo-ink-62, rgb(67 55 33 / 62%));
   font-size: 11px;
   font-weight: 650;
   font-family: var(--fo-font-sans, sans-serif);
 }
 .fo-dive-profile-point-label {
-  fill: var(--fo-accent, #c0392b);
+  fill: var(--fo-accent, #7a2e16);
   font-size: 8px;
   font-weight: 650;
   font-family: var(--fo-font-sans, sans-serif);
   paint-order: stroke;
-  stroke: var(--fo-paper, #f7f4ee);
+  stroke: var(--fo-paper, #dbc7ab);
   stroke-width: 2.5px;
   stroke-linejoin: round;
 }
@@ -4437,7 +4546,7 @@ body.fo-skin-parchment .fo-dive-profile-dot {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--fo-paper-2, #efe8da);
+  background: var(--fo-paper-2, #eae6c3);
 }
 .fo-dive-sample-table th { color: var(--fo-muted); font-weight: 700; }
 
@@ -4833,7 +4942,7 @@ body.fo-skin-parchment .fo-lesson-card {
 .fo-density-toggle {
   display: inline-flex;
   border: 1px solid var(--fo-ink-18);
-  background: var(--fo-paper-2, #efe8da);
+  background: var(--fo-paper-2, #eae6c3);
   box-shadow: 1px 1px 0 var(--fo-ink-12);
 }
 .fo-density-toggle button {
@@ -5004,7 +5113,7 @@ body.fo-skin-parchment .fo-lesson-card {
   /* Safari < 16.2 的回退：color-mix() 不支持时用等效的静态混色 */
   background: linear-gradient(
     0deg,
-    #f3eee4 0,
+    #d9b98c 0,
     #f8f4ec 30%,
     #f7f3eb 100%
   );
@@ -5202,11 +5311,11 @@ body.fo-skin-parchment .fo-lesson-card {
   position: relative;
   margin-top: 1rem;
   padding: 1rem 1.1rem 1.05rem 1.25rem;
-  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.16);
+  border: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.16);
   border: 1px solid color-mix(in srgb, var(--fo-rl-ink) 16%, transparent);
   background: var(--fo-rl-paper);
   background: color-mix(in srgb, var(--fo-rl-paper) 92%, #fff);
-  box-shadow: 2px 3px 0 rgb(var(--fo-ink-rgb, 28 36 32) / 0.1);
+  box-shadow: 2px 3px 0 rgb(var(--fo-ink-rgb, 67 55 33) / 0.1);
   box-shadow: 2px 3px 0 color-mix(in srgb, var(--fo-rl-ink) 10%, transparent);
 }
 .fo-rl-drawn-card::before {
@@ -5252,7 +5361,7 @@ body.fo-skin-parchment .fo-lesson-card {
 .fo-rl-suibo-answer-body {
   min-height: 2.5rem;
   padding-top: 0.35rem;
-  border-top: 1px dashed rgb(var(--fo-ink-rgb, 28 36 32) / 0.18);
+  border-top: 1px dashed rgb(var(--fo-ink-rgb, 67 55 33) / 0.18);
   border-top: 1px dashed color-mix(in srgb, var(--fo-ink) 18%, transparent);
 }
 .fo-rl-suibo-answer-body.fo-rl-md-body,
@@ -5285,18 +5394,18 @@ body.fo-skin-parchment .fo-lesson-card {
   font: 650 10px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
   letter-spacing: 0.04em;
   color: var(--text-muted, var(--fo-muted));
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, var(--fo-paper, #f4efe6) 75%, #ddd);
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 75%, #ddd);
 }
 .fo-rl-dict-source.is-mcp {
   color: #1f4d36;
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, #2f6f4e 16%, var(--fo-paper, #f4efe6));
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, #2f6f4e 16%, var(--fo-paper, #dbc7ab));
 }
 .fo-rl-dict-source.is-cache {
   color: #5a4630;
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, #c4a574 22%, var(--fo-paper, #f4efe6));
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, #c4a574 22%, var(--fo-paper, #dbc7ab));
 }
 .fo-rl-wiki-nodes {
   display: flex;
@@ -5323,8 +5432,8 @@ button.fo-rl-wiki-node,
   padding: 10px 12px;
   border: 1px solid var(--fo-ink-12, rgba(40, 32, 24, 0.12));
   border-radius: 10px;
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, var(--fo-paper, #f4efe6) 92%, #fff);
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 92%, #fff);
   box-shadow: 1px 1px 0 var(--fo-ink-12, rgba(40, 32, 24, 0.08));
   color: inherit;
   cursor: pointer;
@@ -5337,8 +5446,8 @@ button.fo-rl-wiki-node:hover,
 button.fo-rl-wiki-node.is-current,
 .fo-rl-wiki-node.is-current {
   border-color: #c78a84;
-  border-color: color-mix(in srgb, #c0392b 45%, #ccc);
-  box-shadow: inset 3px 0 0 #c0392b;
+  border-color: color-mix(in srgb, #7a2e16 45%, #ccc);
+  box-shadow: inset 3px 0 0 #7a2e16;
 }
 .fo-rl-wiki-node-index {
   font: 700 11px/1.2 ui-monospace, Menlo, monospace;
@@ -5348,7 +5457,7 @@ button.fo-rl-wiki-node.is-current,
 .fo-rl-wiki-node-title {
   display: block;
   font-weight: 650;
-  color: var(--fo-ink, #1c2420);
+  color: var(--fo-ink, #433721);
 }
 .fo-rl-wiki-node-summary {
   display: block;
@@ -6742,7 +6851,7 @@ button.fo-wiki-link:hover {
   appearance: none;
   border: 1px solid var(--fo-ink);
   border-right: 0;
-  background: var(--fo-paper-2, #efe8da);
+  background: var(--fo-paper-2, #eae6c3);
   color: var(--fo-ink);
   padding: 0.65rem 0.35rem;
   font: 700 0.72rem/1 var(--fo-font-sans);
@@ -6903,7 +7012,7 @@ button.fo-wiki-link:hover {
 .fo-depth-track {
   position: relative;
   border: 1px solid var(--fo-ink-18);
-  background: linear-gradient(180deg, var(--fo-paper, #f7f4ee) 0%, var(--fo-surface-2, #d9cfc0) 100%);
+  background: linear-gradient(180deg, var(--fo-paper, #dbc7ab) 0%, var(--fo-surface-2, #cdb493) 100%);
   min-height: 260px;
 }
 .fo-depth-fill {
@@ -6977,17 +7086,17 @@ button.fo-wiki-link:hover {
   margin-right: 0.25rem;
 }
 .fo-track--motor, .fo-track-pill.fo-track--motor {
-  /* 令牌从 .fo-os-root 继承，night 下换 Dracula 的青 —— 不在这里写死，
+  /* 令牌从 .fo-os-root 继承，night 下换 Dune 的青 —— 不在这里写死，
      否则本地声明会把祖先的 night 覆盖掉 */
   border-color: var(--fo-ink-18);
   border-color: color-mix(in srgb, var(--fo-track-accent, #2a4a55) 45%, var(--fo-ink-18));
   color: var(--fo-track-accent, #2a4a55);
 }
 .fo-track--ans, .fo-track-pill.fo-track--ans {
-  --fo-track-accent: var(--fo-accent, #c0392b);
+  --fo-track-accent: var(--fo-accent, #7a2e16);
   border-color: var(--fo-accent);
   border-color: color-mix(in srgb, var(--fo-accent) 50%, var(--fo-ink-18));
-  color: var(--fo-accent, #c0392b);
+  color: var(--fo-accent, #7a2e16);
 }
 .fo-dual-panel {
   border: 1px solid var(--fo-ink-18);
@@ -7105,7 +7214,7 @@ button.fo-wiki-link:hover {
   gap: 0.2rem;
   margin: 0 0 0.55rem;
   font-size: 0.84rem;
-  color: var(--fo-ink, #1c2420);
+  color: var(--fo-ink, #433721);
 }
 .fo-dive-plan-link .fo-btn,
 .fo-dive-linked-panel .fo-btn {
@@ -7484,19 +7593,19 @@ body.fo-motion-off .fo-os-root :is(
   cursor: grab;
 }
 .fo-ag-edge {
-  stroke: rgb(var(--fo-ink-rgb, 28 36 32) / 18%);
+  stroke: rgb(var(--fo-ink-rgb, 67 55 33) / 18%);
   stroke-width: 1.2;
   fill: none;
 }
 .fo-ag-edge.is-active {
-  stroke: rgb(var(--fo-ink-rgb, 28 36 32) / 55%);
+  stroke: rgb(var(--fo-ink-rgb, 67 55 33) / 55%);
   stroke-width: 1.8;
 }
 .fo-ag-edge.is-active.is-unlocks {
   stroke: #2a4a55;
 }
 .fo-ag-edge.is-active.is-gates {
-  stroke: var(--fo-accent, #c0392b);
+  stroke: var(--fo-accent, #7a2e16);
 }
 .fo-ag-edge.is-latent {
   stroke-dasharray: 4 3;
@@ -7568,14 +7677,14 @@ body.theme-dark img.leaflet-tile,
   grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
   min-height: calc(100vh - 48px);
   background: var(--fo-nb-paper, #f7f1e6);
-  border-top: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.08);
+  border-top: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.08);
 }
 .fo-notebook-index {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 16px 14px 18px;
-  border-right: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.12);
+  border-right: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.12);
   background: var(--fo-surface-2, #f3ebe0);
   overflow: auto;
 }
@@ -7589,24 +7698,24 @@ body.theme-dark img.leaflet-tile,
   margin: 0;
   font-size: 22px;
   font-weight: 700;
-  color: var(--fo-nb-ink, #1c2420);
+  color: var(--fo-nb-ink, #433721);
   letter-spacing: 0.02em;
 }
 .fo-nb-new {
   border: 0;
-  background: var(--fo-nb-accent, #c0392b);
+  background: var(--fo-nb-accent, #7a2e16);
   color: var(--fo-on-accent, #faf6ef);
   font-size: 13px;
   font-weight: 650;
   padding: 6px 12px;
   cursor: pointer;
-  box-shadow: 2px 2px 0 rgb(var(--fo-ink-rgb, 28 36 32) / 0.12);
+  box-shadow: 2px 2px 0 rgb(var(--fo-ink-rgb, 67 55 33) / 0.12);
 }
 .fo-nb-search {
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.16);
+  border: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.16);
   background: var(--fo-surface, #faf6ef);
   padding: 6px 10px;
 }
@@ -7615,13 +7724,13 @@ body.theme-dark img.leaflet-tile,
   border: 0;
   background: transparent;
   font-size: 13px;
-  color: var(--fo-nb-ink, #1c2420);
+  color: var(--fo-nb-ink, #433721);
   outline: none;
 }
 .fo-nb-search kbd {
   font-size: 11px;
   color: var(--fo-nb-muted, #7a8380);
-  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.12);
+  border: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.12);
   padding: 1px 5px;
   background: var(--fo-surface-2, #f3ebe0);
 }
@@ -7640,7 +7749,7 @@ body.theme-dark img.leaflet-tile,
   padding: 2px 0;
 }
 .fo-nb-all.is-active {
-  color: var(--fo-nb-accent, #c0392b);
+  color: var(--fo-nb-accent, #7a2e16);
   font-weight: 650;
 }
 .fo-nb-quiet {
@@ -7662,16 +7771,16 @@ body.theme-dark img.leaflet-tile,
   align-items: flex-start;
   gap: 6px;
   text-align: left;
-  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.1);
+  border: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.1);
   background: var(--fo-surface, #faf6ef);
   padding: 12px 12px 10px;
   cursor: pointer;
-  color: var(--fo-nb-ink, #1c2420);
+  color: var(--fo-nb-ink, #433721);
   min-height: 64px;
 }
 .fo-nb-cat-tile.is-active {
   background: var(--fo-surface-hi, #f3ddd6);
-  border-color: rgb(var(--fo-accent-rgb, 192 57 43) / 0.35);
+  border-color: rgb(var(--fo-accent-rgb, 122 46 22) / 0.35);
   color: var(--fo-nb-danger, #7a1f18);
 }
 .fo-nb-cat-title {
@@ -7694,11 +7803,11 @@ body.theme-dark img.leaflet-tile,
 }
 .fo-nb-project-filter select,
 .fo-nb-project-linker select {
-  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.14);
+  border: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.14);
   background: var(--fo-surface, var(--fo-surface, #faf6ef));
   font-size: 12px;
   padding: 3px 6px;
-  color: var(--fo-nb-ink, #1c2420);
+  color: var(--fo-nb-ink, #433721);
   max-width: 180px;
 }
 .fo-nb-item-list {
@@ -7720,13 +7829,13 @@ body.theme-dark img.leaflet-tile,
   position: relative;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.1);
+  border-bottom: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.1);
   border-radius: 0;
   background: var(--fo-surface, #faf6ef);
   padding: 18px 28px 16px 10px;
   margin: 0;
   cursor: pointer;
-  color: var(--fo-nb-ink, #1c2420);
+  color: var(--fo-nb-ink, #433721);
   box-shadow: none;
   overflow: visible;
   white-space: normal;
@@ -7745,7 +7854,7 @@ body.theme-dark img.leaflet-tile,
   top: 18px;
   bottom: 18px;
   width: 2px;
-  background: var(--fo-nb-accent, #c0392b);
+  background: var(--fo-nb-accent, #7a2e16);
 }
 .fo-nb-item-copy {
   display: flex;
@@ -7760,7 +7869,7 @@ body.theme-dark img.leaflet-tile,
   font-weight: 700;
   font-size: 15px;
   line-height: 1.55;
-  color: var(--fo-nb-ink, #1c2420);
+  color: var(--fo-nb-ink, #433721);
   overflow-wrap: anywhere;
   word-break: break-word;
   white-space: normal;
@@ -7787,7 +7896,7 @@ body.theme-dark img.leaflet-tile,
   position: absolute;
   right: 8px;
   bottom: 14px;
-  color: var(--fo-nb-accent, #c0392b);
+  color: var(--fo-nb-accent, #7a2e16);
   font-size: 14px;
   opacity: 0;
   pointer-events: none;
@@ -7836,7 +7945,7 @@ body.theme-dark img.leaflet-tile,
   font-size: 34px;
   font-weight: 650;
   line-height: 1.2;
-  color: var(--fo-nb-ink, #1c2420);
+  color: var(--fo-nb-ink, #433721);
   flex: 1;
 }
 .fo-nb-title-input {
@@ -7856,7 +7965,7 @@ body.theme-dark img.leaflet-tile,
 .fo-nb-link-strong {
   border: 0;
   background: transparent;
-  color: var(--fo-nb-accent, #c0392b);
+  color: var(--fo-nb-accent, #7a2e16);
   font-weight: 700;
   font-size: 14px;
   cursor: pointer;
@@ -7891,7 +8000,7 @@ body.theme-dark img.leaflet-tile,
 }
 .fo-nb-detail-tools input[type='search'] {
   flex: 1;
-  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.14);
+  border: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.14);
   background: var(--fo-surface, #faf6ef);
   padding: 7px 10px;
   font-size: 13px;
@@ -7907,14 +8016,14 @@ body.theme-dark img.leaflet-tile,
   font-size: 13px;
   font-weight: 650;
   margin-bottom: 10px;
-  color: var(--fo-nb-ink, #1c2420);
+  color: var(--fo-nb-ink, #433721);
 }
 .fo-nb-excerpt-card {
-  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.12);
+  border: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.12);
   background: var(--fo-surface, #faf6ef);
   padding: 14px 16px 12px;
   margin-bottom: 12px;
-  box-shadow: 2px 2px 0 rgba(28, 36, 32, 0.05);
+  box-shadow: 2px 2px 0 rgba(67, 55, 33, 0.05);
 }
 .fo-nb-excerpt-card.is-shelf-thought {
   border-color: rgba(122, 31, 24, 0.28);
@@ -7930,7 +8039,7 @@ body.theme-dark img.leaflet-tile,
 .fo-nb-excerpt-quote {
   margin: 0 0 12px;
   padding: 0 0 0 12px;
-  border-left: 2px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.22);
+  border-left: 2px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.22);
   color: #2a3330;
   font-size: 14px;
   line-height: 1.65;
@@ -7945,7 +8054,7 @@ body.theme-dark img.leaflet-tile,
 .fo-nb-thought-input {
   font-size: 14px;
   line-height: 1.65;
-  color: var(--fo-nb-ink, #1c2420);
+  color: var(--fo-nb-ink, #433721);
   margin-bottom: 10px;
 }
 .fo-nb-thought-input {
@@ -7968,7 +8077,7 @@ body.theme-dark img.leaflet-tile,
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.14);
+  border: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.14);
   background: var(--fo-surface-2, #f3ebe0);
   font-size: 12px;
 }
@@ -8003,13 +8112,13 @@ body.theme-dark img.leaflet-tile,
 .fo-nb-thought-inline {
   width: 100%;
   min-height: 88px;
-  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.16);
+  border: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.16);
   background: var(--fo-surface, #fffefb);
   padding: 8px 10px;
   resize: vertical;
   font: inherit;
   line-height: 1.65;
-  color: var(--fo-nb-ink, #1c2420);
+  color: var(--fo-nb-ink, #433721);
   box-sizing: border-box;
 }
 .fo-nb-excerpt-card.is-editing-thought {
@@ -8018,17 +8127,17 @@ body.theme-dark img.leaflet-tile,
 }
 button.fo-nb-edit-thought {
   appearance: none;
-  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.18);
+  border: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.18);
   border-radius: 8px;
   background: var(--fo-surface, #fffefb);
-  color: var(--fo-nb-ink, #1c2420);
+  color: var(--fo-nb-ink, #433721);
   font-size: 13px;
   padding: 6px 14px;
   cursor: pointer;
-  box-shadow: 1px 1px 0 rgba(28, 36, 32, 0.06);
+  box-shadow: 1px 1px 0 rgba(67, 55, 33, 0.06);
 }
 button.fo-nb-edit-thought:hover {
-  border-color: rgb(var(--fo-accent-rgb, 192 57 43) / 0.35);
+  border-color: rgb(var(--fo-accent-rgb, 122 46 22) / 0.35);
   color: var(--fo-nb-danger, #7a1f18);
 }
 button.fo-nb-edit-thought.is-saving {
@@ -8045,7 +8154,7 @@ button.fo-nb-edit-thought.is-saving {
 }
 .fo-nb-detail-foot {
   justify-content: space-between;
-  border-top: 1px dashed rgb(var(--fo-ink-rgb, 28 36 32) / 0.12);
+  border-top: 1px dashed rgb(var(--fo-ink-rgb, 67 55 33) / 0.12);
   padding-top: 10px;
   margin-top: 8px;
 }
@@ -8056,7 +8165,7 @@ button.fo-nb-edit-thought.is-saving {
   gap: 10px;
   margin: 8px 0 16px;
   padding: 10px 12px;
-  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.12);
+  border: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.12);
   background: var(--fo-surface, #faf6ef);
   font-size: 13px;
 }
@@ -8069,7 +8178,7 @@ button.fo-nb-edit-thought.is-saving {
   color: var(--fo-nb-danger, #7a1f18);
   background: var(--fo-surface-hi, #f3ddd6);
   padding: 2px 8px;
-  border: 1px solid rgb(var(--fo-accent-rgb, 192 57 43) / 0.25);
+  border: 1px solid rgb(var(--fo-accent-rgb, 122 46 22) / 0.25);
 }
 @media (max-width: 900px) {
   .fo-notebook {
@@ -8078,7 +8187,7 @@ button.fo-nb-edit-thought.is-saving {
   .fo-notebook-index {
     max-height: 42vh;
     border-right: 0;
-    border-bottom: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.12);
+    border-bottom: 1px solid rgb(var(--fo-ink-rgb, 67 55 33) / 0.12);
   }
 }
 
@@ -8101,8 +8210,8 @@ button.fo-nb-edit-thought.is-saving {
   background:
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--fo-paper, #f4efe6) 92%, #fff),
-      color-mix(in srgb, var(--fo-paper, #f4efe6) 96%, #e8e0d4)
+      color-mix(in srgb, var(--fo-paper, #dbc7ab) 92%, #fff),
+      color-mix(in srgb, var(--fo-paper, #dbc7ab) 96%, #e8e0d4)
     );
 }
 
@@ -8112,28 +8221,28 @@ button.fo-nb-edit-thought.is-saving {
   border-radius: 999px;
   font: 650 11px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
   letter-spacing: 0.02em;
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, var(--fo-paper, #f4efe6) 70%, #ddd);
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 70%, #ddd);
   color: var(--text-muted, var(--fo-muted));
 }
 
 .fo-plugin-settings-panel .fo-license-badge--active {
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, #2f6f4e 18%, var(--fo-paper, #f4efe6));
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, #2f6f4e 18%, var(--fo-paper, #dbc7ab));
   color: #1f4d36;
 }
 
 .fo-plugin-settings-panel .fo-license-badge--expired,
 .fo-plugin-settings-panel .fo-license-badge--invalid,
 .fo-plugin-settings-panel .fo-license-badge--error {
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, #c0392b 16%, var(--fo-paper, #f4efe6));
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, #7a2e16 16%, var(--fo-paper, #dbc7ab));
   color: #8a2e24;
 }
 
 .fo-plugin-settings-panel .fo-license-badge--checking {
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, #b7791f 16%, var(--fo-paper, #f4efe6));
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, #b7791f 16%, var(--fo-paper, #dbc7ab));
   color: #7a5312;
 }
 
@@ -8143,15 +8252,15 @@ button.fo-nb-edit-thought.is-saving {
   padding: 2px 10px;
   border-radius: 6px;
   border: 1px solid var(--fo-ink-18, rgba(40, 32, 24, 0.18));
-  background: var(--fo-paper, #f4efe6);
+  background: var(--fo-paper, #dbc7ab);
   color: var(--text-normal, var(--fo-ink));
   font-size: 12px;
   cursor: pointer;
 }
 
 .fo-license-notice__go:hover {
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, var(--fo-paper, #f4efe6) 88%, #fff);
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 88%, #fff);
 }
 
 /* ===== Leaflet 瓦片修正 ==================================================
@@ -8287,8 +8396,8 @@ img.leaflet-tile {
   background:
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--fo-paper, #f4efe6) 92%, #fff),
-      color-mix(in srgb, var(--fo-paper, #f4efe6) 96%, #e8e0d4)
+      color-mix(in srgb, var(--fo-paper, #dbc7ab) 92%, #fff),
+      color-mix(in srgb, var(--fo-paper, #dbc7ab) 96%, #e8e0d4)
     );
 }
 
@@ -8298,28 +8407,28 @@ img.leaflet-tile {
   border-radius: 999px;
   font: 650 11px/1.3 ui-monospace, "SF Mono", Menlo, monospace;
   letter-spacing: 0.02em;
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, var(--fo-paper, #f4efe6) 70%, var(--fo-badge-mix, #ddd));
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 70%, var(--fo-badge-mix, #ddd));
   color: var(--text-muted, var(--fo-muted));
 }
 
 .fo-plugin-settings-panel .fo-license-badge--active {
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, var(--fo-license-brand, #2f6f4e) 18%, var(--fo-paper, #f4efe6));
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-license-brand, #2f6f4e) 18%, var(--fo-paper, #dbc7ab));
   color: var(--fo-license-ink, #1f4d36);
 }
 
 .fo-plugin-settings-panel .fo-license-badge--expired,
 .fo-plugin-settings-panel .fo-license-badge--invalid,
 .fo-plugin-settings-panel .fo-license-badge--error {
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, var(--fo-license-brand-err, #c0392b) 16%, var(--fo-paper, #f4efe6));
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-license-brand-err, #7a2e16) 16%, var(--fo-paper, #dbc7ab));
   color: var(--fo-license-err, #8a2e24);
 }
 
 .fo-plugin-settings-panel .fo-license-badge--checking {
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, var(--fo-license-brand-warn, #b7791f) 16%, var(--fo-paper, #f4efe6));
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-license-brand-warn, #b7791f) 16%, var(--fo-paper, #dbc7ab));
   color: var(--fo-license-warn, #7a5312);
 }
 
@@ -8329,13 +8438,13 @@ img.leaflet-tile {
   padding: 2px 10px;
   border-radius: 6px;
   border: 1px solid var(--fo-ink-18, rgba(40, 32, 24, 0.18));
-  background: var(--fo-paper, #f4efe6);
+  background: var(--fo-paper, #dbc7ab);
   color: var(--text-normal, var(--fo-ink));
   font-size: 12px;
   cursor: pointer;
 }
 
 .fo-license-notice__go:hover {
-  background: var(--fo-paper, #f4efe6);
-  background: color-mix(in srgb, var(--fo-paper, #f4efe6) 88%, #fff);
+  background: var(--fo-paper, #dbc7ab);
+  background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 88%, #fff);
 }

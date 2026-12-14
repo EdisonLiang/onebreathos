@@ -429,11 +429,12 @@ export class FreedivingSettingTab extends PluginSettingTab {
       .setName(t('appearance.dayNight'))
       .setDesc(t('appearance.dayNightDesc'))
       .addDropdown((dd) => {
+        dd.addOption('auto', t('appearance.auto'))
         dd.addOption('day', t('appearance.day'))
         dd.addOption('night', t('appearance.night'))
         dd.setValue(this.plugin.data.theme)
         dd.onChange(async (v) => {
-          await tc.configure({ theme: v as 'day' | 'night' })
+          await tc.configure({ theme: v as 'day' | 'night' | 'auto' })
         })
       })
 

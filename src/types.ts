@@ -136,13 +136,25 @@ export type ThemeSkin = 'default' | 'parchment'
 export type DiveProfileEngine = 'chartjs'
 
 /**
+ * 一息 日夜档。
+ * auto —— 跟随 Obsidian 当前的深浅色（外观设为「跟随系统」时，就是跟随系统）。
+ */
+export type ThemeMode = 'day' | 'night' | 'auto'
+
+/**
  * Local profile + 一息-mirrored settings chrome.
  * Writing-domain keys mapped to Freediving (日志 / 专注舱).
  */
 export type PluginData = {
   version: 4
   displayName: string
-  theme: 'day' | 'night'
+  /** 一息: 日夜档 —— auto = 跟随 Obsidian 生效的深浅色（Obsidian 跟随系统时即跟随系统） */
+  theme: ThemeMode
+  /**
+   * 一息: 「旧的 day 只是默认值、不是用户自己挑的」已迁过一次。
+   * 没有这个标记的话，用户后来手动选日间，下一次载入又会被当成旧默认拽回 auto。
+   */
+  themeAutoMigrated: boolean
   locale: 'zh' | 'en'
   activeProjectId: string | null
   activeSessionId: string | null
@@ -357,7 +369,8 @@ export function defaultPluginData(): PluginData {
     // 空 = 还没设置。不要在默认值里写死某个人的名字 —— 新用户的库里
     // 不该出现维护者的个人信息。
     displayName: '',
-    theme: 'day',
+    theme: 'auto',
+    themeAutoMigrated: false,
     locale: 'zh',
     activeProjectId: null,
     activeSessionId: null,
@@ -457,7 +470,17 @@ export function migratePluginData(raw: unknown): PluginData {
       typeof r.displayName === 'string' && r.displayName.trim()
         ? r.displayName.trim()
         : base.displayName,
-    theme: r.theme === 'night' ? 'night' : 'day',
+    // 日夜档：旧数据里的 'day' 只是当年那版的默认值，绝大多数人是没主动挑过的
+    // （真正挑过的会存 'night'）。所以一次性把旧的 'day' 迁到 auto —— 跟随
+    // Obsidian 生效的深浅色。迁过一次之后用户再手动选日间，就一直算数。
+    theme: ((): ThemeMode => {
+      if (r.theme === 'night') return 'night'
+      if (r.theme === 'auto') return 'auto'
+      if (r.themeAutoMigrated === true) return 'day'
+      return 'auto'
+    })(),
+    themeAutoMigrated:
+      r.themeAutoMigrated === true || r.theme === 'auto' || r.theme === 'day',
     locale: r.locale === 'en' ? 'en' : 'zh',
     activeProjectId:
       typeof r.activeProjectId === 'string' ? r.activeProjectId : null,

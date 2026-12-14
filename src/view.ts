@@ -207,7 +207,7 @@ const ROOM_ICONS: Record<Room, string> = {
 
 function themeRoot(el: HTMLElement, plugin: FreedivingOsPlugin) {
   el.addClass('fo-os-root')
-  if (plugin.data.theme === 'night') el.addClass('fo-theme-night')
+  if (plugin.themeController.effectiveTheme() === 'night') el.addClass('fo-theme-night')
   else el.removeClass('fo-theme-night')
   if (plugin.data.themeDensity === 'compact') el.addClass('fo-density-compact')
   else el.removeClass('fo-density-compact')
@@ -1920,7 +1920,7 @@ export class FreedivingMainView extends ItemView {
         })
         .replaceChildren(
           parseSvg(
-            '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="9" ry="10" fill="none" stroke="#2a4a55" stroke-width="1.2"/><path d="M16 6c2.5 3 4 6.5 4 9.5S18.2 22 16 22s-4-3.5-4-6.5S13.5 9 16 6z" fill="#8b2e2e" opacity="0.85"/><circle cx="13.5" cy="16" r="1.1" fill="#f3f0e8"/><circle cx="18.5" cy="16" r="1.1" fill="#f3f0e8"/></svg>',
+            '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="9" ry="10" fill="none" stroke="#154371" stroke-width="1.2"/><path d="M16 6c2.5 3 4 6.5 4 9.5S18.2 22 16 22s-4-3.5-4-6.5S13.5 9 16 6z" fill="#7a2e16" opacity="0.85"/><circle cx="13.5" cy="16" r="1.1" fill="#eae6c3"/><circle cx="18.5" cy="16" r="1.1" fill="#eae6c3"/></svg>',
           ),
         )
     }

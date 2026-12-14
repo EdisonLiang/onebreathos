@@ -84,7 +84,8 @@ export class LessonCardModal extends Modal {
     contentEl.empty()
     contentEl.addClass('fo-lesson-card')
     // 深色：课卡模版自带一套纸色令牌，跟着主题走（styles.css 里同一组 :is()）
-    if (this.plugin.data.theme === 'night') contentEl.addClass('fo-theme-night')
+    if (this.plugin.themeController.effectiveTheme() === 'night')
+      contentEl.addClass('fo-theme-night')
     else contentEl.removeClass('fo-theme-night')
 
     const head = contentEl.createDiv({ cls: 'fo-modal-head' })
@@ -887,7 +888,7 @@ export class SettingsModal extends Modal {
       const tc = this.plugin.themeController
       new Setting(panel)
         .setName('一息全局主题')
-        .setDesc('将暖纸色铺到 Obsidian 外壳（标题栏 / 丝带 / 状态栏 / 标签 / 设置）；关闭后仅保留一息页面样式。')
+        .setDesc('将 Dune 色板铺到 Obsidian 外壳（标题栏 / 丝带 / 状态栏 / 标签 / 设置）；关闭后仅保留一息页面样式。')
         .addToggle((t) => {
           t.setValue(tc.isEnabled())
           t.onChange(async (v) => {

@@ -237,10 +237,10 @@ export function abilityGraphSvg(
     const track = n.track === 'ans' ? 'ans' : 'motor'
     const fill = n.attained
       ? track === 'ans'
-        ? 'var(--fo-accent, #c0392b)'
-        : 'var(--fo-track-accent, #2a4a55)'
-      : 'var(--fo-paper, #f7f4ee)'
-    const stroke = track === 'ans' ? 'var(--fo-accent, #c0392b)' : 'var(--fo-track-accent, #2a4a55)'
+        ? 'var(--fo-accent, #7a2e16)'
+        : 'var(--fo-track-accent, #154371)'
+      : 'var(--fo-paper, #dbc7ab)'
+    const stroke = track === 'ans' ? 'var(--fo-accent, #7a2e16)' : 'var(--fo-track-accent, #154371)'
     const opacity = n.attained ? 1 : 0.55
     const ring = n.attained
       ? `<circle class="fo-ag-ring" cx="${n.x}" cy="${n.y}" r="${(n.r + 5).toFixed(1)}" fill="none" stroke="${stroke}" stroke-opacity="0.35" stroke-width="1.2" />`
@@ -249,17 +249,17 @@ export function abilityGraphSvg(
       `<g class="fo-ag-node fo-track--${track}${n.attained ? ' is-attained' : ' is-latent'}" data-ability-id="${esc(n.id)}" data-x="${n.x}" data-y="${n.y}" data-r="${n.r}" opacity="${opacity}" style="cursor:grab">
         ${ring}
         <circle class="fo-ag-dot" cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${fill}" stroke="${stroke}" stroke-width="1.4" />
-        <text class="fo-ag-lv" x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="${n.attained ? 'var(--fo-paper, #f7f4ee)' : stroke}" font-size="10" font-weight="700">${esc(labels.lv(n.level))}</text>
-        <text class="fo-ag-label" x="${n.x}" y="${n.y + n.r + 14}" text-anchor="middle" fill="var(--fo-ink, #1c2420)" font-size="11" font-weight="650">${esc(n.short)}</text>
+        <text class="fo-ag-lv" x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="${n.attained ? 'var(--fo-paper, #dbc7ab)' : stroke}" font-size="10" font-weight="700">${esc(labels.lv(n.level))}</text>
+        <text class="fo-ag-label" x="${n.x}" y="${n.y + n.r + 14}" text-anchor="middle" fill="var(--fo-ink, #433721)" font-size="11" font-weight="650">${esc(n.short)}</text>
       </g>`,
     )
   }
 
   return `<svg class="fo-ability-graph-svg" viewBox="0 0 ${graph.width} ${graph.height}" role="img" aria-label="ability graph" xmlns="http://www.w3.org/2000/svg" data-fo-graph-w="${graph.width}" data-fo-graph-h="${graph.height}">
-    <rect class="fo-ag-hit" x="-4000" y="-4000" width="8000" height="8000" fill="var(--fo-paper, #f7f4ee)" />
+    <rect class="fo-ag-hit" x="-4000" y="-4000" width="8000" height="8000" fill="var(--fo-paper, #dbc7ab)" />
     <g class="fo-ag-world" transform="translate(0,0) scale(1)">
-      <text x="${graph.width / 4}" y="22" text-anchor="middle" class="fo-ag-axis" fill="var(--fo-muted, #5c6b64)" font-size="10" font-weight="700" letter-spacing="0.08em">${esc(labels.motor)}</text>
-      <text x="${(graph.width * 3) / 4}" y="22" text-anchor="middle" class="fo-ag-axis" fill="var(--fo-muted, #5c6b64)" font-size="10" font-weight="700" letter-spacing="0.08em">${esc(labels.ans)}</text>
+      <text x="${graph.width / 4}" y="22" text-anchor="middle" class="fo-ag-axis" fill="var(--fo-muted, #2c455f)" font-size="10" font-weight="700" letter-spacing="0.08em">${esc(labels.motor)}</text>
+      <text x="${(graph.width * 3) / 4}" y="22" text-anchor="middle" class="fo-ag-axis" fill="var(--fo-muted, #2c455f)" font-size="10" font-weight="700" letter-spacing="0.08em">${esc(labels.ans)}</text>
       <line class="fo-ag-divider" x1="${graph.width / 2}" y1="32" x2="${graph.width / 2}" y2="${graph.height - 20}" stroke="var(--fo-ink-12, rgba(28,36,32,0.12))" stroke-dasharray="3 4" />
       <g class="fo-ag-edges">${lines.join('')}</g>
       <g class="fo-ag-nodes">${nodes.join('')}</g>

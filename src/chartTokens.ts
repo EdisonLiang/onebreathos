@@ -6,7 +6,7 @@
  *
  * ⚠ Chart.js 画在 canvas 上，canvas 不解析 CSS 变量 —— 颜色得先从计算样式里
  * 取出真值（跟 feelingPoolField.ts 一个路子）。所以这里给的是函数，不是常量。
- * 主题一换（深色走 Dracula），图上的颜色自动跟着换，不用再改代码。
+ * 主题一换（深色走 Dune 夜间），图上的颜色自动跟着换，不用再改代码。
  */
 
 /** 取一个 CSS 变量的真值；取不到就用兜底色。 */
@@ -50,16 +50,16 @@ export type FoChartTokens = {
  */
 export function foChartTokens(root: HTMLElement): FoChartTokens {
   const style = getComputedStyle(root)
-  const paper = cssVar(style, '--fo-paper', '#f7f4ee')
-  const ink = cssVar(style, '--fo-ink', '#1c2420')
-  const accent = cssVar(style, '--fo-accent', '#c0392b')
+  const paper = cssVar(style, '--fo-paper', '#dbc7ab')
+  const ink = cssVar(style, '--fo-ink', '#433721')
+  const accent = cssVar(style, '--fo-accent', '#7a2e16')
   return {
     paper,
     ink,
-    muted: cssVar(style, '--fo-muted', '#5c6b64'),
+    muted: cssVar(style, '--fo-muted', '#2c455f'),
     accent,
-    area: withAlpha(accent, 0.14, 'rgba(192, 57, 43, 0.14)'),
-    grid: withAlpha(ink, 0.12, 'rgba(28, 36, 32, 0.12)'),
-    border: withAlpha(ink, 0.18, 'rgba(28, 36, 32, 0.18)'),
+    area: withAlpha(accent, 0.14, 'rgba(154, 73, 49, 0.14)'),
+    grid: withAlpha(ink, 0.12, 'rgba(67, 55, 33, 0.12)'),
+    border: withAlpha(ink, 0.18, 'rgba(67, 55, 33, 0.18)'),
   }
 }

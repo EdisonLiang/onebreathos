@@ -184,7 +184,17 @@ export default class FreedivingOsPlugin extends Plugin {
   }
 
   async onload() {
-    this.data = migratePluginData(await this.loadData())
+    const rawData: unknown = await this.loadData()
+    this.data = migratePluginData(rawData)
+    // 日夜档从旧的 'day'（当年那版的默认值，多数人没主动挑过）迁到 auto。
+    // 迁过一次就把标记落盘 —— 之后用户手动选日间/夜间就一直算数，不再被拽回去。
+    const rawAutoMigrated =
+      !!rawData && typeof rawData === 'object'
+        ? (rawData as Record<string, unknown>).themeAutoMigrated === true
+        : false
+    if (this.data.themeAutoMigrated && !rawAutoMigrated) {
+      await this.saveData(this.data)
+    }
     // UI language follows Obsidian app language (English pack first).
     const locale = syncLocaleFromObsidian()
     if (this.data.locale !== locale) {
@@ -208,6 +218,8 @@ export default class FreedivingOsPlugin extends Plugin {
     this.addSettingTab(new FreedivingSettingTab(this))
     installSettingsNavChrome(this)
     this.themeController.applyAll()
+    // 跟随档：Obsidian 换主题（css-change）与系统切深浅色都接上
+    this.themeController.startAutoWatch()
     this.updater.hydrateFromData()
     this.updater.scheduleAutoCheck()
     // 授权：读回记录算出状态，之后每 24h 静默复验一次。

@@ -40,8 +40,8 @@ export function planetStageSvg(rings: OrbitRing[]): string {
       <svg class="fo-planet-svg" viewBox="0 0 320 320" role="img" aria-label="三圈轨道：下水、专注、水灵">
         <circle cx="160" cy="160" r="148" class="fo-planet-orbit-guide" fill="none" stroke="var(--fo-ink-12, rgba(28,36,32,0.12))" stroke-width="1"/>
         ${planetRingsSvg(rings)}
-        <circle cx="160" cy="160" r="42" class="fo-planet-core" fill="var(--fo-paper, #f7f4ee)" stroke="var(--fo-ink, #1c2420)" stroke-width="1.2"/>
-        <text x="160" y="156" text-anchor="middle" class="fo-planet-core-label" fill="var(--fo-ink, #1c2420)" font-size="18" font-weight="700">水</text>
-        <text x="160" y="176" text-anchor="middle" class="fo-planet-core-sub" fill="var(--fo-muted, #5c6b64)" font-size="14">灵</text>
+        <circle cx="160" cy="160" r="42" class="fo-planet-core" fill="var(--fo-paper, #dbc7ab)" stroke="var(--fo-ink, #433721)" stroke-width="1.2"/>
+        <text x="160" y="156" text-anchor="middle" class="fo-planet-core-label" fill="var(--fo-ink, #433721)" font-size="18" font-weight="700">水</text>
+        <text x="160" y="176" text-anchor="middle" class="fo-planet-core-sub" fill="var(--fo-muted, #2c455f)" font-size="14">灵</text>
       </svg>`
 }
