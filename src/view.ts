@@ -176,6 +176,7 @@ import {
   parseReviewSections,
   reviewStreakDays,
   writeReviewSections,
+  type ReviewAutoStats,
   type ReviewPeriod,
 } from './reviews'
 import {
@@ -225,7 +226,32 @@ const ROOM_ICONS: Record<Room, string> = {
   ability: 'user',
 }
 
-/** 项目周期的一行摘要 —— 持续周数 + 起止日期 */
+/**
+ * 项目周期的当前进度 —— 未开始 / 第 N 周 / 已结束。
+ *
+ * 只在界面上显示，不写进笔记正文：写进去的「第 3 周」下周就过期了，
+ * 笔记里留「持续 + 起止」这类设定值就够。
+ */
+function projectPeriodProgress(
+  project: FoProject,
+  today = localDateKey(),
+): string | null {
+  const start = project.start_date
+  const end = project.end_date
+  if (!start && !end) return null
+  if (start && today < start) return t('training.notStarted')
+  if (end && today > end) return t('training.ended')
+  const weeks = project.period_weeks
+  if (!start || weeks == null) return null
+  const days = Math.floor(
+    (Date.parse(today) - Date.parse(start)) / 86400000,
+  )
+  if (!Number.isFinite(days)) return null
+  const week = Math.min(weeks, Math.max(1, Math.floor(days / 7) + 1))
+  return t('training.weekOf', { n: week, total: weeks })
+}
+
+/** 项目周期的一行摘要 —— 持续周数 + 起止日期 + 当前进度 */
 function projectPeriodText(project: FoProject): string {
   const bits: string[] = []
   if (project.period_weeks != null)
@@ -233,7 +259,25 @@ function projectPeriodText(project: FoProject): string {
   if (project.start_date || project.end_date) {
     bits.push(`${project.start_date ?? '—'} → ${project.end_date ?? '—'}`)
   }
+  const progress = projectPeriodProgress(project)
+  if (progress) bits.push(progress)
   return bits.join(' · ')
+}
+
+/** 复盘自动统计的每一行 —— 界面和笔记用同一套口径 */
+function reviewStatRows(stats: ReviewAutoStats): string[] {
+  const rows = [
+    `${t('review.statSessions')}${stats.sessionsDone}`,
+    `${t('review.statCompleted')}${stats.sessionsCompleted}`,
+    `${t('review.statSets')}${stats.setsDone}`,
+    `${t('review.statLogs')}${stats.logsFilled}`,
+    `${t('review.statFeelings')}${stats.feelingsLogged}`,
+  ]
+  if (stats.avgRpe != null)
+    rows.push(`${t('review.statLoad')}${stats.avgRpe.toFixed(1)}`)
+  if (stats.avgCalm != null)
+    rows.push(`${t('review.statCalmAvg')}${stats.avgCalm.toFixed(1)}`)
+  return rows
 }
 
 /** 计划输入框的值 —— 空串算没填 */
@@ -2500,18 +2544,12 @@ export class FreedivingMainView extends ItemView {
       this.plugin.feelings,
       project?.id ?? null,
     )
-    todayPanel.createDiv({
-      cls: 'fo-review-today-stat',
-      text: `${t('review.statSessions')}${stats.sessionsDone}`,
-    })
-    todayPanel.createDiv({
-      cls: 'fo-review-today-stat',
-      text: `${t('review.statSets')}${stats.setsDone}`,
-    })
-    todayPanel.createDiv({
-      cls: 'fo-review-today-stat',
-      text: `${t('review.statFeelings')}${stats.feelingsLogged}`,
-    })
+    for (const row of reviewStatRows(stats)) {
+      todayPanel.createDiv({
+        cls: 'fo-review-today-stat',
+        text: row,
+      })
+    }
   }
 
   private async openReviewPeriod(period: ReviewPeriod) {
@@ -2562,12 +2600,14 @@ export class FreedivingMainView extends ItemView {
     const raw = await this.app.vault.read(file as import('obsidian').TFile)
     const sections = parseReviewSections(raw)
     const period = review.period
+    // 统计按**复盘自己绑的项目**算，不是按当前切着的项目 ——
+    // 打开别的项目的复盘时，数字不该串到当前项目上。
     const stats = computeReviewStats(
       period,
       review.date,
       this.plugin.sessions,
       this.plugin.feelings,
-      this.plugin.getActiveProject()?.id ?? null,
+      review.projectId,
     )
 
     const { body, actions } = openPage(main, {
@@ -2577,11 +2617,8 @@ export class FreedivingMainView extends ItemView {
       lede: t('review.kicker'),
       stats: [
         { value: String(stats.sessionsDone), label: t('review.statSessions').replace('：', '').replace(': ', '') },
-        { value: String(stats.setsDone), label: t('review.statSets').replace('：', '').replace(': ', '') },
-        {
-          value: String(stats.feelingsLogged),
-          label: t('review.statFeelings').replace('：', '').replace(': ', ''),
-        },
+        { value: String(stats.sessionsCompleted), label: t('review.statCompleted').replace('：', '').replace(': ', '') },
+        { value: String(stats.logsFilled), label: t('review.statLogs').replace('：', '').replace(': ', '') },
       ],
       withActions: true,
     })
@@ -2616,15 +2653,56 @@ export class FreedivingMainView extends ItemView {
             : t('review.statsDaily'),
     })
     const autoList = statsBox.createEl('ul', { cls: 'fo-review-auto-list' })
-    autoList.createEl('li', {
-      text: `${t('review.statSessions')}${stats.sessionsDone}`,
+    for (const row of reviewStatRows(stats)) {
+      autoList.createEl('li', { text: row })
+    }
+
+    /* 训练日志摘录 —— 复盘时直接看到当时记了什么 */
+    const logPanel = body.createDiv({ cls: 'fo-review-logs' })
+    logPanel.createDiv({
+      cls: 'fo-review-panel-title',
+      text: t('review.logSection'),
     })
-    autoList.createEl('li', {
-      text: `${t('review.statSets')}${stats.setsDone}`,
-    })
-    autoList.createEl('li', {
-      text: `${t('review.statFeelings')}${stats.feelingsLogged}`,
-    })
+    if (!stats.logExcerpts.length) {
+      logPanel.createDiv({ cls: 'fo-empty', text: t('review.logEmpty') })
+    } else {
+      for (const e of stats.logExcerpts) {
+        const row = logPanel.createDiv({
+          cls: 'fo-review-log-row' + (e.done ? ' is-done' : ''),
+        })
+        const head = row.createDiv({ cls: 'fo-review-log-head' })
+        head.createSpan({ cls: 'fo-review-log-title', text: e.title })
+        const chips = head.createSpan({ cls: 'fo-review-log-chips' })
+        chips.createSpan({ cls: 'fo-type-pill', text: e.typeLabel })
+        if (e.rpe != null) {
+          chips.createSpan({ cls: 'fo-review-log-chip', text: `RPE ${e.rpe}` })
+        }
+        if (e.calm != null) {
+          chips.createSpan({
+            cls: 'fo-review-log-chip',
+            text: `${t('review.logCalm')} ${e.calm}`,
+          })
+        }
+        chips.createSpan({
+          cls: 'fo-review-log-chip',
+          text: e.done ? t('review.logDone') : t('review.logPending'),
+        })
+        if (e.motorNote) {
+          const n = row.createDiv({
+            cls: 'fo-review-log-note fo-track--motor',
+          })
+          n.createSpan({ cls: 'fo-review-log-note-label', text: t('review.logMotor') })
+          n.createSpan({ cls: 'fo-review-log-note-text', text: e.motorNote })
+        }
+        if (e.ansNote) {
+          const n = row.createDiv({
+            cls: 'fo-review-log-note fo-track--ans',
+          })
+          n.createSpan({ cls: 'fo-review-log-note-label', text: t('review.logAns') })
+          n.createSpan({ cls: 'fo-review-log-note-text', text: e.ansNote })
+        }
+      }
+    }
 
     const fields = body.createDiv({ cls: 'fo-review-fields' })
     const makeField = (

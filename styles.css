@@ -4713,7 +4713,7 @@ body.fo-skin-parchment .fo-dive-profile-dot {
 .fo-review-wide { width: 100%; justify-content: center; }
 .fo-review-today-stat {
   font-size: 0.88rem;
-  color: var(--fo-ink-62);
+  color: var(--fo-muted);
   padding: 0.2rem 0;
 }
 .fo-review-auto {
@@ -4724,8 +4724,59 @@ body.fo-skin-parchment .fo-dive-profile-dot {
 .fo-review-auto-list {
   margin: 0;
   padding-left: 1.1rem;
-  color: var(--fo-ink-62);
+  color: var(--fo-muted);
   font-size: 0.88rem;
+}
+.fo-review-logs {
+  border: 1px solid var(--fo-ink-18);
+  background: var(--fo-side);
+  padding: 0.75rem 0.9rem;
+}
+.fo-review-log-row {
+  border-top: 1px solid var(--fo-ink-12);
+  padding: 0.55rem 0 0.45rem;
+}
+.fo-review-log-row:first-of-type {
+  border-top: none;
+  padding-top: 0.3rem;
+}
+.fo-review-log-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.fo-review-log-title {
+  font: 700 0.9rem/1.3 var(--fo-font-sans);
+  color: var(--fo-ink);
+}
+.fo-review-log-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+.fo-review-log-chip {
+  font: 600 0.68rem/1 var(--fo-font-sans);
+  color: var(--fo-ink);
+  border: 1px solid var(--fo-ink-18);
+  padding: 0.16rem 0.36rem;
+}
+/* 轨道色只标「动作 / 体感」这个标签，笔记正文用正文色 —— 教练自己写的话要读得清 */
+.fo-review-log-note {
+  margin-top: 0.3rem;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--fo-ink);
+}
+.fo-review-log-note-label {
+  font-weight: 700;
+}
+.fo-review-log-note-text {
+  color: var(--fo-ink);
+}
+.fo-review-log-row.is-done .fo-review-log-title {
+  color: var(--fo-accent);
 }
 .fo-review-fields { display: flex; flex-direction: column; gap: 0.75rem; }
 .fo-review-field label {

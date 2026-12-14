@@ -5,6 +5,7 @@ import { filesUnder } from './vaultScan'
 import { isReadableSchema } from './schema'
 import { licenseGate } from './license'
 import { FO_SCHEMA, type FoFeeling, type FoSession } from './types'
+import { inferTrainingType, trainingTypeLabel } from './trainingTypes'
 import { t } from './i18n'
 
 export type ReviewPeriod = 'daily' | 'weekly' | 'monthly'
@@ -148,10 +149,54 @@ export function reviewRelPath(
   return `${FOLDERS.dailyReviews}/${dateKey.slice(0, 4)}/${file}`
 }
 
+/** 一条训练日志摘录 —— 复盘时能直接看到当时记了什么 */
+export type ReviewLogExcerpt = {
+  /** 课次标题 */
+  title: string
+  /** 训练类型标签（陆地 / 泳池 / 深度） */
+  typeLabel: string
+  rpe?: number
+  calm?: number
+  /** 动作笔记 */
+  motorNote?: string
+  /** 体感笔记 */
+  ansNote?: string
+  /** 是否勾了「已完成」 */
+  done: boolean
+}
+
 export type ReviewAutoStats = {
+  /** 区间内的课次数（不论有没有勾完成） */
   sessionsDone: number
+  /** 区间内勾了「已完成」的课次数 */
+  sessionsCompleted: number
+  /** 区间内的课组数 */
   setsDone: number
+  /** 感觉记下条数 */
   feelingsLogged: number
+  /** 区间内填了训练日志的课次数 */
+  logsFilled: number
+  /** 平均用力程度（只对填过的课次求） */
+  avgRpe: number | null
+  /** 平均冷静度（只对填过的课次求） */
+  avgCalm: number | null
+  /** 训练日志摘录 */
+  logExcerpts: ReviewLogExcerpt[]
+}
+
+/** 这条课次填过训练日志吗 —— RPE / 冷静度 / 两栏笔记任一有内容就算 */
+function sessionHasLog(s: FoSession): boolean {
+  return (
+    s.rpe != null ||
+    s.calm != null ||
+    Boolean(s.motor_note && s.motor_note.trim()) ||
+    Boolean(s.ans_note && s.ans_note.trim())
+  )
+}
+
+function avgOf(values: number[]): number | null {
+  if (!values.length) return null
+  return values.reduce((a, b) => a + b, 0) / values.length
 }
 
 export function computeReviewStats(
@@ -175,10 +220,34 @@ export function computeReviewStats(
     const key = localDateKey(day)
     return dates.has(key)
   }).length
+  // 复盘看的是「练过什么」—— 训练日志是唯一能证明练过的凭据。
+  const logged = sess.filter(sessionHasLog)
+  const logExcerpts: ReviewLogExcerpt[] = logged.map((s) => ({
+    title: s.title,
+    typeLabel: trainingTypeLabel(inferTrainingType(s)),
+    rpe: s.rpe,
+    calm: s.calm,
+    motorNote: s.motor_note && s.motor_note.trim() ? s.motor_note : undefined,
+    ansNote: s.ans_note && s.ans_note.trim() ? s.ans_note : undefined,
+    done: s.status === 'done',
+  }))
   return {
     sessionsDone: sess.length,
+    sessionsCompleted: sess.filter((s) => s.status === 'done').length,
     setsDone,
     feelingsLogged,
+    logsFilled: logged.length,
+    avgRpe: avgOf(
+      logged
+        .map((s) => s.rpe)
+        .filter((n): n is number => typeof n === 'number'),
+    ),
+    avgCalm: avgOf(
+      logged
+        .map((s) => s.calm)
+        .filter((n): n is number => typeof n === 'number'),
+    ),
+    logExcerpts,
   }
 }
 
@@ -207,17 +276,58 @@ function nextHeading(period: ReviewPeriod): string {
   return t('review.nextDaily')
 }
 
+/**
+ * 训练日志摘录 —— 这一节由工具生成，教练改写的话会在下次保存时被覆盖。
+ * 放在自动统计小节里（`###` 而不是 `##`），所以复盘手写的五个小节不受影响。
+ */
+function logExcerptBlock(stats: ReviewAutoStats): string[] {
+  const out: string[] = [`### ${t('review.logSection')}`, '']
+  if (!stats.logExcerpts.length) {
+    out.push(t('review.logEmpty'))
+    out.push('')
+    return out
+  }
+  for (const e of stats.logExcerpts) {
+    const bits: string[] = [e.typeLabel]
+    if (e.rpe != null) bits.push(`RPE ${e.rpe}`)
+    if (e.calm != null) bits.push(`${t('review.logCalm')} ${e.calm}`)
+    bits.push(e.done ? t('review.logDone') : t('review.logPending'))
+    out.push(`- **${e.title}** · ${bits.join(' · ')}`)
+    if (e.motorNote) out.push(`  - ${t('review.logMotor')}${e.motorNote}`)
+    if (e.ansNote) out.push(`  - ${t('review.logAns')}${e.ansNote}`)
+  }
+  out.push('')
+  return out
+}
+
+/** 自动统计小节 —— 数字 + 训练日志摘录 */
+function statsBlock(period: ReviewPeriod, stats: ReviewAutoStats): string[] {
+  const lines: string[] = [
+    `## ${statsHeading(period)}`,
+    '',
+    `- ${t('review.statSessions')}${stats.sessionsDone}`,
+    `- ${t('review.statCompleted')}${stats.sessionsCompleted}`,
+    `- ${t('review.statSets')}${stats.setsDone}`,
+    `- ${t('review.statLogs')}${stats.logsFilled}`,
+    `- ${t('review.statFeelings')}${stats.feelingsLogged}`,
+  ]
+  if (stats.avgRpe != null) {
+    lines.push(`- ${t('review.statLoad')}${stats.avgRpe.toFixed(1)}`)
+  }
+  if (stats.avgCalm != null) {
+    lines.push(`- ${t('review.statCalmAvg')}${stats.avgCalm.toFixed(1)}`)
+  }
+  lines.push('')
+  lines.push(...logExcerptBlock(stats))
+  return lines
+}
+
 export function reviewBodyTemplate(
   period: ReviewPeriod,
   stats: ReviewAutoStats,
 ): string {
   return [
-    `## ${statsHeading(period)}`,
-    '',
-    `- ${t('review.statSessions')}${stats.sessionsDone}`,
-    `- ${t('review.statSets')}${stats.setsDone}`,
-    `- ${t('review.statFeelings')}${stats.feelingsLogged}`,
-    '',
+    ...statsBlock(period, stats),
     `## ${progressedHeading(period)}`,
     '',
     '',
@@ -462,12 +572,7 @@ export async function writeReviewSections(
   const body = [
     titleLine,
     '',
-    `## ${statsHeading(period)}`,
-    '',
-    `- ${t('review.statSessions')}${stats.sessionsDone}`,
-    `- ${t('review.statSets')}${stats.setsDone}`,
-    `- ${t('review.statFeelings')}${stats.feelingsLogged}`,
-    '',
+    ...statsBlock(period, stats),
     `## ${progressedHeading(period)}`,
     '',
     sections.progressed.trim(),
