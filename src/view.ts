@@ -2516,9 +2516,20 @@ export class FreedivingMainView extends ItemView {
               : t('review.periodDaily'),
       })
       row.createSpan({ cls: 'fo-review-row-title', text: r.title })
+      // 新复盘（0.5.131 起）写的是「课次 · 完成 · 日志」；
+      // 老复盘没记后两项，那两格显示老口径的「课组 · 感觉」——
+      // 不用 0 冒充「一次都没完成」。
+      const meta: string[] = [`${t('review.shortSessions')} ${r.sessionsDone}`]
+      if (r.sessionsCompleted != null) {
+        meta.push(`${t('review.shortCompleted')} ${r.sessionsCompleted}`)
+        meta.push(`${t('review.shortLogs')} ${r.logsFilled ?? 0}`)
+      } else {
+        meta.push(`${t('review.shortSets')} ${r.setsDone}`)
+        meta.push(`${t('review.shortFeelings')} ${r.feelingsLogged}`)
+      }
       row.createSpan({
         cls: 'fo-review-row-meta',
-        text: `${t('review.shortSessions')} ${r.sessionsDone} · ${t('review.shortCompleted')} ${r.sessionsCompleted} · ${t('review.shortLogs')} ${r.logsFilled}`,
+        text: meta.join(' · '),
       })
       row.addEventListener('click', () => {
         this.plugin.openReviewWriter(r.path)
@@ -2601,8 +2612,8 @@ export class FreedivingMainView extends ItemView {
       title: path.split('/').pop()?.replace(/\.md$/, '') || t('review.title'),
       projectId: null,
       sessionsDone: 0,
-      sessionsCompleted: 0,
-      logsFilled: 0,
+      sessionsCompleted: null,
+      logsFilled: null,
       setsDone: 0,
       feelingsLogged: 0,
       path,

@@ -730,6 +730,8 @@ export const en = {
     shortSessions: 'Sessions',
     shortCompleted: 'Done',
     shortLogs: 'Logs',
+    shortSets: 'Sets',
+    shortFeelings: 'Feelings',
     statLoad: 'Avg RPE: ',
     statCalmAvg: 'Avg calm: ',
     logSection: 'Training log',

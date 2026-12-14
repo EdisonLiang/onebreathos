@@ -18,10 +18,10 @@ export type FoReview = {
   title: string
   projectId: string | null
   sessionsDone: number
-  /** 勾了「已完成」的课次数（0.5.131 起写进 frontmatter） */
-  sessionsCompleted: number
-  /** 填过训练日志的课次数（0.5.131 起写进 frontmatter） */
-  logsFilled: number
+  /** 勾了「已完成」的课次数；null = 这份复盘笔记没记这一项（0.5.131 之前建的） */
+  sessionsCompleted: number | null
+  /** 填过训练日志的课次数；null = 这份复盘笔记没记这一项 */
+  logsFilled: number | null
   setsDone: number
   feelingsLogged: number
   path: string
@@ -476,8 +476,13 @@ export function loadReviews(app: App): FoReview[] {
       projectId:
         typeof meta.project_id === 'string' ? meta.project_id : null,
       sessionsDone: Number(meta.sessions_done) || 0,
-      sessionsCompleted: Number(meta.sessions_completed) || 0,
-      logsFilled: Number(meta.logs_filled) || 0,
+      // 老复盘笔记没这两个键 —— 记成 null（不知道），不记成 0（看着像「一次都没完成」）
+      sessionsCompleted:
+        meta.sessions_completed != null
+          ? Number(meta.sessions_completed) || 0
+          : null,
+      logsFilled:
+        meta.logs_filled != null ? Number(meta.logs_filled) || 0 : null,
       setsDone: Number(meta.sets_done) || 0,
       feelingsLogged: Number(meta.feelings_logged) || 0,
       path: file.path,

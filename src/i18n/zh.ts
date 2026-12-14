@@ -716,6 +716,8 @@ export const zh: FoMessages = {
     shortSessions: '课次',
     shortCompleted: '完成',
     shortLogs: '日志',
+    shortSets: '课组',
+    shortFeelings: '感觉',
     statLoad: 'RPE 均值：',
     statCalmAvg: '冷静度均值：',
     logSection: '训练日志',
