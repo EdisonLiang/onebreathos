@@ -3364,17 +3364,19 @@ export class FreedivingMainView extends ItemView {
       })
     }
     const goals = panel.createDiv({ cls: 'fo-dual-goal-row' })
+    // 兜底文案与训练台同一份（defaultDualGoals）—— 别拿标题当目标值。
+    const dualDefaults = defaultDualGoals(getFoLocale())
     const m = goals.createDiv({ cls: 'fo-dual-goal fo-track--motor' })
     m.createDiv({ cls: 'fo-dual-goal-label', text: t('diveLogs.motorGoal') })
     m.createDiv({
       cls: 'fo-dual-goal-val',
-      text: session.motor_goal || t('dual.motorGoal'),
+      text: session.motor_goal || dualDefaults.motor,
     })
     const a = goals.createDiv({ cls: 'fo-dual-goal fo-track--ans' })
     a.createDiv({ cls: 'fo-dual-goal-label', text: t('diveLogs.ansGoal') })
     a.createDiv({
       cls: 'fo-dual-goal-val',
-      text: session.ans_goal || t('dual.ansGoal'),
+      text: session.ans_goal || dualDefaults.ans,
     })
     panel
       .createEl('button', {
