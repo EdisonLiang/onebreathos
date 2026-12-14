@@ -1588,6 +1588,17 @@ async function patchFeelingFrontmatter(
 ): Promise<boolean> {
   const file = app.vault.getAbstractFileByPath(feeling.path)
   if (!(file instanceof TFile)) return false
+  // 值已经是对的了就不必再写：内容没变就不会有 changed 事件，
+  // 干等兜底超时反而更慢。
+  const meta = app.metadataCache.getFileCache(file)?.frontmatter ?? {}
+  const same =
+    (patch.status == null || fmStr(meta.status) === patch.status) &&
+    (patch.hatched == null || !!meta.hatched === patch.hatched) &&
+    (patch.session_id === undefined ||
+      fmStr(meta.session_id) === (patch.session_id ?? '')) &&
+    (patch.is_global == null || !!meta.is_global === patch.is_global) &&
+    (patch.track == null || fmStr(meta.track) === patch.track)
+  if (same) return true
   await withCacheSettled(app, file.path, () =>
     app.fileManager.processFrontMatter(
       file,
