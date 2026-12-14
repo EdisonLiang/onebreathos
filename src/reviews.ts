@@ -339,23 +339,33 @@ function logExcerptBlock(stats: ReviewAutoStats): string[] {
   return out
 }
 
-/** 自动统计小节 —— 数字 + 训练日志摘录 */
-function statsBlock(period: ReviewPeriod, stats: ReviewAutoStats): string[] {
-  const lines: string[] = [
-    `## ${statsHeading(period)}`,
-    '',
-    `- ${t('review.statSessions')}${stats.sessionsDone}`,
-    `- ${t('review.statCompleted')}${stats.sessionsCompleted}`,
-    `- ${t('review.statSets')}${stats.setsDone}`,
-    `- ${t('review.statLogs')}${stats.logsFilled}`,
-    `- ${t('review.statFeelings')}${stats.feelingsLogged}`,
+/**
+ * 复盘自动统计的每一行 —— 复盘页与复盘笔记用同一套口径。
+ *
+ * 放在一处是有原因的：两边各写一份，迟早会漂移 —— 笔记里写七行、页上写六行，
+ * 教练对照着看就会以为哪个数不对。
+ */
+export function reviewStatRows(stats: ReviewAutoStats): string[] {
+  const rows = [
+    `${t('review.statSessions')}${stats.sessionsDone}`,
+    `${t('review.statCompleted')}${stats.sessionsCompleted}`,
+    `${t('review.statSets')}${stats.setsDone}`,
+    `${t('review.statLogs')}${stats.logsFilled}`,
+    `${t('review.statFeelings')}${stats.feelingsLogged}`,
   ]
   if (stats.avgRpe != null) {
-    lines.push(`- ${t('review.statLoad')}${stats.avgRpe.toFixed(1)}`)
+    rows.push(`${t('review.statLoad')}${stats.avgRpe.toFixed(1)}`)
   }
   if (stats.avgCalm != null) {
-    lines.push(`- ${t('review.statCalmAvg')}${stats.avgCalm.toFixed(1)}`)
+    rows.push(`${t('review.statCalmAvg')}${stats.avgCalm.toFixed(1)}`)
   }
+  return rows
+}
+
+/** 自动统计小节 —— 数字 + 训练日志摘录 */
+function statsBlock(period: ReviewPeriod, stats: ReviewAutoStats): string[] {
+  const lines: string[] = [`## ${statsHeading(period)}`, '']
+  for (const row of reviewStatRows(stats)) lines.push(`- ${row}`)
   lines.push('')
   lines.push(...logExcerptBlock(stats))
   return lines

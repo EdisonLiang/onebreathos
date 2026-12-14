@@ -174,9 +174,9 @@ import {
   createOrOpenReview,
   localDateKey,
   parseReviewSections,
+  reviewStatRows,
   reviewStreakDays,
   writeReviewSections,
-  type ReviewAutoStats,
   type ReviewPeriod,
 } from './reviews'
 import {
@@ -262,21 +262,7 @@ function projectPeriodText(project: FoProject): string {
   return bits.join(' · ')
 }
 
-/** 复盘自动统计的每一行 —— 界面和笔记用同一套口径 */
-function reviewStatRows(stats: ReviewAutoStats): string[] {
-  const rows = [
-    `${t('review.statSessions')}${stats.sessionsDone}`,
-    `${t('review.statCompleted')}${stats.sessionsCompleted}`,
-    `${t('review.statSets')}${stats.setsDone}`,
-    `${t('review.statLogs')}${stats.logsFilled}`,
-    `${t('review.statFeelings')}${stats.feelingsLogged}`,
-  ]
-  if (stats.avgRpe != null)
-    rows.push(`${t('review.statLoad')}${stats.avgRpe.toFixed(1)}`)
-  if (stats.avgCalm != null)
-    rows.push(`${t('review.statCalmAvg')}${stats.avgCalm.toFixed(1)}`)
-  return rows
-}
+/** 复盘自动统计的每一行 —— 与复盘笔记共用 reviews.ts 里的同一套口径 */
 
 /** 计划输入框的值 —— 空串算没填 */
 function readPlanValue(
