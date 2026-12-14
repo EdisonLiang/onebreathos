@@ -83,6 +83,9 @@ export class LessonCardModal extends Modal {
     const { contentEl } = this
     contentEl.empty()
     contentEl.addClass('fo-lesson-card')
+    // 深色：课卡模版自带一套纸色令牌，跟着主题走（styles.css 里同一组 :is()）
+    if (this.plugin.data.theme === 'night') contentEl.addClass('fo-theme-night')
+    else contentEl.removeClass('fo-theme-night')
 
     const head = contentEl.createDiv({ cls: 'fo-modal-head' })
     const titles = head.createDiv()

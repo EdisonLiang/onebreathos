@@ -70,7 +70,7 @@
 .fo-btn {
   appearance: none;
   border: 1px solid var(--fo-line);
-  background: #fff9ef;
+  background: var(--fo-surface, #fff9ef);
   color: var(--fo-ink);
   border-radius: 4px;
   padding: 0.45rem 0.85rem;
@@ -91,7 +91,7 @@
 .fo-btn-primary {
   background: var(--fo-ink);
   border-color: var(--fo-ink);
-  color: #f8f5ef;
+  color: var(--fo-on-accent, #f8f5ef);
 }
 
 .fo-btn-primary:hover:not(:disabled) {
@@ -101,7 +101,7 @@
 .fo-btn-danger {
   background: var(--fo-accent, #c0392b);
   border-color: var(--fo-accent, #c0392b);
-  color: #f8f5ef;
+  color: var(--fo-on-accent, #f8f5ef);
 }
 
 .fo-btn-danger:hover:not(:disabled) {
@@ -159,7 +159,7 @@
 .fo-template-card.is-selected {
   border-color: var(--fo-ink);
   box-shadow: inset 3px 0 0 var(--fo-accent);
-  background: #fff9ef;
+  background: var(--fo-surface-hi, #fff9ef);
 }
 
 .fo-en {
@@ -273,7 +273,7 @@
   border-radius: 4px;
   padding: 0.5rem 0.65rem;
   font: inherit;
-  background: #fff9ef;
+  background: var(--fo-surface, #fff9ef);
   color: var(--fo-ink);
 }
 
@@ -323,7 +323,7 @@
   text-align: left;
   border: 1px solid var(--fo-line);
   border-radius: 5px;
-  background: #fff9ef;
+  background: var(--fo-surface, #fff9ef);
   padding: 0.55rem 0.6rem;
   cursor: pointer;
   display: flex;
@@ -342,7 +342,7 @@
 }
 
 .fo-lib-card:hover {
-  background: #fffcf7;
+  background: var(--fo-surface-hi, #fffcf7);
 }
 
 .fo-lib-card-title {
@@ -400,7 +400,7 @@
   align-items: center;
   padding: 0.4rem 0.45rem;
   border-radius: 4px;
-  background: #fff9ef;
+  background: var(--fo-surface, #fff9ef);
   border: 1px solid var(--fo-line);
 }
 
@@ -443,7 +443,7 @@
 }
 
 .workspace-leaf-content[data-type="freediving-os-sidebar"] {
-  background: #f3eee4;
+  background: var(--fo-side, #f3eee4);
 }
 
 .fo-os-root {
@@ -471,6 +471,12 @@
   --fo-skill-rgb: 42 111 91;
   --fo-assess: #8a4b2a;
   --fo-assess-rgb: 138 75 42;
+  /* 星球台三条轨道弧：与图例点色共用同一组令牌，night 下才不会再各画各的 */
+  --fo-ring-sea: #2a4a55;
+  --fo-ring-ink: #1a1a1a;
+  --fo-ring-accent: #8b2e2e;
+  --fo-track-accent: #2a4a55;
+  --fo-track-accent-rgb: 42 74 85;
   --fo-hover: rgba(255, 255, 255, 0.45);
   --fo-font-sans: "Helvetica Neue", "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", sans-serif;
@@ -482,28 +488,90 @@
   background: var(--fo-paper);
 }
 
-.fo-os-root.fo-theme-night {
-  --fo-ink: #e8e2d6;
-  --fo-ink-rgb: 232 226 214;
-  --fo-ink-62: rgb(232 226 214 / 62%);
-  --fo-ink-48: rgb(232 226 214 / 48%);
-  --fo-ink-30: rgb(232 226 214 / 30%);
-  --fo-ink-18: rgb(232 226 214 / 18%);
-  --fo-ink-12: rgb(232 226 214 / 12%);
-  --fo-ink-04: rgb(232 226 214 / 4%);
-  --fo-muted: #9aa396;
-  --fo-muted-rgb: 154 163 150;
-  --fo-paper: #2a2c2a;
-  --fo-paper-rgb: 42 44 42;
-  --fo-side: #232523;
-  --fo-side-rgb: 35 37 35;
-  --fo-line: #3a3d3a;
-  --fo-line-rgb: 58 61 58;
-  --fo-accent: #d4655a;
-  --fo-accent-rgb: 212 101 90;
-  --fo-blush: rgb(212 101 90 / 16%);
+/* ===== Dark 模式 · Dracula =====
+   色板与字体按 dracula/obsidian 主题来（github.com/dracula/obsidian，theme.css）：
+   底 #282a36 · 当前行 #44475a · 字 #f8f8f2 · 注释 #6272a4
+   青 #8be9fd · 绿 #50fa7b · 橙 #ffb86c · 粉 #ff79c6 · 紫 #bd93f9
+   红 #ff5555 · 黄 #f1fa8c
+   字体用主题自己声明的 Avenir / Avenir Next —— 不引网络字体，中文回落苹方。
+
+   两个落点一起换：FO 自己的面板（.fo-os-root）与 Obsidian 外壳（body）。
+   以前 night 只换了前者，而 body.fo-theme-enabled 那段没排除 night，
+   于是深色下外壳还留着浅色暖纸的令牌，等于两套纸拼在一起。
+
+   :is() 的特异度按最具体那个参数算（0,2,1），盖得住
+   body.fo-theme-enabled（0,1,1）与 .fo-os-root（0,1,0）。 */
+:is(
+  .fo-os-root.fo-theme-night,
+  body.fo-theme-night.fo-theme-enabled,
+  .fo-lesson-card.fo-theme-night
+) {
+  --fo-ink: #f8f8f2;
+  --fo-ink-rgb: 248 248 242;
+  --fo-ink-62: rgb(248 248 242 / 62%);
+  --fo-ink-48: rgb(248 248 242 / 48%);
+  --fo-ink-30: rgb(248 248 242 / 30%);
+  --fo-ink-18: rgb(248 248 242 / 18%);
+  --fo-ink-12: rgb(248 248 242 / 12%);
+  --fo-ink-04: rgb(248 248 242 / 4%);
+  --fo-muted: #6272a4;
+  --fo-muted-rgb: 98 114 164;
+  --fo-paper: #282a36;
+  --fo-paper-rgb: 40 42 54;
+  --fo-side: #20212b;
+  --fo-side-rgb: 32 33 43;
+  --fo-line: #44475a;
+  --fo-line-rgb: 68 71 90;
+  --fo-accent: #50fa7b;
+  --fo-accent-rgb: 80 250 123;
+  --fo-blush: rgb(80 250 123 / 16%);
   --fo-hover: rgba(255, 255, 255, 0.06);
-  background: #1f211f;
+  --fo-skill: #8be9fd;
+  --fo-skill-rgb: 139 233 253;
+  --fo-skill-bg: rgb(139 233 253 / 12%);
+  --fo-skill-bg-rgb: 139 233 253;
+  --fo-assess: #ffb86c;
+  --fo-assess-rgb: 255 184 108;
+  --fo-assess-bg: rgb(255 184 108 / 12%);
+  --fo-assess-bg-rgb: 255 184 108;
+  /* 星球台三条轨道弧：与图例点色共用同一组令牌，night 下才不会再各画各的 */
+  --fo-ring-sea: #8be9fd;
+  --fo-ring-ink: #bd93f9;
+  --fo-ring-accent: #ff79c6;
+  --fo-track-accent: #8be9fd;
+  --fo-track-accent-rgb: 139 233 253;
+  --fo-rl-faint: #6272a4;
+  --fo-rl-faint-rgb: 98 114 164;
+  --fo-flow-canvas-line: rgb(248 248 242 / 12%);
+  --fo-flow-canvas-ripple: rgb(248 248 242 / 18%);
+  --fo-flow-canvas-ring: rgb(139 233 253 / 22%);
+  /* 页面表面：卡片 / 输入框 / 悬停。日间每处各用各的字面量做兜底，
+     夜里统一成 Dracula 的三层表面 —— 抬一点，但不喧宾夺主 */
+  --fo-surface: #30313f;
+  --fo-surface-hi: #3b3d4d;
+  --fo-surface-2: #20212b;
+  /* 强调色上的字：Dracula 的规矩是深字压亮底（text-on-accent） */
+  --fo-on-accent: #282a36;
+  /* Dracula 是通篇无衬线的界面主题，衬线位也交给 Avenir（中文回落苹方） */
+  --fo-font-sans: "Avenir", "Avenir Next", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
+  --fo-font-serif: "Avenir Next", "Avenir", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
+  background: #282a36;
+  color-scheme: dark;
+}
+
+/* 外壳专属令牌：与上面 body.fo-theme-enabled 那段一一对应。
+   --fo-ink-06 / 08 只在外壳层用（悬停底色），不进 FO 面板那一组。 */
+body.fo-theme-night.fo-theme-enabled {
+  --fo-ink-06: rgb(248 248 242 / 6%);
+  --fo-ink-08: rgb(248 248 242 / 8%);
+  --fo-paper-56: rgb(40 42 54 / 56%);
+  --fo-paper-72: rgb(40 42 54 / 72%);
+  --fo-paper-88: rgb(40 42 54 / 88%);
+  --fo-panel: #282a36;
+  --fo-panel-rgb: 40 42 54;
+  --fo-glass: rgb(40 42 54 / 86%);
 }
 
 .fo-native-sidebar,
@@ -3274,11 +3342,11 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 /* ===== Appearance · 一息 themeController flags ===== */
 
 body.fo-theme-enabled:not(.fo-chrome-off) .workspace-leaf-content[data-type="freediving-os-sidebar"] {
-  background: #f3eee4;
+  background: var(--fo-side, #f3eee4);
 }
 
 body.fo-theme-enabled:not(.fo-chrome-off) .workspace-leaf-content[data-type="freediving-os-main"] {
-  background: #f7f4ee;
+  background: var(--fo-paper, #f7f4ee);
 }
 
 body.fo-theme-enabled.fo-chrome-off .workspace-leaf-content[data-type="freediving-os-sidebar"],
@@ -3356,7 +3424,7 @@ body.fo-theme-enabled[data-fo-desk="stack"]:not(.fo-chrome-off)
   z-index: 5;
   border: 1px solid #1c2420;
   border-radius: 3px;
-  background: var(--background-primary, #f7f4ee);
+  background: var(--background-primary, var(--fo-paper, #f7f4ee));
   overflow: hidden;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -3371,7 +3439,7 @@ body.fo-theme-enabled[data-fo-desk="island"]:not(.fo-chrome-off)
   height: calc(100% - 28px);
   border: 1px solid #1c2420;
   border-radius: 3px;
-  background: var(--background-primary, #f7f4ee);
+  background: var(--background-primary, var(--fo-paper, #f7f4ee));
   overflow: hidden;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -3395,7 +3463,7 @@ body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off)
   border: none;
   border-right: 1px solid #1c2420;
   border-radius: 0;
-  background: var(--background-primary, #f7f4ee);
+  background: var(--background-primary, var(--fo-paper, #f7f4ee));
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -3408,19 +3476,25 @@ body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off)
 }
 
 body.fo-theme-enabled[data-fo-desk="seam"]:not(.fo-chrome-off) .workspace-ribbon {
-  background: var(--background-primary, #f7f4ee);
+  background: var(--background-primary, var(--fo-paper, #f7f4ee));
 }
 
-/* FO night desk (一息 theme-dark desk) */
+/* FO night desk (一息 theme-dark desk) —— 桌面底色走 Dracula：
+   secondary #20212b，点阵用 current line #44475a */
 body.fo-theme-night.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace {
-  background-color: #141414;
-  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1.4px);
+  background-color: #20212b;
+  background-image: radial-gradient(circle, rgba(68, 71, 90, 0.55) 1px, transparent 1.4px);
   background-size: 22px 22px;
+}
+
+body.fo-theme-night.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off)
+  :is(.app-container, .horizontal-main-container) {
+  background-color: #20212b;
 }
 
 body.fo-theme-night.fo-theme-enabled[data-fo-desk="stack"]:not(.fo-chrome-off)
   .workspace-split.mod-left-split {
-  border-color: rgba(255, 255, 255, 0.28);
+  border-color: rgba(68, 71, 90, 0.9);
   box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.7);
 }
 
@@ -3521,6 +3595,10 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)) .nav-buttons-container {
    Gated by body.fo-theme-enabled:not(.fo-chrome-off). FO pages keep paper when chrome-off. */
 
 body.fo-theme-enabled {
+  /* 这里必须是直接赋值，不能写 var(--fo-paper, …)：自定义属性自引用会触发
+     CSS 变量循环，该属性会算成 guaranteed-invalid，于是下面所有
+     var(--fo-paper) / var(--fo-side)（--background-primary、--modal-background …）
+     一起失效，深色下外壳背景直接透明。night 的值由上面 :is() 那块覆盖。 */
   --fo-paper: #f7f4ee;
   --fo-paper-rgb: 247 244 238;
   --fo-side: #f3eee4;
@@ -3590,6 +3668,18 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)) {
   color: var(--fo-ink);
   color-scheme: light;
   background: var(--fo-paper);
+}
+
+/* 外壳层的 Obsidian 变量：night 下这几个写死的暖色换成 Dracula。
+   其余变量都跟着 --fo-* 令牌走，Dracula 化后自动就是对的。 */
+body.fo-theme-night.fo-theme-enabled:where(:not(.fo-chrome-off)) {
+  --background-primary-alt: #44475a;
+  --background-modifier-form-field-highlighted: #44475a;
+  --interactive-hover: #44475a;
+  --interactive-accent-hover: var(--fo-accent);
+  --text-accent-hover: var(--fo-accent);
+  --nav-item-background-active: rgb(80 250 123 / 12%);
+  color-scheme: dark;
 }
 
 body.fo-theme-enabled:where(:not(.fo-chrome-off)):not([data-fo-desk])
@@ -4020,7 +4110,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
   border: 1px solid var(--fo-ink);
   border-left: none;
   border-right: none;
-  background: #dfe8df;
+  background: var(--fo-surface-2, #dfe8df);
   position: relative;
   overflow: hidden;
   z-index: 0;
@@ -4079,7 +4169,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off))
   padding: 0;
   border: none;
   font: inherit;
-  background: #dfe8df;
+  background: var(--fo-surface-2, #dfe8df);
   transform: none;
 }
 .fo-dive-location-map .leaflet-map-pane,
@@ -6161,16 +6251,16 @@ button.fo-wiki-link:hover {
   margin: 0;
   border: 0;
   border-radius: 0;
-  background: #f3f1ec;
+  background: var(--fo-surface-2, #f3f1ec);
 }
 .fo-wiki-md-img.is-loading {
   min-height: 120px;
   background: repeating-linear-gradient(
     -45deg,
-    #f3f1ec,
-    #f3f1ec 8px,
-    #ebe8e1 8px,
-    #ebe8e1 16px
+    var(--fo-surface-2, #f3f1ec),
+    var(--fo-surface-2, #f3f1ec) 8px,
+    var(--fo-surface-hi, #ebe8e1) 8px,
+    var(--fo-surface-hi, #ebe8e1) 16px
   );
 }
 .fo-wiki-md-figcaption {
@@ -6706,10 +6796,10 @@ button.fo-wiki-link:hover {
   border-radius: 50%;
   margin-right: 0.3rem;
   vertical-align: middle;
-  background: #2a4a55;
+  background: var(--fo-ring-sea, #2a4a55);
 }
-.fo-planet-ring-legend li[data-tone="ink"] .dot { background: #1a1a1a; }
-.fo-planet-ring-legend li[data-tone="accent"] .dot { background: #8b2e2e; }
+.fo-planet-ring-legend li[data-tone="ink"] .dot { background: var(--fo-ring-ink, #1a1a1a); }
+.fo-planet-ring-legend li[data-tone="accent"] .dot { background: var(--fo-ring-accent, #8b2e2e); }
 .fo-planet-stats { display: flex; flex-direction: column; gap: 0.45rem; }
 .fo-planet-stat {
   border: 1px solid var(--fo-ink-18);
@@ -6764,14 +6854,14 @@ button.fo-wiki-link:hover {
 .fo-depth-track {
   position: relative;
   border: 1px solid var(--fo-ink-18);
-  background: linear-gradient(180deg, #f7f4ee 0%, #d9cfc0 100%);
+  background: linear-gradient(180deg, var(--fo-paper, #f7f4ee) 0%, var(--fo-surface-2, #d9cfc0) 100%);
   min-height: 260px;
 }
 .fo-depth-fill {
   position: absolute;
   left: 0; right: 0; bottom: 0;
   background: var(--fo-accent);
-  background: color-mix(in srgb, var(--fo-accent) 35%, #c4b7a4);
+  background: color-mix(in srgb, var(--fo-accent) 35%, var(--fo-surface-2, #c4b7a4));
 }
 .fo-depth-now {
   position: absolute;
@@ -6838,11 +6928,11 @@ button.fo-wiki-link:hover {
   margin-right: 0.25rem;
 }
 .fo-track--motor, .fo-track-pill.fo-track--motor {
-  --fo-track-accent: #2a4a55;
-  --fo-track-accent-rgb: 42 74 85;
+  /* 令牌从 .fo-os-root 继承，night 下换 Dracula 的青 —— 不在这里写死，
+     否则本地声明会把祖先的 night 覆盖掉 */
   border-color: var(--fo-ink-18);
-  border-color: color-mix(in srgb, #2a4a55 45%, var(--fo-ink-18));
-  color: #2a4a55;
+  border-color: color-mix(in srgb, var(--fo-track-accent, #2a4a55) 45%, var(--fo-ink-18));
+  color: var(--fo-track-accent, #2a4a55);
 }
 .fo-track--ans, .fo-track-pill.fo-track--ans {
   --fo-track-accent: var(--fo-accent, #c0392b);
@@ -7437,7 +7527,7 @@ body.theme-dark img.leaflet-tile,
   gap: 12px;
   padding: 16px 14px 18px;
   border-right: 1px solid rgba(28, 36, 32, 0.12);
-  background: #f3ebe0;
+  background: var(--fo-surface-2, #f3ebe0);
   overflow: auto;
 }
 .fo-nb-mast {
@@ -7468,7 +7558,7 @@ body.theme-dark img.leaflet-tile,
   align-items: center;
   gap: 8px;
   border: 1px solid rgba(28, 36, 32, 0.16);
-  background: #faf6ef;
+  background: var(--fo-surface, #faf6ef);
   padding: 6px 10px;
 }
 .fo-nb-search input {
@@ -7484,7 +7574,7 @@ body.theme-dark img.leaflet-tile,
   color: #7a8380;
   border: 1px solid rgba(28, 36, 32, 0.12);
   padding: 1px 5px;
-  background: #f3ebe0;
+  background: var(--fo-surface-2, #f3ebe0);
 }
 .fo-nb-all-line {
   display: flex;
@@ -7524,14 +7614,14 @@ body.theme-dark img.leaflet-tile,
   gap: 6px;
   text-align: left;
   border: 1px solid rgba(28, 36, 32, 0.1);
-  background: #faf6ef;
+  background: var(--fo-surface, #faf6ef);
   padding: 12px 12px 10px;
   cursor: pointer;
   color: #1c2420;
   min-height: 64px;
 }
 .fo-nb-cat-tile.is-active {
-  background: #f3ddd6;
+  background: var(--fo-surface-hi, #f3ddd6);
   border-color: rgba(192, 57, 43, 0.35);
   color: #7a1f18;
 }
@@ -7556,7 +7646,7 @@ body.theme-dark img.leaflet-tile,
 .fo-nb-project-filter select,
 .fo-nb-project-linker select {
   border: 1px solid rgba(28, 36, 32, 0.14);
-  background: #faf6ef;
+  background: var(--fo-surface, var(--fo-surface, #faf6ef));
   font-size: 12px;
   padding: 3px 6px;
   color: #1c2420;
@@ -7594,10 +7684,10 @@ body.theme-dark img.leaflet-tile,
   line-height: 1.45;
 }
 .fo-notebook-page button.fo-nb-item:hover {
-  background: #f6efe6;
+  background: var(--fo-surface-hi, #f6efe6);
 }
 .fo-notebook-page button.fo-nb-item.is-current {
-  background: #f8ebe6;
+  background: var(--fo-surface-hi, #f8ebe6);
 }
 .fo-notebook-page button.fo-nb-item.is-current::before {
   content: '';
@@ -7666,7 +7756,7 @@ body.theme-dark img.leaflet-tile,
   position: relative;
   padding: 22px 28px 28px;
   overflow: auto;
-  background: #f7f1e6;
+  background: var(--fo-surface, #f7f1e6);
 }
 .fo-nb-detail-empty {
   display: grid;
@@ -7753,7 +7843,7 @@ body.theme-dark img.leaflet-tile,
 .fo-nb-detail-tools input[type='search'] {
   flex: 1;
   border: 1px solid rgba(28, 36, 32, 0.14);
-  background: #faf6ef;
+  background: var(--fo-surface, #faf6ef);
   padding: 7px 10px;
   font-size: 13px;
 }
@@ -7772,14 +7862,14 @@ body.theme-dark img.leaflet-tile,
 }
 .fo-nb-excerpt-card {
   border: 1px solid rgba(28, 36, 32, 0.12);
-  background: #faf6ef;
+  background: var(--fo-surface, #faf6ef);
   padding: 14px 16px 12px;
   margin-bottom: 12px;
   box-shadow: 2px 2px 0 rgba(28, 36, 32, 0.05);
 }
 .fo-nb-excerpt-card.is-shelf-thought {
   border-color: rgba(122, 31, 24, 0.28);
-  background: #fbf3eb;
+  background: var(--fo-surface-hi, #fbf3eb);
 }
 .fo-nb-excerpt-head {
   display: flex;
@@ -7830,7 +7920,7 @@ body.theme-dark img.leaflet-tile,
   gap: 4px;
   padding: 2px 8px;
   border: 1px solid rgba(28, 36, 32, 0.14);
-  background: #f3ebe0;
+  background: var(--fo-surface-2, #f3ebe0);
   font-size: 12px;
 }
 .fo-nb-tag-x {
@@ -7865,7 +7955,7 @@ body.theme-dark img.leaflet-tile,
   width: 100%;
   min-height: 88px;
   border: 1px solid rgba(28, 36, 32, 0.16);
-  background: #fffefb;
+  background: var(--fo-surface, #fffefb);
   padding: 8px 10px;
   resize: vertical;
   font: inherit;
@@ -7881,7 +7971,7 @@ button.fo-nb-edit-thought {
   appearance: none;
   border: 1px solid rgba(28, 36, 32, 0.18);
   border-radius: 8px;
-  background: #fffefb;
+  background: var(--fo-surface, #fffefb);
   color: #1c2420;
   font-size: 13px;
   padding: 6px 14px;
@@ -7918,7 +8008,7 @@ button.fo-nb-edit-thought.is-saving {
   margin: 8px 0 16px;
   padding: 10px 12px;
   border: 1px solid rgba(28, 36, 32, 0.12);
-  background: #faf6ef;
+  background: var(--fo-surface, #faf6ef);
   font-size: 13px;
 }
 .fo-nb-project-linker label {
@@ -7928,7 +8018,7 @@ button.fo-nb-edit-thought.is-saving {
 .fo-nb-project-pill {
   font-size: 12px;
   color: #7a1f18;
-  background: #f3ddd6;
+  background: var(--fo-surface-hi, #f3ddd6);
   padding: 2px 8px;
   border: 1px solid rgba(192, 57, 43, 0.25);
 }
@@ -7956,8 +8046,8 @@ button.fo-nb-edit-thought.is-saving {
   background:
     linear-gradient(
       180deg,
-      #f5f0e8,
-      #f4eee5
+      var(--fo-surface, #f5f0e8),
+      var(--fo-surface-hi, #f4eee5)
     );
   background:
     linear-gradient(
@@ -8056,7 +8146,7 @@ img.leaflet-tile {
   margin: 0;
   padding: 0;
   border: none;
-  background: #dfe8df;
+  background: var(--fo-surface-2, #dfe8df);
 }
 
 /* ===================================================================

@@ -18,7 +18,7 @@ import {
   Tooltip,
   type ChartConfiguration,
 } from 'chart.js'
-import { FO_CHART } from './chartTokens'
+import { foChartTokens } from './chartTokens'
 import { destroyChartsIn } from './chartLifecycle'
 import { planetStageSvg } from './planetRadar'
 import type FreedivingOsPlugin from './main'
@@ -649,6 +649,9 @@ function mountDiveProfileChart(parent: HTMLElement, samples: DiveSample[]) {
     })()
   wrap.setAttr('data-fo-sample-count', String(n))
   if (rate != null) wrap.setAttr('data-fo-sample-rate-hz', String(rate))
+
+  // 颜色从页面上的计算样式取 —— canvas 不认 CSS 变量，深色主题要跟着换。
+  const FO_CHART = foChartTokens(parent)
 
   const cfg: ChartConfiguration<'line'> = {
     type: 'line',

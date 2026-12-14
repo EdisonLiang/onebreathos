@@ -21,11 +21,16 @@ export type OrbitRing = {
   tone: 'sea' | 'ink' | 'accent'
 }
 
-/** 三条轨道的描边色 —— SVG 星球台与水灵雷达图共用一套，图例才对得上。 */
+/**
+ * 三条轨道的描边色 —— SVG 星球台与水灵雷达图共用一套，图例才对得上。
+ *
+ * 写成 CSS 变量而不是定值：dark 模式要换一整套色，变量一换，
+ * 图例点色（styles.css 里同一组 --fo-ring-*）跟着换，两边不会走散。
+ */
 export const RING_STROKE: Record<OrbitRing['tone'], string> = {
-  sea: '#2a4a55',
-  ink: '#1a1a1a',
-  accent: '#8b2e2e',
+  sea: 'var(--fo-ring-sea, #2a4a55)',
+  ink: 'var(--fo-ring-ink, #1a1a1a)',
+  accent: 'var(--fo-ring-accent, #8b2e2e)',
 }
 
 /** Seed logbook totals for prototype (local only). */
