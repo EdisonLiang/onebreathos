@@ -981,11 +981,11 @@ button.fo-room-btn,
 }
 
 .fo-room-btn:hover {
-  background: rgb(28 36 32 / 5%);
+  background: rgb(var(--fo-ink-rgb, 28 36 32) / 5%);
 }
 
 .fo-room-btn.is-active {
-  background: rgb(28 36 32 / 8%);
+  background: rgb(var(--fo-ink-rgb, 28 36 32) / 8%);
   color: var(--fo-ink);
 }
 
@@ -3357,7 +3357,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
 
 .modal.mod-settings .vertical-tab-header-group.fo-settings-nav-group .vertical-tab-header-group-title,
 .modal.mod-settings .vertical-tab-header-group-title[data-fo-settings-group="1"] {
-  color: rgb(28 36 32 / 48%);
+  color: var(--text-muted, rgb(28 36 32 / 48%));
   font: 700 10px/1.4 "PingFang SC", "Microsoft YaHei", monospace;
   letter-spacing: 0.12em;
   text-transform: none;
@@ -3369,7 +3369,7 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   margin: 1px 8px;
   border: 1px solid transparent;
   border-radius: 0;
-  color: rgb(28 36 32 / 62%);
+  color: var(--text-muted, rgb(28 36 32 / 62%));
   background: transparent;
 }
 
@@ -3453,7 +3453,7 @@ body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-leaf-resize-h
 }
 
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .workspace-leaf-resize-handle:hover {
-  background: rgba(28, 36, 32, 0.2);
+  background: rgb(var(--fo-ink-rgb, 28 36 32) / 0.2);
 }
 
 body.fo-theme-enabled[data-fo-desk]:not(.fo-chrome-off) .status-bar {
@@ -7484,12 +7484,12 @@ body.fo-motion-off .fo-os-root :is(
   cursor: grab;
 }
 .fo-ag-edge {
-  stroke: rgb(28 36 32 / 18%);
+  stroke: rgb(var(--fo-ink-rgb, 28 36 32) / 18%);
   stroke-width: 1.2;
   fill: none;
 }
 .fo-ag-edge.is-active {
-  stroke: rgb(28 36 32 / 55%);
+  stroke: rgb(var(--fo-ink-rgb, 28 36 32) / 55%);
   stroke-width: 1.8;
 }
 .fo-ag-edge.is-active.is-unlocks {
@@ -7930,7 +7930,7 @@ body.theme-dark img.leaflet-tile,
 .fo-nb-excerpt-quote {
   margin: 0 0 12px;
   padding: 0 0 0 12px;
-  border-left: 2px solid rgba(28, 36, 32, 0.22);
+  border-left: 2px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.22);
   color: #2a3330;
   font-size: 14px;
   line-height: 1.65;
@@ -8018,7 +8018,7 @@ body.theme-dark img.leaflet-tile,
 }
 button.fo-nb-edit-thought {
   appearance: none;
-  border: 1px solid rgba(28, 36, 32, 0.18);
+  border: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.18);
   border-radius: 8px;
   background: var(--fo-surface, #fffefb);
   color: var(--fo-nb-ink, #1c2420);
@@ -8045,7 +8045,7 @@ button.fo-nb-edit-thought.is-saving {
 }
 .fo-nb-detail-foot {
   justify-content: space-between;
-  border-top: 1px dashed rgba(28, 36, 32, 0.12);
+  border-top: 1px dashed rgb(var(--fo-ink-rgb, 28 36 32) / 0.12);
   padding-top: 10px;
   margin-top: 8px;
 }
@@ -8078,7 +8078,7 @@ button.fo-nb-edit-thought.is-saving {
   .fo-notebook-index {
     max-height: 42vh;
     border-right: 0;
-    border-bottom: 1px solid rgba(28, 36, 32, 0.12);
+    border-bottom: 1px solid rgb(var(--fo-ink-rgb, 28 36 32) / 0.12);
   }
 }
 
