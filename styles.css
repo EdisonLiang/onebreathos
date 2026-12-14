@@ -3744,7 +3744,7 @@ body.fo-theme-enabled:where(:not(.fo-chrome-off)) {
   --text-accent: #5e4a1a;
   --text-accent-hover: #7a2e16;
   /* Dune 自家的两个变量 */
-  --text-accent-special: #4e80b2;
+  --text-accent-special: #1c5488;
   --text-selection: rgba(239, 206, 116, 0.7);
   --icon-color: var(--fo-muted);
   --icon-color-hover: var(--fo-ink);
@@ -3808,7 +3808,7 @@ body.fo-theme-night.fo-theme-enabled:where(:not(.fo-chrome-off)) {
   --interactive-accent-hover: #ff7029;
   --text-accent: #cfa96f;
   --text-accent-hover: #e2a648;
-  --text-accent-special: #378dff;
+  --text-accent-special: #4a9bff;
   --text-selection: rgba(255, 110, 47, 0.3);
   --nav-item-background-active: rgb(226 166 72 / 12%);
   --nav-item-background-selected: rgb(226 166 72 / 32%);
