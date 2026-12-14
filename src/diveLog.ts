@@ -16,10 +16,11 @@ import {
   type FoDiveWeather,
 } from './openMeteo'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
-import { fmStr } from './frontmatter'
+import { fmDate, fmStr, yamlDate } from './frontmatter'
 import { filesUnder } from './vaultScan'
 import { isReadableSchema } from './schema'
 import { licenseGate } from './license'
+import { withCacheSettled, withDeleteSettled } from './cacheSettle'
 import { FO_SCHEMA } from './types'
 
 export type { FoDiveWeather } from './openMeteo'
@@ -834,7 +835,7 @@ function diveNoteContent(
     `source_file: ${yamlEscape(dive.sourceFile)}`,
     `title: ${yamlEscape(dive.title)}`,
     `datetime: ${yamlEscape(dive.datetime)}`,
-    `date: ${dive.date}`,
+    `date: ${yamlDate(dive.date)}`,
     `duration_sec: ${Math.round(dive.durationSec)}`,
     `max_depth_m: ${Number(dive.maxDepthM.toFixed(3))}`,
     dive.avgDepthM != null
@@ -963,7 +964,9 @@ export async function writeDiveLogNotes(
       sessionId,
       importedAt,
     }
-    await app.vault.create(path, diveNoteContent(full))
+    await withCacheSettled(app, path, () =>
+      app.vault.create(path, diveNoteContent(full)),
+    )
     // Best-effort Open-Meteo enrich right after import
     const enriched = await enrichDiveWeather(app, full).catch(() => null)
     out.push(enriched || full)
@@ -993,11 +996,13 @@ export async function updateDiveLocation(
   }
   // Patch frontmatter only — avoid rewriting the whole samples body
   // (full rewrite was slow / easy to race with metadataCache).
-  await app.fileManager.processFrontMatter(file, (front: Record<string, unknown>) => {
-    front.site = loc.site
-    front.lat = loc.lat
-    front.lon = loc.lon
-  })
+  await withCacheSettled(app, file.path, () =>
+    app.fileManager.processFrontMatter(file, (front: Record<string, unknown>) => {
+      front.site = loc.site
+      front.lat = loc.lat
+      front.lon = loc.lon
+    }),
+  )
   return next
 }
 
@@ -1104,10 +1109,12 @@ export async function linkDiveLogNote(
   const meta = fm(file, app)
   if (!isReadableSchema(meta)) return false
   if (meta && meta.fo_type && meta.fo_type !== 'dive_log') return false
-  await app.fileManager.processFrontMatter(file, (front: Record<string, unknown>) => {
-    front.project_id = link.projectId ?? ''
-    front.session_id = link.sessionId ?? ''
-  })
+  await withCacheSettled(app, file.path, () =>
+    app.fileManager.processFrontMatter(file, (front: Record<string, unknown>) => {
+      front.project_id = link.projectId ?? ''
+      front.session_id = link.sessionId ?? ''
+    }),
+  )
   return true
 }
 
@@ -1180,7 +1187,7 @@ export function loadDiveLogs(app: App): FoDiveLog[] {
       sourceFile: fmStr(meta.source_file || ''),
       title: fmStr(meta.title || file.basename),
       datetime: fmStr(meta.datetime || ''),
-      date: fmStr(meta.date || ''),
+      date: fmDate(meta.date || ''),
       durationSec: Number(meta.duration_sec) || 0,
       maxDepthM: Number(meta.max_depth_m) || 0,
       avgDepthM:
@@ -1228,6 +1235,6 @@ export async function deleteDiveLogNote(
   const meta = fm(file, app)
   if (!isReadableSchema(meta)) return false
   if (meta && meta.fo_type && meta.fo_type !== 'dive_log') return false
-  await app.fileManager.trashFile(file)
+  await withDeleteSettled(app, divePath, () => app.fileManager.trashFile(file))
   return true
 }

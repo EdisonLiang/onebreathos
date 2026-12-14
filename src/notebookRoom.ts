@@ -5,6 +5,7 @@ import { filesUnder } from './vaultScan'
 import { loadBookshelfNotes, type FoBookshelfNote } from './notes'
 import { isReadableSchema } from './schema'
 import { licenseGate } from './license'
+import { withCacheSettled, withDeleteSettled } from './cacheSettle'
 import { FO_SCHEMA } from './types'
 
 export const NOTEBOOK_META = `${FOLDERS.notebook}/_categories.json`
@@ -356,7 +357,9 @@ export async function createNotebookNote(
   }
   const fileName = `${sanitizeFileName(title) || 'note'}-${id.slice(-5)}.md`
   const path = `${FOLDERS.notebook}/${fileName}`
-  await app.vault.create(path, buildNoteFile(note))
+  await withCacheSettled(app, path, () =>
+    app.vault.create(path, buildNoteFile(note)),
+  )
   note.path = path
   return note
 }
@@ -375,12 +378,16 @@ export async function saveNotebookNote(
   const content = buildNoteFile(updated)
   const existing = app.vault.getAbstractFileByPath(note.path)
   if (existing instanceof TFile) {
-    await app.vault.modify(existing, content)
+    await withCacheSettled(app, existing.path, () =>
+      app.vault.modify(existing, content),
+    )
   } else {
     await ensureNotebookFolder(app)
     const fileName = `${sanitizeFileName(note.title) || 'note'}-${note.id.slice(-5)}.md`
     updated.path = `${FOLDERS.notebook}/${fileName}`
-    await app.vault.create(updated.path, content)
+    await withCacheSettled(app, updated.path, () =>
+      app.vault.create(updated.path, content),
+    )
   }
   return updated
 }
@@ -391,7 +398,11 @@ export async function deleteNotebookNote(
 ): Promise<void> {
   if (!licenseGate('deleteNotebookNote')) return
   const existing = app.vault.getAbstractFileByPath(note.path)
-  if (existing) await app.fileManager.trashFile(existing)
+  if (existing) {
+    await withDeleteSettled(app, note.path, () =>
+      app.fileManager.trashFile(existing),
+    )
+  }
 }
 
 export function filterNotebookNotes(

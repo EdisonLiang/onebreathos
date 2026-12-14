@@ -44,6 +44,20 @@ export const COVER_SEARCH_FOLDERS = [FOLDERS.bookshelf, FOLDERS.attachments] as 
 
 export const CAPABILITY_PATH = '50-能力画像.md'
 
+/**
+ * 这条路径是不是插件自有内容。
+ *
+ * 用来判断「Obsidian 索引变化」是否值得触发一次重读重绘 ——
+ * 用户在自己的笔记里改字，不该让插件跟着抖。
+ */
+export function isPluginOwnedPath(path: string): boolean {
+  if (path === CAPABILITY_PATH) return true
+  for (const folder of Object.values(FOLDERS)) {
+    if (path === folder || path.startsWith(`${folder}/`)) return true
+  }
+  return false
+}
+
 export function sanitizeFileName(title: string): string {
   return title
     .replace(/[\\/:*?"<>|#^[\]]/g, '·')

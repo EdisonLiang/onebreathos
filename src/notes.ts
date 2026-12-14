@@ -10,7 +10,7 @@ import {
   type TemplateCard,
 } from './abilityPoints'
 import { CAPABILITY_PATH, FOLDERS, SESSION_ROOTS, newId, sanitizeFileName } from './paths'
-import { fmDate, fmStr } from './frontmatter'
+import { fmDate, fmStr, yamlDate } from './frontmatter'
 import { filesUnder, filesUnderAll } from './vaultScan'
 import { licenseGate } from './license'
 import { resolveTrack } from './nervousTrack'
@@ -24,6 +24,7 @@ import {
   planSummaryLines,
 } from './trainingTypes'
 import { isReadableSchema, schemaLabel } from './schema'
+import { withCacheSettled } from './cacheSettle'
 import {
   FO_SCHEMA,
   TRAINING_TYPES,
@@ -68,15 +69,11 @@ function yamlEscape(value: string): string {
 }
 
 /**
- * 日期写成带引号的字符串。
+ * 读 frontmatter —— 只走 metadataCache。
  *
- * 裸的 `2026-01-05` 会被 YAML 读成 Date 对象 —— 读回来就成了
- * "Mon Jan 05 2026 …"，显示和排序都跟着错。加引号才是字符串。
+ * 缓存是异步刷新的：写完盘立刻读，拿到的可能是旧值（新建文件更是读不到）。
+ * 写入路径统一走 `withCacheSettled` 等缓存追上了再读。
  */
-function yamlDate(value: string): string {
-  return JSON.stringify(value)
-}
-
 function fm(file: TFile, app: App): Record<string, unknown> | undefined {
   return app.metadataCache.getFileCache(file)?.frontmatter
 }
@@ -321,10 +318,13 @@ export async function createTemplateNote(
   if (app.vault.getAbstractFileByPath(path)) {
     path = `${FOLDERS.templates}/${sanitizeFileName(title)}-${id.slice(-5)}.md`
   }
-  return app.vault.create(
-    path,
-    templateContent(id, title, blurb, Date.now(), input.cards),
+  const file = await withCacheSettled(app, path, () =>
+    app.vault.create(
+      path,
+      templateContent(id, title, blurb, Date.now(), input.cards),
+    ),
   )
+  return file
 }
 
 /* ---------- projects / sessions (single-user) ---------- */
@@ -751,18 +751,20 @@ export async function createProjectNote(
   const period_weeks = input.period_weeks
   const start_date = input.start_date
   const end_date = input.end_date
-  await app.vault.create(
-    path,
-    projectNoteContent({
-      id,
-      title,
-      project_type: input.project_type,
-      start_flow: input.start_flow,
-      createdAt,
-      period_weeks,
-      start_date,
-      end_date,
-    }),
+  await withCacheSettled(app, path, () =>
+    app.vault.create(
+      path,
+      projectNoteContent({
+        id,
+        title,
+        project_type: input.project_type,
+        start_flow: input.start_flow,
+        createdAt,
+        period_weeks,
+        start_date,
+        end_date,
+      }),
+    ),
   )
   return {
     id,
@@ -884,7 +886,10 @@ export async function updateSessionMeta(
     body = replaceH2Section(body, s.heading, s.content)
   }
   const fm = patchFrontmatter(split.fm, patch)
-  await app.vault.modify(file, ['---', ...fm, '---'].join('\n') + '\n' + body)
+  // 改完要等 Obsidian 索引完才读得到新值 —— 不等的话调用方刷新时读到的还是旧值。
+  await withCacheSettled(app, file.path, () =>
+    app.vault.modify(file, ['---', ...fm, '---'].join('\n') + '\n' + body),
+  )
   return true
 }
 
@@ -933,7 +938,9 @@ export async function updateProjectNote(
     projectPeriodSection(weeks, startDate, endDate),
   )
 
-  await app.vault.modify(file, ['---', ...fm, '---'].join('\n') + '\n' + body)
+  await withCacheSettled(app, file.path, () =>
+    app.vault.modify(file, ['---', ...fm, '---'].join('\n') + '\n' + body),
+  )
   return true
 }
 
@@ -1041,35 +1048,43 @@ export async function createSessionNote(
   }
   const plan = input.plan ?? {}
   const trainingType = input.training_type ?? 'land'
-  return app.vault.create(
-    path,
-    sessionNoteContent({
-      id,
-      title,
-      date,
-      protocol: input.protocol ?? 'blank',
-      project_id: project?.id ?? '',
-      // 组次类型跟着课次类型走 —— 陆地热身组是陆地，水中组按课次类型算。
-      sets: assignSetTypes(input.sets ?? [], trainingType),
-      scene_goal: input.scene_goal,
-      max_depth: input.max_depth,
-      training_type: input.training_type,
-      plan_venue: plan.plan_venue != null ? String(plan.plan_venue) : undefined,
-      plan_rounds: plan.plan_rounds != null ? Number(plan.plan_rounds) : undefined,
-      plan_work_sec:
-        plan.plan_work_sec != null ? Number(plan.plan_work_sec) : undefined,
-      plan_rest_sec:
-        plan.plan_rest_sec != null ? Number(plan.plan_rest_sec) : undefined,
-      plan_pool_depth_m:
-        plan.plan_pool_depth_m != null ? Number(plan.plan_pool_depth_m) : undefined,
-      plan_laps: plan.plan_laps != null ? Number(plan.plan_laps) : undefined,
-      plan_target_depth_m:
-        plan.plan_target_depth_m != null
-          ? Number(plan.plan_target_depth_m)
-          : undefined,
-      plan_dives: plan.plan_dives != null ? Number(plan.plan_dives) : undefined,
-    }),
+  const file = await withCacheSettled(app, path, () =>
+    app.vault.create(
+      path,
+      sessionNoteContent({
+        id,
+        title,
+        date,
+        protocol: input.protocol ?? 'blank',
+        project_id: project?.id ?? '',
+        // 组次类型跟着课次类型走 —— 陆地热身组是陆地，水中组按课次类型算。
+        sets: assignSetTypes(input.sets ?? [], trainingType),
+        scene_goal: input.scene_goal,
+        max_depth: input.max_depth,
+        training_type: input.training_type,
+        plan_venue:
+          plan.plan_venue != null ? String(plan.plan_venue) : undefined,
+        plan_rounds:
+          plan.plan_rounds != null ? Number(plan.plan_rounds) : undefined,
+        plan_work_sec:
+          plan.plan_work_sec != null ? Number(plan.plan_work_sec) : undefined,
+        plan_rest_sec:
+          plan.plan_rest_sec != null ? Number(plan.plan_rest_sec) : undefined,
+        plan_pool_depth_m:
+          plan.plan_pool_depth_m != null
+            ? Number(plan.plan_pool_depth_m)
+            : undefined,
+        plan_laps: plan.plan_laps != null ? Number(plan.plan_laps) : undefined,
+        plan_target_depth_m:
+          plan.plan_target_depth_m != null
+            ? Number(plan.plan_target_depth_m)
+            : undefined,
+        plan_dives:
+          plan.plan_dives != null ? Number(plan.plan_dives) : undefined,
+      }),
+    ),
   )
+  return file
 }
 
 export async function writeSessionFromTemplate(
@@ -1236,7 +1251,10 @@ export async function createFeelingNote(
       ? `> ${[source, sourceRef].filter(Boolean).join(' · ')}\n`
       : '',
   ].join('\n')
-  return app.vault.create(path, content)
+  const file = await withCacheSettled(app, path, () =>
+    app.vault.create(path, content),
+  )
+  return file
 }
 
 export async function loadCapability(app: App): Promise<FoCapability> {
@@ -1570,13 +1588,18 @@ async function patchFeelingFrontmatter(
 ): Promise<boolean> {
   const file = app.vault.getAbstractFileByPath(feeling.path)
   if (!(file instanceof TFile)) return false
-  await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-    if (patch.status != null) fm.status = patch.status
-    if (patch.hatched != null) fm.hatched = patch.hatched
-    if (patch.session_id !== undefined) fm.session_id = patch.session_id ?? ''
-    if (patch.is_global != null) fm.is_global = patch.is_global
-    if (patch.track != null) fm.track = patch.track
-  })
+  await withCacheSettled(app, file.path, () =>
+    app.fileManager.processFrontMatter(
+      file,
+      (fm: Record<string, unknown>) => {
+        if (patch.status != null) fm.status = patch.status
+        if (patch.hatched != null) fm.hatched = patch.hatched
+        if (patch.session_id !== undefined) fm.session_id = patch.session_id ?? ''
+        if (patch.is_global != null) fm.is_global = patch.is_global
+        if (patch.track != null) fm.track = patch.track
+      },
+    ),
+  )
   return true
 }
 

@@ -1,8 +1,9 @@
 import { TFile, type App } from 'obsidian'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
-import { fmStr } from './frontmatter'
+import { fmDate, fmStr, yamlDate } from './frontmatter'
 import { filesUnder } from './vaultScan'
 import { isReadableSchema } from './schema'
+import { withCacheSettled } from './cacheSettle'
 import { licenseGate } from './license'
 import { FO_SCHEMA, type FoFeeling, type FoSession } from './types'
 import { inferTrainingType, trainingTypeLabel } from './trainingTypes'
@@ -412,7 +413,7 @@ export function buildReviewMarkdown(opts: {
     `fo_id: ${opts.id}`,
     `review_period: ${opts.period}`,
     `review_period_key: ${yamlEscape(periodKey)}`,
-    `date: ${opts.dateKey}`,
+    `date: ${yamlDate(opts.dateKey)}`,
     `title: ${yamlEscape(title)}`,
     opts.projectId ? `project_id: ${opts.projectId}` : 'project_id: null',
     `sessions_done: ${opts.stats.sessionsDone}`,
@@ -470,10 +471,8 @@ export function loadReviews(app: App): FoReview[] {
         ? meta.review_period
         : 'daily'
     )
-    const date =
-      typeof meta.date === 'string' && meta.date
-        ? meta.date
-        : localDateKey()
+    // 老笔记的 date 是裸日期 —— YAML 读成 Date 对象，要归一回 YYYY-MM-DD。
+    const date = fmDate(meta.date) || localDateKey()
     out.push({
       id: fmStr(meta.fo_id || file.basename),
       period,
@@ -555,7 +554,9 @@ export async function createOrOpenReview(
     projectId: opts.projectId,
     stats,
   })
-  const file = await app.vault.create(path, content)
+  const file = await withCacheSettled(app, path, () =>
+    app.vault.create(path, content),
+  )
   const review: FoReview = {
     id,
     period,
@@ -654,7 +655,9 @@ export async function writeReviewSections(
     sections.nextFocus.trim(),
     '',
   ].join('\n')
-  await app.vault.modify(file, `${front}\n\n${body}`)
+  await withCacheSettled(app, file.path, () =>
+    app.vault.modify(file, `${front}\n\n${body}`),
+  )
 }
 
 export function reviewStreakDays(reviews: FoReview[]): number {

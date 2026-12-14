@@ -38,3 +38,13 @@ export function fmDate(value: unknown): string {
   }
   return fmStr(value)
 }
+
+/**
+ * 日期标量 → 带引号的 YAML 值。
+ *
+ * 裸的 `2026-01-05` 会被 YAML 读成 Date 对象 —— 写的时候加引号，
+ * 读回来才是字符串，排序和显示都对。
+ */
+export function yamlDate(value: string): string {
+  return JSON.stringify(value)
+}

@@ -63,6 +63,7 @@ import {
   type Room,
 } from './types'
 import { FoUpdater } from './updater'
+import { isPluginOwnedPath } from './paths'
 import {
   FoLicense,
   internalWrite,
@@ -241,10 +242,14 @@ export default class FreedivingOsPlugin extends Plugin {
       this.coverController.process(el, ctx)
     })
     this.registerEvent(
-      this.app.metadataCache.on('changed', () => {
+      this.app.metadataCache.on('changed', (file) => {
         if (this.coverController.isEnabled()) {
           this.coverController.applyOpenViews()
         }
+        // 插件自有目录里的笔记变了 → 数据可能已经过期，重新读一遍并重绘。
+        // 用户在 Obsidian 里直接改了笔记（绕开插件写入）时，靠这条保持同步。
+        if (!isPluginOwnedPath(file.path)) return
+        void this.refreshFromVault().then(() => this.rerenderOs())
       }),
     )
     this.registerEvent(
@@ -442,13 +447,36 @@ export default class FreedivingOsPlugin extends Plugin {
   }
 
   async refreshFromVault() {
-    this.projects = loadProjects(this.app)
-    this.sessions = loadSessions(this.app)
-    this.feelings = loadFeelings(this.app)
-    this.reviews = loadReviews(this.app)
-    this.diveLogs = loadDiveLogs(this.app)
-    this.abilityLibrary = loadAbilityLibrary(this.app)
-    this.capability = await loadCapability(this.app)
+    // 每个 loader 单独兜住：某一类笔记读坏了（比如 frontmatter 写坏了），
+    // 不该把整次刷新打断 —— 打断的话调用方后面的界面重绘就不会执行，
+    // 用户看到的就是「点了完全没反应」。
+    const load = <T>(label: string, fn: () => T): T | undefined => {
+      try {
+        return fn()
+      } catch (e) {
+        console.error(`[freediving-os] 读取 ${label} 失败`, e)
+        return undefined
+      }
+    }
+    const loadAsync = async <T>(label: string, fn: () => Promise<T>): Promise<T | undefined> => {
+      try {
+        return await fn()
+      } catch (e) {
+        console.error(`[freediving-os] 读取 ${label} 失败`, e)
+        return undefined
+      }
+    }
+
+    this.projects = load('项目', () => loadProjects(this.app)) ?? this.projects
+    this.sessions = load('课次', () => loadSessions(this.app)) ?? this.sessions
+    this.feelings = load('感觉', () => loadFeelings(this.app)) ?? this.feelings
+    this.reviews = load('复盘', () => loadReviews(this.app)) ?? this.reviews
+    this.diveLogs = load('潜水日志', () => loadDiveLogs(this.app)) ?? this.diveLogs
+    this.abilityLibrary =
+      load('能力点', () => loadAbilityLibrary(this.app)) ?? this.abilityLibrary
+    this.capability =
+      (await loadAsync('能力画像', () => loadCapability(this.app))) ??
+      this.capability
 
     if (
       !this.data.activeProjectId ||
