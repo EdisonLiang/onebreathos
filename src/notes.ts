@@ -10,13 +10,20 @@ import {
   type TemplateCard,
 } from './abilityPoints'
 import { CAPABILITY_PATH, FOLDERS, SESSION_ROOTS, newId, sanitizeFileName } from './paths'
-import { fmStr } from './frontmatter'
+import { fmDate, fmStr } from './frontmatter'
 import { filesUnder, filesUnderAll } from './vaultScan'
 import { licenseGate } from './license'
 import { resolveTrack } from './nervousTrack'
+import {
+  TRAINING_TYPE_LABEL_ZH,
+  type PlanFieldKey,
+  assignSetTypes,
+  planSummaryLines,
+} from './trainingTypes'
 import { isReadableSchema, schemaLabel } from './schema'
 import {
   FO_SCHEMA,
+  TRAINING_TYPES,
   type FoCapability,
   type FoFeeling,
   type FoProject,
@@ -24,6 +31,7 @@ import {
   type FoSetCard,
   type ProjectStartFlow,
   type ProjectType,
+  type TrainingType,
 } from './types'
 
 async function ensureFolder(app: App, path: string): Promise<void> {
@@ -54,6 +62,16 @@ function yamlEscape(value: string): string {
     return JSON.stringify(value)
   }
   return value
+}
+
+/**
+ * 日期写成带引号的字符串。
+ *
+ * 裸的 `2026-01-05` 会被 YAML 读成 Date 对象 —— 读回来就成了
+ * "Mon Jan 05 2026 …"，显示和排序都跟着错。加引号才是字符串。
+ */
+function yamlDate(value: string): string {
+  return JSON.stringify(value)
 }
 
 function fm(file: TFile, app: App): Record<string, unknown> | undefined {
@@ -314,7 +332,15 @@ function projectNoteContent(p: {
   project_type: ProjectType
   start_flow: ProjectStartFlow
   createdAt: number
+  period_weeks?: number
+  start_date?: string
+  end_date?: string
 }): string {
+  const hasPeriod =
+    p.period_weeks != null || !!p.start_date || !!p.end_date
+  const periodLine = hasPeriod
+    ? projectPeriodSection(p.period_weeks, p.start_date, p.end_date).join('\n')
+    : ''
   return [
     '---',
     `fo_schema: ${FO_SCHEMA}`,
@@ -325,6 +351,9 @@ function projectNoteContent(p: {
     `start_flow: ${yamlEscape(p.start_flow)}`,
     'status: active',
     `created_at: ${p.createdAt}`,
+    p.period_weeks != null ? `period_weeks: ${p.period_weeks}` : null,
+    p.start_date ? `start_date: ${yamlDate(p.start_date)}` : null,
+    p.end_date ? `end_date: ${yamlDate(p.end_date)}` : null,
     'tags:',
     '  - fo/project',
     '---',
@@ -333,11 +362,39 @@ function projectNoteContent(p: {
     '',
     `> ${p.project_type} · ${p.start_flow}`,
     '',
+    periodLine,
     '## 课次',
     '',
     '见同文件夹下 `课次/`。',
     '',
-  ].join('\n')
+  ]
+    .filter((line) => line !== null)
+    .join('\n')
+}
+
+/** 组次的 frontmatter YAML 块 —— 每个组次一段 */
+export function setsYamlBlock(sets: FoSetCard[]): string[] {
+  return sets.map((c) =>
+    [
+      `  - index: ${c.index}`,
+      `    title: ${yamlEscape(c.title)}`,
+      `    modality: ${c.modality}`,
+      `    location: ${c.location}`,
+      `    duration: ${yamlEscape(c.duration)}`,
+      `    target: ${yamlEscape(c.target)}`,
+      `    safety: ${yamlEscape(c.safety)}`,
+      `    detail: ${yamlEscape(c.detail)}`,
+      c.card_kind ? `    card_kind: ${c.card_kind}` : null,
+      c.ability_point_id ? `    ability_point_id: ${c.ability_point_id}` : null,
+      c.skill ? `    skill: ${yamlEscape(c.skill)}` : null,
+      c.track ? `    track: ${c.track}` : null,
+      c.training_type && TRAINING_TYPES.includes(c.training_type)
+        ? `    training_type: ${c.training_type}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  )
 }
 
 function sessionNoteContent(s: {
@@ -352,54 +409,21 @@ function sessionNoteContent(s: {
   ans_goal?: string
   rpe?: number
   calm?: number
+  motor_note?: string
+  ans_note?: string
+  training_type?: TrainingType
+  plan_venue?: string
+  plan_rounds?: number
+  plan_work_sec?: number
+  plan_rest_sec?: number
+  plan_pool_depth_m?: number
+  plan_laps?: number
+  plan_target_depth_m?: number
+  plan_dives?: number
   sets: FoSetCard[]
   status?: string
 }): string {
-  const setsYaml = s.sets
-    .map((c) =>
-      [
-        `  - index: ${c.index}`,
-        `    title: ${yamlEscape(c.title)}`,
-        `    modality: ${c.modality}`,
-        `    location: ${c.location}`,
-        `    duration: ${yamlEscape(c.duration)}`,
-        `    target: ${yamlEscape(c.target)}`,
-        `    safety: ${yamlEscape(c.safety)}`,
-        `    detail: ${yamlEscape(c.detail)}`,
-        c.card_kind ? `    card_kind: ${c.card_kind}` : null,
-        c.ability_point_id
-          ? `    ability_point_id: ${c.ability_point_id}`
-          : null,
-        c.skill ? `    skill: ${yamlEscape(c.skill)}` : null,
-        c.track ? `    track: ${c.track}` : null,
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    )
-    .join('\n')
-
-  const setsBody = s.sets
-    .map((c) => {
-      const kind =
-        c.card_kind === 'skill'
-          ? '技巧点'
-          : c.card_kind === 'assess'
-            ? '考核点'
-            : c.modality
-      return [
-        `### ${c.index} · ${kind} · ${c.title}`,
-        '',
-        `- **地点** ${c.location === 'land' ? '陆地' : '水中'} · **时长** ${c.duration}`,
-        `- **目标** ${c.target}`,
-        `- **安全** ${c.safety}`,
-        '',
-        c.detail,
-        '',
-        '- [ ] 完成',
-        '',
-      ].join('\n')
-    })
-    .join('\n')
+  const setsYaml = setsYamlBlock(s.sets).join('\n')
 
   return [
     '---',
@@ -410,7 +434,7 @@ function sessionNoteContent(s: {
     // 不如干脆不写这一行。
     s.project_id ? `project_id: ${s.project_id}` : null,
     `title: ${yamlEscape(s.title)}`,
-    `date: ${s.date}`,
+    `date: ${yamlDate(s.date)}`,
     `protocol: ${yamlEscape(s.protocol)}`,
     `status: ${s.status ?? 'active'}`,
     s.max_depth != null ? `max_depth: ${s.max_depth}` : null,
@@ -419,6 +443,19 @@ function sessionNoteContent(s: {
     s.ans_goal ? `ans_goal: ${yamlEscape(s.ans_goal)}` : null,
     s.rpe != null ? `rpe: ${s.rpe}` : null,
     s.calm != null ? `calm: ${s.calm}` : null,
+    s.motor_note ? `motor_note: ${yamlEscape(s.motor_note)}` : null,
+    s.ans_note ? `ans_note: ${yamlEscape(s.ans_note)}` : null,
+    s.training_type ? `training_type: ${s.training_type}` : null,
+    s.plan_venue ? `plan_venue: ${yamlEscape(s.plan_venue)}` : null,
+    s.plan_rounds != null ? `plan_rounds: ${s.plan_rounds}` : null,
+    s.plan_work_sec != null ? `plan_work_sec: ${s.plan_work_sec}` : null,
+    s.plan_rest_sec != null ? `plan_rest_sec: ${s.plan_rest_sec}` : null,
+    s.plan_pool_depth_m != null ? `plan_pool_depth_m: ${s.plan_pool_depth_m}` : null,
+    s.plan_laps != null ? `plan_laps: ${s.plan_laps}` : null,
+    s.plan_target_depth_m != null
+      ? `plan_target_depth_m: ${s.plan_target_depth_m}`
+      : null,
+    s.plan_dives != null ? `plan_dives: ${s.plan_dives}` : null,
     'current_set_index: 0',
     'tags:',
     '  - fo/session',
@@ -426,29 +463,136 @@ function sessionNoteContent(s: {
     setsYaml || '  []',
     '---',
     '',
+  ]
+    .filter((line) => line !== null)
+    .join('\n')
+    .concat(sessionBody(s))
+}
+
+/** 课次正文 —— 计划、组次卡、日志三段 */
+function sessionBody(s: {
+  title: string
+  date: string
+  protocol: string
+  max_depth?: number
+  scene_goal?: string
+  motor_goal?: string
+  ans_goal?: string
+  rpe?: number
+  calm?: number
+  motor_note?: string
+  ans_note?: string
+  training_type?: TrainingType
+  plan_venue?: string
+  plan_rounds?: number
+  plan_work_sec?: number
+  plan_rest_sec?: number
+  plan_pool_depth_m?: number
+  plan_laps?: number
+  plan_target_depth_m?: number
+  plan_dives?: number
+  sets: FoSetCard[]
+}): string {
+  const lines: string[] = [
     `# ${s.title}`,
     '',
     `> ${s.date} · ${s.protocol}${s.max_depth != null ? ` · ≤${s.max_depth}m` : ''}`,
     '',
-    s.scene_goal ? `**场景目标** ${s.scene_goal}\n` : '',
-    s.motor_goal || s.ans_goal
-      ? [
-          '## 双轨目标',
-          '',
-          s.motor_goal ? `- **动作 / 运动神经** ${s.motor_goal}` : null,
-          s.ans_goal ? `- **状态 / 自主神经** ${s.ans_goal}` : null,
-          '',
-        ]
-          .filter(Boolean)
-          .join('\n')
-      : '',
-    '## 组次卡',
-    '',
-    setsBody || '_尚无组次 — 可用课卡模版套用_',
-    '',
   ]
-    .filter((line) => line !== null)
+  if (s.scene_goal) lines.push(`**场景目标** ${s.scene_goal}`, '')
+  if (s.motor_goal || s.ans_goal) {
+    lines.push('## 双轨目标', '')
+    if (s.motor_goal) lines.push(`- **动作 / 运动神经** ${s.motor_goal}`)
+    if (s.ans_goal) lines.push(`- **状态 / 自主神经** ${s.ans_goal}`)
+    lines.push('')
+  }
+  lines.push(...sessionPlanSection(s))
+  lines.push(...setsBodySection(s.sets))
+  lines.push(...sessionLogSection(s))
+  return lines.join('\n')
+}
+
+/** 「组次卡」正文小节 */
+export function setsBodySection(sets: FoSetCard[]): string[] {
+  const body = sets
+    .map((c) => {
+      const kind =
+        c.card_kind === 'skill'
+          ? '技巧点'
+          : c.card_kind === 'assess'
+            ? '考核点'
+            : c.modality
+      const type =
+        c.training_type && TRAINING_TYPES.includes(c.training_type)
+          ? ` · **类型** ${TRAINING_TYPE_LABEL_ZH[c.training_type]}`
+          : ''
+      return [
+        `### ${c.index} · ${kind} · ${c.title}`,
+        '',
+        `- **地点** ${c.location === 'land' ? '陆地' : '水中'} · **时长** ${c.duration}`,
+        `- **目标** ${c.target}`,
+        `- **安全** ${c.safety}${type}`,
+        '',
+        c.detail,
+        '',
+        '- [ ] 完成',
+        '',
+      ].join('\n')
+    })
     .join('\n')
+  return ['## 组次卡', '', body || '_尚无组次 — 可用课卡模版套用_', '']
+}
+
+/** 「训练计划」正文小节 —— 类型 + 计划细节 */
+export function sessionPlanSection(s: {
+  training_type?: TrainingType
+  plan_venue?: string
+  plan_rounds?: number
+  plan_work_sec?: number
+  plan_rest_sec?: number
+  plan_pool_depth_m?: number
+  plan_laps?: number
+  plan_target_depth_m?: number
+  plan_dives?: number
+  max_depth?: number
+}): string[] {
+  const type =
+    s.training_type && TRAINING_TYPES.includes(s.training_type)
+      ? s.training_type
+      : 'land'
+  const lines = ['## 训练计划', '', `- **类型** ${TRAINING_TYPE_LABEL_ZH[type]}`]
+  for (const line of planSummaryLines(s)) lines.push(`- ${line}`)
+  if (type === 'deep') {
+    lines.push('- **安全** 深度训练须有看护 · 不独潜 · 以课次深度上限为准')
+  }
+  lines.push('')
+  return lines
+}
+
+/** 「训练日志」正文小节 —— RPE / 冷静度 / 动作笔记 / 体感笔记 */
+export function sessionLogSection(s: {
+  rpe?: number
+  calm?: number
+  motor_note?: string
+  ans_note?: string
+}): string[] {
+  const lines = ['## 训练日志', '']
+  if (s.rpe == null && s.calm == null && !s.motor_note && !s.ans_note) {
+    lines.push('_尚未填写 — 训练结束后在训练台补上。_', '')
+    return lines
+  }
+  lines.push(`- **RPE** ${s.rpe ?? '—'} · **冷静度** ${s.calm ?? '—'}`)
+  if (s.motor_note) {
+    lines.push('- **动作笔记**', '')
+    for (const line of s.motor_note.split('\n')) lines.push(`  ${line}`)
+    lines.push('')
+  }
+  if (s.ans_note) {
+    lines.push('- **体感笔记**', '')
+    for (const line of s.ans_note.split('\n')) lines.push(`  ${line}`)
+    lines.push('')
+  }
+  return lines
 }
 
 function parseSets(raw: unknown): FoSetCard[] {
@@ -476,6 +620,11 @@ function parseSets(raw: unknown): FoSetCard[] {
         c.track === 'motor' || c.track === 'ans'
           ? c.track
           : undefined,
+      training_type:
+        typeof c.training_type === 'string' &&
+        TRAINING_TYPES.includes(c.training_type as TrainingType)
+          ? (c.training_type as TrainingType)
+          : undefined,
     }
   })
 }
@@ -494,6 +643,10 @@ export function loadProjects(app: App): FoProject[] {
       start_flow: fmStr(meta.start_flow ?? '课程') as ProjectStartFlow,
       status: meta.status === 'archived' ? 'archived' : 'active',
       createdAt: Number(meta.created_at ?? 0),
+      period_weeks:
+        meta.period_weeks != null ? Number(meta.period_weeks) : undefined,
+      start_date: meta.start_date ? fmDate(meta.start_date) : undefined,
+      end_date: meta.end_date ? fmDate(meta.end_date) : undefined,
       path: file.path,
       folder,
     })
@@ -518,7 +671,7 @@ export function loadSessions(app: App, project?: FoProject | null): FoSession[] 
     list.push({
       id,
       title: fmStr(meta.title ?? file.basename),
-      date: fmStr(meta.date ?? ''),
+      date: fmDate(meta.date ?? ''),
       protocol: fmStr(meta.protocol ?? ''),
       status:
         meta.status === 'done'
@@ -534,6 +687,29 @@ export function loadSessions(app: App, project?: FoProject | null): FoSession[] 
       ans_goal: meta.ans_goal ? fmStr(meta.ans_goal) : undefined,
       rpe: meta.rpe != null ? Number(meta.rpe) : undefined,
       calm: meta.calm != null ? Number(meta.calm) : undefined,
+      motor_note: meta.motor_note ? fmStr(meta.motor_note) : undefined,
+      ans_note: meta.ans_note ? fmStr(meta.ans_note) : undefined,
+      training_type:
+        typeof meta.training_type === 'string' &&
+        TRAINING_TYPES.includes(meta.training_type as TrainingType)
+          ? (meta.training_type as TrainingType)
+          : undefined,
+      plan_venue: meta.plan_venue ? fmStr(meta.plan_venue) : undefined,
+      plan_rounds:
+        meta.plan_rounds != null ? Number(meta.plan_rounds) : undefined,
+      plan_work_sec:
+        meta.plan_work_sec != null ? Number(meta.plan_work_sec) : undefined,
+      plan_rest_sec:
+        meta.plan_rest_sec != null ? Number(meta.plan_rest_sec) : undefined,
+      plan_pool_depth_m:
+        meta.plan_pool_depth_m != null ? Number(meta.plan_pool_depth_m) : undefined,
+      plan_laps: meta.plan_laps != null ? Number(meta.plan_laps) : undefined,
+      plan_target_depth_m:
+        meta.plan_target_depth_m != null
+          ? Number(meta.plan_target_depth_m)
+          : undefined,
+      plan_dives:
+        meta.plan_dives != null ? Number(meta.plan_dives) : undefined,
       sets: parseSets(meta.sets),
       path: file.path,
       current_set_index: Number(meta.current_set_index ?? 0),
@@ -548,6 +724,9 @@ export async function createProjectNote(
     title: string
     project_type: ProjectType
     start_flow: ProjectStartFlow
+    period_weeks?: number
+    start_date?: string
+    end_date?: string
   },
 ): Promise<FoProject | null> {
   if (!licenseGate('newProject')) return null
@@ -561,6 +740,9 @@ export async function createProjectNote(
   await ensureFolder(app, `${folder}/课次`)
   const createdAt = Date.now()
   const path = `${folder}/项目.md`
+  const period_weeks = input.period_weeks
+  const start_date = input.start_date
+  const end_date = input.end_date
   await app.vault.create(
     path,
     projectNoteContent({
@@ -569,6 +751,9 @@ export async function createProjectNote(
       project_type: input.project_type,
       start_flow: input.start_flow,
       createdAt,
+      period_weeks,
+      start_date,
+      end_date,
     }),
   )
   return {
@@ -578,9 +763,195 @@ export async function createProjectNote(
     start_flow: input.start_flow,
     status: 'active',
     createdAt,
+    period_weeks,
+    start_date,
+    end_date,
     path,
     folder,
   }
+}
+
+/* ---------- 回写：只改 frontmatter 与指定小节，正文其余部分原样保留 ---------- */
+
+/** 拆出 frontmatter 行与正文 */
+function splitFrontmatter(content: string): { fm: string[]; body: string } | null {
+  if (!content.startsWith('---')) return null
+  const lines = content.split('\n')
+  let end = -1
+  for (let i = 1; i < lines.length; i++) {
+    if (lines[i].trim() === '---') {
+      end = i
+      break
+    }
+  }
+  if (end < 0) return null
+  return { fm: lines.slice(1, end), body: lines.slice(end + 1).join('\n') }
+}
+
+/**
+ * 改 frontmatter 里的顶层键。
+ *
+ * 新键插在 `sets:` 之前 —— `sets:` 下面挂着缩进的数组，键插在它后面会被
+ * YAML 当成数组里的一项，frontmatter 直接读不出来。值为 null 表示删键。
+ * `sets` 是特例：整块替换（课卡套用要换掉全部组次）。
+ */
+function patchFrontmatter(
+  fm: string[],
+  patch: Record<string, string | number | boolean | null | string[]>,
+): string[] {
+  const lines = fm.slice()
+  const scalars = Object.entries(patch).filter(([k]) => k !== 'sets')
+  const sets = Object.entries(patch).find(([k]) => k === 'sets')
+  for (const [key, value] of scalars) {
+    const re = new RegExp(`^${key}:`)
+    const idx = lines.findIndex((l) => re.test(l))
+    if (value === null) {
+      if (idx >= 0) lines.splice(idx, 1)
+      continue
+    }
+    if (typeof value === 'object') continue
+    const line = `${key}: ${value}`
+    if (idx >= 0) {
+      lines[idx] = line
+      continue
+    }
+    const at = lines.findIndex((l) => /^sets:/.test(l))
+    lines.splice(at >= 0 ? at : lines.length, 0, line)
+  }
+  if (sets && Array.isArray(sets[1])) {
+    const block = sets[1]
+    const idx = lines.findIndex((l) => /^sets:/.test(l))
+    if (idx >= 0) {
+      let end = idx + 1
+      while (end < lines.length && /^\s+\S/.test(lines[end])) end++
+      lines.splice(idx, end - idx)
+    }
+    // 键名要自己补上 —— 传进来的是组次条目（`  - index: …`），不是整块。
+    const at = lines.findIndex((l) => /^sets:/.test(l))
+    lines.splice(at >= 0 ? at : lines.length, 0, 'sets:', ...block)
+  }
+  return lines
+}
+
+/** 正文里替换（或插入）一个二级小节 */
+function replaceH2Section(body: string, heading: string, content: string[]): string {
+  const lines = body.split('\n')
+  const block = content[content.length - 1] === '' ? content : [...content, '']
+  const start = lines.findIndex((l) => l.trim() === heading)
+  if (start < 0) {
+    const at = lines.findIndex((l) => /^##\s/.test(l))
+    lines.splice(at >= 0 ? at : lines.length, 0, ...block)
+    return lines.join('\n')
+  }
+  let end = lines.length
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^##\s/.test(lines[i])) {
+      end = i
+      break
+    }
+  }
+  lines.splice(start, end - start, ...block)
+  return lines.join('\n')
+}
+
+/**
+ * 更新课次笔记。
+ *
+ * 只动 frontmatter 里给的键和指定的正文小节 —— 组次卡里的 `- [ ] 完成`
+ * 是教练手勾的，正文其余部分一个字都不动。
+ */
+export async function updateSessionMeta(
+  app: App,
+  session: FoSession,
+  patch: Record<string, string | number | boolean | null | string[]>,
+  sections?: { heading: string; content: string[] }[],
+): Promise<boolean> {
+  const file = app.vault.getAbstractFileByPath(session.path)
+  if (!(file instanceof TFile)) return false
+  const raw = await app.vault.read(file)
+  const split = splitFrontmatter(raw)
+  if (!split) return false
+  let body = split.body
+  for (const s of sections ?? []) {
+    body = replaceH2Section(body, s.heading, s.content)
+  }
+  const fm = patchFrontmatter(split.fm, patch)
+  await app.vault.modify(file, ['---', ...fm, '---'].join('\n') + '\n' + body)
+  return true
+}
+
+/** 更新项目笔记 —— 名称 / 类型 / 起步流程 / 周期 */
+export async function updateProjectNote(
+  app: App,
+  project: FoProject,
+  patch: {
+    title?: string
+    project_type?: ProjectType
+    start_flow?: ProjectStartFlow
+    period_weeks?: number | null
+    start_date?: string | null
+    end_date?: string | null
+  },
+): Promise<boolean> {
+  const file = app.vault.getAbstractFileByPath(project.path)
+  if (!(file instanceof TFile)) return false
+  const raw = await app.vault.read(file)
+  const split = splitFrontmatter(raw)
+  if (!split) return false
+
+  const title = patch.title ?? project.title
+  const projectType = patch.project_type ?? project.project_type
+  const startFlow = patch.start_flow ?? project.start_flow
+  const weeks =
+    patch.period_weeks !== undefined ? patch.period_weeks : project.period_weeks
+  const startDate =
+    patch.start_date !== undefined ? patch.start_date : project.start_date
+  const endDate = patch.end_date !== undefined ? patch.end_date : project.end_date
+
+  const fm = patchFrontmatter(split.fm, {
+    title: yamlEscape(title),
+    project_type: yamlEscape(projectType),
+    start_flow: yamlEscape(startFlow),
+    period_weeks: weeks ?? null,
+    start_date: startDate ? yamlDate(startDate) : null,
+    end_date: endDate ? yamlDate(endDate) : null,
+  })
+
+  let body = split.body
+  body = body.replace(/^# .*$/m, `# ${title}`)
+  const quote = body.match(/^> .*$/m)
+  if (quote) body = body.replace(quote[0], `> ${projectType} · ${startFlow}`)
+  body = replaceH2Section(
+    body,
+    '## 周期',
+    projectPeriodSection(weeks, startDate, endDate),
+  )
+
+  await app.vault.modify(file, ['---', ...fm, '---'].join('\n') + '\n' + body)
+  return true
+}
+
+/** 项目「周期」小节 —— 持续周数 + 起止日期 */
+function projectPeriodSection(
+  weeks?: number | null,
+  startDate?: string | null,
+  endDate?: string | null,
+): string[] {
+  if (weeks == null && !startDate && !endDate) {
+    return [
+      '## 周期',
+      '',
+      '_未设定周期 — 在项目卡上用铅笔图标补上持续周数与起止日期。_',
+      '',
+    ]
+  }
+  return [
+    '## 周期',
+    '',
+    `- **持续** ${weeks != null ? `${weeks} 周` : '—'}`,
+    `- **起止** ${startDate ?? '—'} → ${endDate ?? '—'}`,
+    '',
+  ]
 }
 
 /**
@@ -599,6 +970,8 @@ export async function createSessionNote(
     sets?: FoSetCard[]
     scene_goal?: string
     max_depth?: number
+    training_type?: TrainingType
+    plan?: Partial<Record<PlanFieldKey, string | number>>
   },
 ): Promise<TFile | null> {
   if (!licenseGate('newSession')) return null
@@ -611,6 +984,8 @@ export async function createSessionNote(
   if (app.vault.getAbstractFileByPath(path)) {
     path = `${folder}/${sanitizeFileName(title)}-${id.slice(-4)}.md`
   }
+  const plan = input.plan ?? {}
+  const trainingType = input.training_type ?? 'land'
   return app.vault.create(
     path,
     sessionNoteContent({
@@ -619,9 +994,25 @@ export async function createSessionNote(
       date,
       protocol: input.protocol ?? 'blank',
       project_id: project?.id ?? '',
-      sets: input.sets ?? [],
+      // 组次类型跟着课次类型走 —— 陆地热身组是陆地，水中组按课次类型算。
+      sets: assignSetTypes(input.sets ?? [], trainingType),
       scene_goal: input.scene_goal,
       max_depth: input.max_depth,
+      training_type: input.training_type,
+      plan_venue: plan.plan_venue != null ? String(plan.plan_venue) : undefined,
+      plan_rounds: plan.plan_rounds != null ? Number(plan.plan_rounds) : undefined,
+      plan_work_sec:
+        plan.plan_work_sec != null ? Number(plan.plan_work_sec) : undefined,
+      plan_rest_sec:
+        plan.plan_rest_sec != null ? Number(plan.plan_rest_sec) : undefined,
+      plan_pool_depth_m:
+        plan.plan_pool_depth_m != null ? Number(plan.plan_pool_depth_m) : undefined,
+      plan_laps: plan.plan_laps != null ? Number(plan.plan_laps) : undefined,
+      plan_target_depth_m:
+        plan.plan_target_depth_m != null
+          ? Number(plan.plan_target_depth_m)
+          : undefined,
+      plan_dives: plan.plan_dives != null ? Number(plan.plan_dives) : undefined,
     }),
   )
 }
@@ -633,41 +1024,57 @@ export async function writeSessionFromTemplate(
   existing?: FoSession | null,
 ): Promise<TFile | null> {
   if (!licenseGate('writeSession')) return null
-  const sets: FoSetCard[] = template.cards.map((c, i) => ({
-    index: String(i + 1).padStart(2, '0'),
-    title: c.title,
-    detail: c.detail + (c.state_criterion ? `\n状态标准：${c.state_criterion}` : ''),
-    duration: c.duration,
-    modality: c.modality,
-    location: c.location,
-    target: c.target,
-    safety: c.safety,
-    card_kind: c.kind,
-    ability_point_id: c.abilityPointId,
-    skill: kindLabel(c.kind),
-    track: c.track,
-  }))
+  const sessionType = existing?.training_type ?? 'land'
+  const sets: FoSetCard[] = assignSetTypes(
+    template.cards.map((c, i) => ({
+      index: String(i + 1).padStart(2, '0'),
+      title: c.title,
+      detail:
+        c.detail +
+        (c.state_criterion ? `\n状态标准：${c.state_criterion}` : ''),
+      duration: c.duration,
+      modality: c.modality,
+      location: c.location,
+      target: c.target,
+      safety: c.safety,
+      card_kind: c.kind,
+      ability_point_id: c.abilityPointId,
+      skill: kindLabel(c.kind),
+      track: c.track,
+    })),
+    sessionType,
+  )
   const skillN = template.cards.filter((c) => c.kind === 'skill').length
   const assessN = template.cards.filter((c) => c.kind === 'assess').length
   const motorN = sets.filter((s) => s.track === 'motor').length
   const ansN = sets.filter((s) => s.track === 'ans').length
   const payload = {
-    id: existing?.id ?? newId('sess'),
     title: existing?.title ?? template.title,
-    date: existing?.date ?? new Date().toISOString().slice(0, 10),
     protocol: template.id,
-    project_id: project?.id ?? '',
     scene_goal:
       template.blurb || `自定课卡：${skillN} 技巧点 · ${assessN} 考核点`,
     motor_goal: `动作轨 ${motorN} 卡 · 技巧点稳住`,
     ans_goal: `状态轨 ${ansN || 1} 卡 · 放松与冲动共处`,
-    sets,
-    status: 'active' as const,
+    // 套用课卡只换组次 —— 已有的训练类型、计划细节与训练日志原样保留。
+    training_type: existing?.training_type,
   }
   if (existing) {
     const file = app.vault.getAbstractFileByPath(existing.path)
     if (file instanceof TFile) {
-      await app.vault.modify(file, sessionNoteContent(payload))
+      // 套用课卡只换组次：frontmatter 换 sets 与目标，正文只重写「组次卡」
+      // 一节 —— 教练勾掉的完成状态、训练计划与训练日志都留着。
+      await updateSessionMeta(
+        app,
+        existing,
+        {
+          protocol: yamlEscape(payload.protocol),
+          scene_goal: yamlEscape(payload.scene_goal),
+          motor_goal: yamlEscape(payload.motor_goal),
+          ans_goal: yamlEscape(payload.ans_goal),
+          sets: setsYamlBlock(sets),
+        },
+        [{ heading: '## 组次卡', content: setsBodySection(sets) }],
+      )
       return file
     }
   }
@@ -676,6 +1083,7 @@ export async function writeSessionFromTemplate(
     protocol: payload.protocol,
     sets,
     scene_goal: payload.scene_goal,
+    training_type: payload.training_type,
   })
 }
 

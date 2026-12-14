@@ -21,3 +21,20 @@ export function fmStr(value: unknown): string {
   if (value instanceof Date) return value.toString()
   return ''
 }
+
+/**
+ * 日期标量 → `YYYY-MM-DD`。
+ *
+ * YAML 会把 `2026-01-05` 这种写法读成 Date 对象 —— 直接走 fmStr 会拿到
+ * "Mon Jan 05 2026 …" 这种字符串，排序和显示都跟着错。按 UTC 取年月日，
+ * 免得时区把它挪到前一天。
+ */
+export function fmDate(value: unknown): string {
+  if (value instanceof Date) {
+    const y = value.getUTCFullYear()
+    const m = String(value.getUTCMonth() + 1).padStart(2, '0')
+    const d = String(value.getUTCDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+  return fmStr(value)
+}

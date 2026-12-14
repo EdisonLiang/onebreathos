@@ -40,6 +40,17 @@ export type CardKind = 'set' | 'skill' | 'assess'
 /** 运动神经 motor vs 自主神经 autonomic — plan / log / review dual track */
 export type NervousTrack = 'motor' | 'ans'
 
+/**
+ * 训练类型 —— 陆地 / 泳池 / 深度。
+ *
+ * 这三种是完全不同的训练：场地、计时方式、计划细节、安全门都不一样，
+ * 所以类型挂在**课次**上（`FoSession.training_type`），训练台据此换一套
+ * 计划细节表单；组次可用 `FoSetCard.training_type` 单独覆盖（一次课次
+ * 里陆地热身 + 泳池主课）。
+ */
+export const TRAINING_TYPES = ['land', 'pool', 'deep'] as const
+export type TrainingType = (typeof TRAINING_TYPES)[number]
+
 export type FoProject = {
   id: string
   title: string
@@ -49,6 +60,12 @@ export type FoProject = {
   createdAt: number
   path: string
   folder: string
+  /** 项目周期 · 持续周数 */
+  period_weeks?: number
+  /** 项目周期 · 起始日 YYYY-MM-DD */
+  start_date?: string
+  /** 项目周期 · 截止日 YYYY-MM-DD */
+  end_date?: string
 }
 
 export type FoSetCard = {
@@ -65,6 +82,8 @@ export type FoSetCard = {
   skill?: string
   /** Dual track: motor skill vs autonomic state */
   track?: NervousTrack
+  /** 组次可覆盖课次的训练类型（陆地 / 泳池 / 深度） */
+  training_type?: TrainingType
 }
 
 export type FoSession = {
@@ -85,6 +104,28 @@ export type FoSession = {
   rpe?: number
   /** Log — calm / state 1–5 */
   calm?: number
+  /** Log — 动作笔记（运动神经） */
+  motor_note?: string
+  /** Log — 体感笔记（自主神经） */
+  ans_note?: string
+  /** 训练类型（陆地 / 泳池 / 深度）—— 计划细节按它分 */
+  training_type?: TrainingType
+  /** 计划 · 陆地：场地（健身房 / 家 / 户外 …） */
+  plan_venue?: string
+  /** 计划 · 陆地：组数 */
+  plan_rounds?: number
+  /** 计划 · 陆地：每组时长（秒） */
+  plan_work_sec?: number
+  /** 计划 · 陆地 / 泳池：组间休息（秒） */
+  plan_rest_sec?: number
+  /** 计划 · 泳池：池深（米） */
+  plan_pool_depth_m?: number
+  /** 计划 · 泳池：趟次 */
+  plan_laps?: number
+  /** 计划 · 深度：目标深度（米） */
+  plan_target_depth_m?: number
+  /** 计划 · 深度：下潜次数 */
+  plan_dives?: number
   sets: FoSetCard[]
   path: string
   current_set_index: number

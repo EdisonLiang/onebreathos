@@ -10,10 +10,12 @@ import {
 import { settingsPageLabel, t } from './i18n'
 import {
   createProjectNote,
+  createSessionNote,
   createTemplateNote,
   hatchFeelingNote,
   loadAbilityLibrary,
   loadTemplates,
+  updateProjectNote,
   writeSessionFromTemplate,
 } from './notes'
 import type FreedivingOsPlugin from './main'
@@ -31,13 +33,15 @@ import {
   type FoLeafletMap,
 } from './leafletBoot'
 import { renderLicensePanel } from './licenseUi'
-import type { FoFeeling } from './types'
+import type { FoFeeling, FoProject } from './types'
 import {
   PROJECT_TYPES,
   SETTINGS_PAGES,
   type ProjectStartFlow,
   type ProjectType,
+  type TrainingType,
 } from './types'
+import { defaultPlan, trainingTypeLabel } from './trainingTypes'
 
 /* ---------- Lesson card modal ---------- */
 
@@ -362,24 +366,46 @@ export class ProjectModal extends Modal {
   private title = ''
   private projectType: ProjectType = 'AIDA3'
   private startFlow: ProjectStartFlow = '课程'
+  private periodWeeks = ''
+  private startDate = ''
+  private endDate = ''
+  private editing: FoProject | null = null
 
-  constructor(plugin: FreedivingOsPlugin) {
+  constructor(plugin: FreedivingOsPlugin, opts?: { project?: FoProject | null }) {
     super(plugin.app)
     this.plugin = plugin
+    this.editing = opts?.project ?? null
+    if (this.editing) {
+      this.title = this.editing.title
+      this.projectType = this.editing.project_type
+      this.startFlow = this.editing.start_flow
+      this.periodWeeks =
+        this.editing.period_weeks != null
+          ? String(this.editing.period_weeks)
+          : ''
+      this.startDate = this.editing.start_date ?? ''
+      this.endDate = this.editing.end_date ?? ''
+    }
   }
 
   onOpen() {
     const { contentEl } = this
     contentEl.empty()
     contentEl.addClass('fo-simple-modal')
-    contentEl.createEl('h2', { text: t('modals.newProject') })
+    contentEl.createEl('h2', {
+      text: this.editing ? t('training.edit') : t('modals.newProject'),
+    })
     contentEl.createEl('p', {
       cls: 'fo-lede',
-      text: t('modals.newProjectHint'),
+      text: this.editing
+        ? t('training.periodHint')
+        : t('modals.newProjectHint'),
     })
 
     new Setting(contentEl).setName(t('modals.projectName')).addText((inp) => {
-      inp.setPlaceholder('AIDA3').onChange((v) => {
+      inp.setPlaceholder('AIDA3')
+      inp.setValue(this.title)
+      inp.onChange((v) => {
         this.title = v
       })
     })
@@ -406,6 +432,135 @@ export class ProjectModal extends Modal {
       })
     })
 
+    /* ---- 周期：持续周数 + 起止日期 ---- */
+    new Setting(contentEl)
+      .setName(t('training.periodWeeks'))
+      .setDesc(t('training.periodWeeksHint'))
+      .addText((inp) => {
+        inp.setPlaceholder('12')
+        inp.setValue(this.periodWeeks)
+        inp.onChange((v) => {
+          this.periodWeeks = v
+        })
+      })
+    new Setting(contentEl)
+      .setName(t('training.startDate'))
+      .addText((inp) => {
+        inp.inputEl.type = 'date'
+        inp.setValue(this.startDate)
+        inp.onChange((v) => {
+          this.startDate = v
+        })
+      })
+    new Setting(contentEl)
+      .setName(t('training.endDate'))
+      .addText((inp) => {
+        inp.inputEl.type = 'date'
+        inp.setValue(this.endDate)
+        inp.onChange((v) => {
+          this.endDate = v
+        })
+      })
+
+    new Setting(contentEl)
+      .addButton((b) =>
+        b.setButtonText(t('modals.cancel')).onClick(() => this.close()),
+      )
+      .addButton((b) =>
+        b
+          .setButtonText(
+            this.editing ? t('training.save') : t('modals.create'),
+          )
+          .setCta()
+          .onClick(async () => {
+            const weeks = Number.parseInt(this.periodWeeks.trim(), 10)
+            const period_weeks = Number.isFinite(weeks) && weeks > 0 ? weeks : null
+            const start_date = this.startDate.trim() || null
+            const end_date = this.endDate.trim() || null
+            if (this.editing) {
+              const ok = await updateProjectNote(this.app, this.editing, {
+                title: this.title.trim() || this.editing.title,
+                project_type: this.projectType,
+                start_flow: this.startFlow,
+                period_weeks,
+                start_date,
+                end_date,
+              })
+              if (!ok) {
+                new Notice(t('training.saveFailed'))
+                return
+              }
+              await this.plugin.refreshFromVault()
+              new Notice(t('training.saved', { name: this.title }))
+              this.plugin.rerenderOs()
+              this.close()
+              return
+            }
+            const project = await createProjectNote(this.app, {
+              title: this.title,
+              project_type: this.projectType,
+              start_flow: this.startFlow,
+              period_weeks: period_weeks ?? undefined,
+              start_date: start_date ?? undefined,
+              end_date: end_date ?? undefined,
+            })
+            if (!project) return
+            await this.plugin.refreshFromVault()
+            this.plugin.data.activeProjectId = project.id
+            await this.plugin.saveSettings()
+            new Notice(t('project.created', { name: project.title }))
+            this.plugin.rerenderOs()
+            this.close()
+          }),
+      )
+  }
+}
+
+/* ---------- 新建课次（选训练类型） ---------- */
+
+export class NewSessionModal extends Modal {
+  private plugin: FreedivingOsPlugin
+  private title = ''
+  private trainingType: TrainingType = 'land'
+
+  constructor(plugin: FreedivingOsPlugin) {
+    super(plugin.app)
+    this.plugin = plugin
+    const date = new Date().toISOString().slice(0, 10)
+    this.title = t('project.newSession', { date })
+  }
+
+  onOpen() {
+    const { contentEl } = this
+    contentEl.empty()
+    contentEl.addClass('fo-simple-modal')
+    contentEl.createEl('h2', { text: t('training.newSession') })
+    contentEl.createEl('p', {
+      cls: 'fo-lede',
+      text: t('training.typeHint'),
+    })
+
+    new Setting(contentEl).setName(t('modals.sessionName')).addText((inp) => {
+      inp.setPlaceholder(this.title)
+      inp.setValue(this.title)
+      inp.onChange((v) => {
+        this.title = v
+      })
+    })
+
+    new Setting(contentEl)
+      .setName(t('training.type'))
+      .setDesc(t('training.typeHint'))
+      .addDropdown((d) => {
+        d.addOption('land', trainingTypeLabel('land'))
+        d.addOption('pool', trainingTypeLabel('pool'))
+        d.addOption('deep', trainingTypeLabel('deep'))
+        d.setValue(this.trainingType)
+        d.onChange((v) => {
+          this.trainingType = v as TrainingType
+        })
+      })
+
     new Setting(contentEl)
       .addButton((b) =>
         b.setButtonText(t('modals.cancel')).onClick(() => this.close()),
@@ -415,18 +570,27 @@ export class ProjectModal extends Modal {
           .setButtonText(t('modals.create'))
           .setCta()
           .onClick(async () => {
-            const project = await createProjectNote(this.app, {
+            const project = this.plugin.getActiveProject()
+            if (!project) {
+              new Notice(t('project.pickFirst'))
+              return
+            }
+            const file = await createSessionNote(this.app, project, {
               title: this.title,
-              project_type: this.projectType,
-              start_flow: this.startFlow,
+              training_type: this.trainingType,
+              plan: defaultPlan(this.trainingType),
             })
-            if (!project) return
+            if (!file) return
             await this.plugin.refreshFromVault()
-            this.plugin.data.activeProjectId = project.id
-            await this.plugin.saveSettings()
-            new Notice(t('project.created', { name: project.title }))
+            const sess = this.plugin.sessions.find((s) => s.path === file.path)
+            if (sess) {
+              this.plugin.data.activeSessionId = sess.id
+              await this.plugin.saveSettings()
+            }
+            new Notice(t('project.created', { name: file.basename }))
             this.plugin.rerenderOs()
             this.close()
+            void this.plugin.openRoom('desk')
           }),
       )
   }

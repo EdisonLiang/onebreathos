@@ -33,19 +33,36 @@ import {
   DiveLogLinkModal,
   FeelingHatchModal,
   LessonCardModal,
+  NewSessionModal,
   ProjectModal,
   SwitchProjectModal,
 } from './modals'
 import {
   createFeelingNote,
-  createSessionNote,
   FEELING_COLUMNS,
   feelingColumnLabel,
   lastReadBookshelfNote,
   loadBookshelfNotes,
   moveFeelingNote,
   seedBookshelf,
+  sessionLogSection,
+  sessionPlanSection,
+  setsBodySection,
+  setsYamlBlock,
+  updateSessionMeta,
 } from './notes'
+import {
+  PLAN_FIELD_KEYS,
+  PLAN_FIELD_META,
+  TRAINING_PLAN_FIELDS,
+  assignSetTypes,
+  defaultPlan,
+  inferTrainingType,
+  isWaterTraining,
+  planSafetyNote,
+  resolveSetType,
+  trainingTypeLabel,
+} from './trainingTypes'
 import { ensureShelfCover } from './bookshelfCover'
 import { createFoDeskPaper, type FoPaperHandle } from './paper'
 import { FOLDERS, newId } from './paths'
@@ -164,10 +181,13 @@ import {
 import {
   ROOM_DEFS,
   roomInNav,
+  TRAINING_TYPES,
   type FoFeeling,
+  type FoProject,
   type FoSession,
   type Room,
   type SidebarTab,
+  type TrainingType,
 } from './types'
 import { licenseAllowsRoom } from './license'
 import { isUnauthorizedError } from './authErrors'
@@ -203,6 +223,46 @@ const ROOM_ICONS: Record<Room, string> = {
   resources: 'library',
   planet: 'orbit',
   ability: 'user',
+}
+
+/** 项目周期的一行摘要 —— 持续周数 + 起止日期 */
+function projectPeriodText(project: FoProject): string {
+  const bits: string[] = []
+  if (project.period_weeks != null)
+    bits.push(t('training.weeksShort', { n: project.period_weeks }))
+  if (project.start_date || project.end_date) {
+    bits.push(`${project.start_date ?? '—'} → ${project.end_date ?? '—'}`)
+  }
+  return bits.join(' · ')
+}
+
+/** 计划输入框的值 —— 空串算没填 */
+function readPlanValue(
+  inp: HTMLInputElement | undefined,
+  kind: 'text' | 'number',
+): string | number | undefined {
+  if (!inp) return undefined
+  const raw = inp.value.trim()
+  if (!raw) return undefined
+  if (kind === 'number') {
+    const n = Number(raw)
+    return Number.isFinite(n) ? n : undefined
+  }
+  return raw
+}
+
+/** 计划输入框的数值 —— 没填或填错都当空 */
+function readPlanNumber(inp: HTMLInputElement | undefined): number | undefined {
+  const v = readPlanValue(inp, 'number')
+  return typeof v === 'number' ? v : undefined
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' && value ? value : undefined
+}
+
+function asNumber(value: unknown): number | undefined {
+  return typeof value === 'number' ? value : undefined
 }
 
 function themeRoot(el: HTMLElement, plugin: FreedivingOsPlugin) {
@@ -319,19 +379,9 @@ export class FreedivingSidebarView extends ItemView {
       new Notice(t('project.pickFirst'))
       return
     }
-    const date = new Date().toISOString().slice(0, 10)
-    const file = await createSessionNote(this.app, project, {
-      title: t('project.newSession', { date }),
-    })
-    if (!file) return
-    await this.plugin.refreshFromVault()
-    const sess = this.plugin.sessions.find((s) => s.path === file.path)
-    if (sess) {
-      this.plugin.data.activeSessionId = sess.id
-      await this.plugin.saveSettings()
-    }
-    new Notice(t('project.created', { name: file.basename }))
-    void this.plugin.openRoom('desk')
+    // 新建课次要先定训练类型 —— 陆地 / 泳池 / 深度是三种不同的训练，
+    // 类型定了，训练台上的计划细节表单才知道该问哪些问题。
+    new NewSessionModal(this.plugin).open()
   }
 
   private renderOverview(body: HTMLElement) {
@@ -352,8 +402,7 @@ export class FreedivingSidebarView extends ItemView {
       const info = card.createDiv({ cls: 'fo-project-profile' })
       const titleRow = info.createDiv({ cls: 'fo-project-title-row' })
       titleRow.createDiv({ cls: 'fo-project-title', text: project.title })
-      const edit = titleRow.createSpan({ cls: 'fo-project-edit' })
-      setIcon(edit, 'pencil')
+      this.mountProjectEdit(titleRow, project)
       const sessions = this.plugin.visibleSessions()
       info.createDiv({
         cls: 'fo-project-meta',
@@ -364,6 +413,10 @@ export class FreedivingSidebarView extends ItemView {
             })
           : t('project.noSessions'),
       })
+      const period = projectPeriodText(project)
+      if (period) {
+        info.createDiv({ cls: 'fo-project-period', text: period })
+      }
       const switchBtn = card.createEl('button', {
         cls: 'fo-project-switch',
         text: t('project.switch'),
@@ -403,6 +456,30 @@ export class FreedivingSidebarView extends ItemView {
     }
   }
 
+  /** 项目标题旁的铅笔 —— 打开项目编辑（名称 / 类型 / 起步流程 / 周期） */
+  private mountProjectEdit(titleRow: HTMLElement, project: FoProject) {
+    const edit = titleRow.createSpan({
+      cls: 'fo-project-edit',
+      attr: {
+        role: 'button',
+        tabindex: '0',
+        'aria-label': t('training.edit'),
+        'data-fo-project-edit': '1',
+      },
+    })
+    setIcon(edit, 'pencil')
+    const open = (ev: Event) => {
+      ev.preventDefault()
+      ev.stopPropagation()
+      new ProjectModal(this.plugin, { project }).open()
+    }
+    edit.addEventListener('click', open)
+    edit.addEventListener('keydown', (ev) => {
+      const k = ev.key
+      if (k === 'Enter' || k === ' ') open(ev)
+    })
+  }
+
   private renderCurrent(body: HTMLElement) {
     const project = this.plugin.getActiveProject()
     if (!project) {
@@ -419,8 +496,7 @@ export class FreedivingSidebarView extends ItemView {
     const profile = header.createDiv({ cls: 'fo-project-profile' })
     const titleRow = profile.createDiv({ cls: 'fo-project-title-row' })
     titleRow.createDiv({ cls: 'fo-project-title', text: project.title })
-    const edit = titleRow.createSpan({ cls: 'fo-project-edit' })
-    setIcon(edit, 'pencil')
+    this.mountProjectEdit(titleRow, project)
     const sessions = this.plugin.visibleSessions()
     profile.createDiv({
       cls: 'fo-project-meta',
@@ -431,6 +507,10 @@ export class FreedivingSidebarView extends ItemView {
           })
         : t('project.noSessions'),
     })
+    const period = projectPeriodText(project)
+    if (period) {
+      profile.createDiv({ cls: 'fo-project-period', text: period })
+    }
     const switchBtn = header.createEl('button', {
       cls: 'fo-project-switch',
       text: t('project.switch'),
@@ -1392,6 +1472,10 @@ export class FreedivingMainView extends ItemView {
           value: session?.protocol?.slice(0, 8) || '—',
           label: '协议',
         },
+        {
+          value: session ? trainingTypeLabel(inferTrainingType(session)) : '—',
+          label: t('training.type'),
+        },
       ],
       withActions: true,
       withToolbar: true,
@@ -1478,6 +1562,7 @@ export class FreedivingMainView extends ItemView {
       body.createDiv({ cls: 'fo-scene', text: `场景：${session.scene_goal}` })
     }
 
+    this.mountSessionPlan(body, session)
     this.mountDualDayPlan(body, session)
     this.mountDualDayLog(body, session)
     this.mountLinkedDiveLogs(body, session)
@@ -1536,6 +1621,12 @@ export class FreedivingMainView extends ItemView {
           cls: 'fo-loc',
           text: set.location === 'land' ? '陆地' : '水中',
         })
+        if (set.training_type) {
+          top.createSpan({
+            cls: 'fo-type-pill',
+            text: trainingTypeLabel(resolveSetType(session, set)),
+          })
+        }
         card.createDiv({ cls: 'fo-set-title', text: set.title })
         card.createDiv({ cls: 'fo-set-detail', text: set.detail })
         card.createDiv({ cls: 'fo-set-target', text: set.target })
@@ -1578,6 +1669,175 @@ export class FreedivingMainView extends ItemView {
     a.createDiv({ cls: 'fo-dual-goal-val', text: ans })
   }
 
+  /**
+   * 训练台 · 训练类型与计划细节。
+   *
+   * 陆地 / 泳池 / 深度是三种不同的训练：场地、计时方式、组次单位、安全门
+   * 都不一样，所以每种类型只问自己该问的问题 —— 字段由
+   * `TRAINING_PLAN_FIELDS` 决定，不在界面里写死。
+   */
+  private mountSessionPlan(body: HTMLElement, session: FoSession) {
+    const type = inferTrainingType(session)
+    const panel = body.createDiv({
+      cls: 'fo-dual-panel fo-plan-panel',
+      attr: { 'data-fo-session-plan': '1' },
+    })
+    panel.createDiv({ cls: 'fo-dual-panel-title', text: t('training.plan') })
+
+    const typeRow = panel.createDiv({ cls: 'fo-type-row' })
+    for (const tt of TRAINING_TYPES) {
+      const btn = typeRow.createEl('button', {
+        cls: 'fo-type-btn' + (tt === type ? ' is-active' : ''),
+        text: trainingTypeLabel(tt),
+        attr: { type: 'button', 'data-fo-training-type': tt },
+      })
+      btn.addEventListener('click', () =>
+        void this.switchTrainingType(session, tt),
+      )
+    }
+    panel.createDiv({ cls: 'fo-plan-hint', text: t('training.typeHint') })
+
+    const grid = panel.createDiv({ cls: 'fo-plan-grid' })
+    const inputs: Record<string, HTMLInputElement> = {}
+    for (const key of TRAINING_PLAN_FIELDS[type]) {
+      const meta = PLAN_FIELD_META[key]
+      const wrap = grid.createDiv({ cls: 'fo-field' })
+      wrap.createDiv({ cls: 'fo-field-label', text: t(meta.labelKey) })
+      const inp = wrap.createEl('input', {
+        cls: 'fo-field-input',
+        attr: {
+          type: meta.kind === 'number' ? 'number' : 'text',
+          'data-fo-plan-field': key,
+        },
+      })
+      const cur = session[key as keyof FoSession]
+      inp.value =
+        typeof cur === 'string' || typeof cur === 'number' ? String(cur) : ''
+      inputs[key] = inp
+    }
+    // 深度类型另设上限 —— 目标深度不能越过它。
+    if (type === 'deep') {
+      const wrap = grid.createDiv({ cls: 'fo-field' })
+      wrap.createDiv({ cls: 'fo-field-label', text: t('training.maxDepth') })
+      const inp = wrap.createEl('input', {
+        cls: 'fo-field-input',
+        attr: { type: 'number', 'data-fo-plan-field': 'max_depth' },
+      })
+      inp.value = session.max_depth == null ? '' : String(session.max_depth)
+      inputs.max_depth = inp
+    }
+
+    const noteEl = panel.createDiv({ cls: 'fo-plan-note' })
+    const refreshNote = () => {
+      const note = planSafetyNote(type, {
+        plan_target_depth_m: readPlanNumber(inputs.plan_target_depth_m),
+        max_depth: readPlanNumber(inputs.max_depth),
+      })
+      noteEl.setText(note ?? '')
+      noteEl.toggleClass('is-on', !!note)
+    }
+    for (const inp of Object.values(inputs)) {
+      inp.addEventListener('input', refreshNote)
+    }
+    refreshNote()
+
+    const save = panel.createEl('button', {
+      cls: 'fo-btn fo-btn-primary',
+      text: t('training.planSave'),
+      attr: { type: 'button', 'data-fo-plan-save': '1' },
+    })
+    save.addEventListener('click', () =>
+      void this.saveSessionPlan(session, type, inputs),
+    )
+  }
+
+  /** 换训练类型 —— 旧类型的计划细节清掉，新类型的空位补默认值 */
+  private async switchTrainingType(session: FoSession, type: TrainingType) {
+    const patch: Record<string, string | number | null | string[]> = {
+      training_type: type,
+    }
+    const keep = new Set<string>(TRAINING_PLAN_FIELDS[type])
+    for (const key of PLAN_FIELD_KEYS) {
+      if (!keep.has(key)) patch[key] = null
+    }
+    const merged: Record<string, unknown> = { ...session, training_type: type }
+    for (const [key, value] of Object.entries(defaultPlan(type))) {
+      if (merged[key] == null) {
+        patch[key] = value
+        merged[key] = value
+      }
+    }
+    // 组次类型跟着课次类型走 —— 深度课次里的水中组就是深度训练。
+    const newSets = assignSetTypes(session.sets, type)
+    const sections: { heading: string; content: string[] }[] = [
+      { heading: '## 训练计划', content: sessionPlanSection(merged) },
+    ]
+    if (newSets.length) {
+      patch.sets = setsYamlBlock(newSets)
+      sections.push({ heading: '## 组次卡', content: setsBodySection(newSets) })
+    }
+    const ok = await updateSessionMeta(this.app, session, patch, sections)
+    if (!ok) {
+      new Notice(t('training.saveFailed'))
+      return
+    }
+    await this.plugin.refreshFromVault()
+    new Notice(t('training.planSaved'))
+    this.plugin.rerenderOs()
+  }
+
+  /** 保存训练计划 —— 写回 frontmatter 与正文「训练计划」一节 */
+  private async saveSessionPlan(
+    session: FoSession,
+    type: TrainingType,
+    inputs: Record<string, HTMLInputElement>,
+  ) {
+    const patch: Record<string, string | number | null> = {
+      training_type: type,
+    }
+    for (const key of TRAINING_PLAN_FIELDS[type]) {
+      const meta = PLAN_FIELD_META[key]
+      const value = readPlanValue(inputs[key], meta.kind)
+      patch[key] = value == null ? null : value
+    }
+    if (type === 'deep') {
+      patch.max_depth = readPlanNumber(inputs.max_depth) ?? null
+      const target = readPlanNumber(inputs.plan_target_depth_m)
+      const ceiling = readPlanNumber(inputs.max_depth)
+      if (target != null && ceiling != null && target > ceiling) {
+        new Notice(
+          t('training.depthOverCeiling', { target, ceiling }),
+        )
+        return
+      }
+    }
+    const merged = {
+      training_type: type,
+      plan_venue: asString(patch.plan_venue),
+      plan_rounds: asNumber(patch.plan_rounds),
+      plan_work_sec: asNumber(patch.plan_work_sec),
+      plan_rest_sec: asNumber(patch.plan_rest_sec),
+      plan_pool_depth_m: asNumber(patch.plan_pool_depth_m),
+      plan_laps: asNumber(patch.plan_laps),
+      plan_target_depth_m: asNumber(patch.plan_target_depth_m),
+      plan_dives: asNumber(patch.plan_dives),
+      max_depth:
+        type === 'deep'
+          ? asNumber(patch.max_depth)
+          : session.max_depth,
+    }
+    const ok = await updateSessionMeta(this.app, session, patch, [
+      { heading: '## 训练计划', content: sessionPlanSection(merged) },
+    ])
+    if (!ok) {
+      new Notice(t('training.saveFailed'))
+      return
+    }
+    await this.plugin.refreshFromVault()
+    new Notice(t('training.planSaved'))
+    this.plugin.rerenderOs()
+  }
+
   private mountDualDayLog(body: HTMLElement, session: FoSession) {
     const rpe = session.rpe ?? 5
     const calm = session.calm ?? 3
@@ -1585,30 +1845,115 @@ export class FreedivingMainView extends ItemView {
       cls: 'fo-dual-panel fo-dual-log',
       attr: { 'data-fo-dual-daylog': '1' },
     })
-    panel.createDiv({ cls: 'fo-dual-panel-title', text: t('dual.logTitle') })
+    panel.createDiv({ cls: 'fo-dual-panel-title', text: t('training.logTitle') })
     const row = panel.createDiv({ cls: 'fo-dual-log-row' })
+
     const left = row.createDiv({ cls: 'fo-dual-log-col fo-track--motor' })
-    left.createDiv({ cls: 'fo-dual-goal-label', text: t('dual.rpe') })
-    left.createDiv({
-      cls: 'fo-dual-metric',
-      text: String(rpe),
-      attr: { 'data-fo-rpe': String(rpe) },
+    left.createDiv({ cls: 'fo-dual-goal-label', text: t('dual.motor') })
+    const rpeField = left.createDiv({ cls: 'fo-field' })
+    rpeField.createDiv({ cls: 'fo-field-label', text: t('dual.rpe') })
+    const rpeInput = rpeField.createEl('input', {
+      cls: 'fo-field-input fo-metric-input',
+      attr: {
+        type: 'number',
+        min: '1',
+        max: '10',
+        step: '1',
+        'data-fo-rpe': String(rpe),
+      },
     })
-    left.createDiv({
-      cls: 'fo-dual-goal-val',
-      text: t('dual.motorNote') + ' · ' + (session.motor_goal || '—'),
+    rpeInput.value = String(rpe)
+    const motorField = left.createDiv({ cls: 'fo-field' })
+    motorField.createDiv({ cls: 'fo-field-label', text: t('dual.motorNote') })
+    const motorArea = motorField.createEl('textarea', {
+      cls: 'fo-field-input fo-log-area',
+      attr: { rows: '3', 'data-fo-motor-note': '1' },
     })
+    motorArea.value = session.motor_note ?? ''
+
     const right = row.createDiv({ cls: 'fo-dual-log-col fo-track--ans' })
-    right.createDiv({ cls: 'fo-dual-goal-label', text: t('dual.calm') })
-    right.createDiv({
-      cls: 'fo-dual-metric',
-      text: String(calm),
-      attr: { 'data-fo-calm': String(calm) },
+    right.createDiv({ cls: 'fo-dual-goal-label', text: t('dual.ans') })
+    const calmField = right.createDiv({ cls: 'fo-field' })
+    calmField.createDiv({ cls: 'fo-field-label', text: t('dual.calm') })
+    const calmInput = calmField.createEl('input', {
+      cls: 'fo-field-input fo-metric-input',
+      attr: {
+        type: 'number',
+        min: '1',
+        max: '5',
+        step: '1',
+        'data-fo-calm': String(calm),
+      },
     })
-    right.createDiv({
-      cls: 'fo-dual-goal-val',
-      text: t('dual.ansNote') + ' · ' + (session.ans_goal || '—'),
+    calmInput.value = String(calm)
+    const ansField = right.createDiv({ cls: 'fo-field' })
+    ansField.createDiv({ cls: 'fo-field-label', text: t('dual.ansNote') })
+    const ansArea = ansField.createEl('textarea', {
+      cls: 'fo-field-input fo-log-area',
+      attr: { rows: '3', 'data-fo-ans-note': '1' },
     })
+    ansArea.value = session.ans_note ?? ''
+
+    const foot = panel.createDiv({ cls: 'fo-log-foot' })
+    const doneLabel = foot.createEl('label', {
+      cls: 'fo-log-done',
+      attr: { 'data-fo-log-done': '1' },
+    })
+    const doneBox = doneLabel.createEl('input', {
+      attr: { type: 'checkbox' },
+    })
+    doneBox.checked = session.status === 'done'
+    doneLabel.createSpan({ text: t('training.done') })
+    const save = foot.createEl('button', {
+      cls: 'fo-btn fo-btn-primary',
+      text: t('training.logSave'),
+      attr: { type: 'button', 'data-fo-log-save': '1' },
+    })
+    save.addEventListener('click', () =>
+      void this.saveSessionLog(session, {
+        rpe: readPlanNumber(rpeInput),
+        calm: readPlanNumber(calmInput),
+        motor_note: motorArea.value.trim(),
+        ans_note: ansArea.value.trim(),
+        done: doneBox.checked,
+      }),
+    )
+  }
+
+  /** 保存训练日志 —— 写回 frontmatter 与正文「训练日志」一节 */
+  private async saveSessionLog(
+    session: FoSession,
+    log: {
+      rpe: number | undefined
+      calm: number | undefined
+      motor_note: string
+      ans_note: string
+      done: boolean
+    },
+  ) {
+    const patch: Record<string, string | number | null> = {
+      rpe: log.rpe ?? null,
+      calm: log.calm ?? null,
+      motor_note: log.motor_note ? log.motor_note : null,
+      ans_note: log.ans_note ? log.ans_note : null,
+      status: log.done ? 'done' : 'active',
+    }
+    const merged = {
+      rpe: log.rpe,
+      calm: log.calm,
+      motor_note: log.motor_note,
+      ans_note: log.ans_note,
+    }
+    const ok = await updateSessionMeta(this.app, session, patch, [
+      { heading: '## 训练日志', content: sessionLogSection(merged) },
+    ])
+    if (!ok) {
+      new Notice(t('training.saveFailed'))
+      return
+    }
+    await this.plugin.refreshFromVault()
+    new Notice(t('training.logSaved'))
+    this.plugin.rerenderOs()
   }
 
   /** Desk: dive computer logs linked to this session / plan day. */
@@ -1725,6 +2070,10 @@ export class FreedivingMainView extends ItemView {
               value: set.location === 'land' ? '陆地' : '水中',
               label: '场地',
             },
+            {
+              value: trainingTypeLabel(resolveSetType(session, set)),
+              label: t('training.type'),
+            },
             { value: set.modality || '—', label: '模态' },
             {
               value:
@@ -1747,7 +2096,11 @@ export class FreedivingMainView extends ItemView {
 
     if (!this.plugin.data.immersiveCabinEnabled || !set) return
 
-    const showTimer = set.location === 'land' || set.modality === 'STA'
+    // 水中训练不挂陆地静止闭气计时器 —— 泳池与深度各自按课卡执行。
+    const setType = resolveSetType(session, set)
+    const showTimer =
+      !isWaterTraining(setType) &&
+      (set.location === 'land' || set.modality === 'STA')
     if (showTimer) {
       const timer = body.createDiv({ cls: 'fo-timer' })
       timer.createDiv({ cls: 'fo-timer-face', text: '03:00' })
