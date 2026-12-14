@@ -25,7 +25,7 @@
  * Obsidian 自己发出的「这篇笔记的缓存已经更新好了」信号 —— 等它才有确定性。
  * 兜底超时只是防止极端情况下永远等下去。
  */
-import type { App, TFile } from 'obsidian'
+import { TFile, type App } from 'obsidian'
 
 /**
  * 兜底超时。
@@ -34,6 +34,21 @@ import type { App, TFile } from 'obsidian'
  * iCloud 同步的 vault 上索引可能慢一点，所以给得宽一些。
  */
 const FALLBACK_TIMEOUT_MS = 3000
+
+/**
+ * 读磁盘上的内容；文件不在就当没有。
+ *
+ * 读的是磁盘，不是缓存 —— 缓存正是可能还没追上的那一层。
+ */
+async function readIfExists(app: App, path: string): Promise<string | null> {
+  const file = app.vault.getAbstractFileByPath(path)
+  if (!(file instanceof TFile)) return null
+  try {
+    return await app.vault.read(file)
+  } catch {
+    return null
+  }
+}
 
 /**
  * 写盘 → 等缓存追上 → 返回。
@@ -78,6 +93,9 @@ export async function withCacheSettled<T>(
   // 兜底：万一这次写入没有触发 changed（比如内容完全没变），也不能一直等。
   const timer = window.setTimeout(finish, timeoutMs)
 
+  // 写之前把磁盘上的内容存一份 —— 写完比一比就知道这次有没有真的改动内容。
+  const before = await readIfExists(app, path)
+
   let result: T
   try {
     result = await write()
@@ -85,6 +103,15 @@ export async function withCacheSettled<T>(
     finish()
     throw e
   }
+
+  // 内容没变 → 不会有 changed 事件（Obsidian 的 processFrontMatter 在内容没变时
+  // 干脆不写盘），别在这里白等到兜底超时。
+  // 内容变了 → 照常等 changed 事件。
+  if (before !== null && (await readIfExists(app, path)) === before) {
+    finish()
+    return result
+  }
+
   await settledPromise
   return result
 }

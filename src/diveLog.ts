@@ -105,16 +105,6 @@ function yamlEscape(value: string): string {
   return value
 }
 
-/**
- * frontmatter 里的数字与目标值是不是同一个。
- *
- * 缺键、空串都当「没有值」；目标是 null 时只有「没有值」才算一致。
- */
-function sameNumber(current: unknown, next: number | null): boolean {
-  if (next == null) return current == null || current === ''
-  return Number(current) === next
-}
-
 function tagAll(xml: string, tag: string): string[] {
   const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'g')
   const out: string[] = []
@@ -1006,16 +996,6 @@ export async function updateDiveLocation(
   }
   // Patch frontmatter only — avoid rewriting the whole samples body
   // (full rewrite was slow / easy to race with metadataCache).
-  const meta = fm(file, app)
-  // 值已经是对的了就不必再写：内容没变就不会有 changed 事件，
-  // 干等兜底超时反而更慢。
-  if (
-    fmStr(meta?.site) === (loc.site ?? '') &&
-    sameNumber(meta?.lat, loc.lat) &&
-    sameNumber(meta?.lon, loc.lon)
-  ) {
-    return next
-  }
   await withCacheSettled(app, file.path, () =>
     app.fileManager.processFrontMatter(file, (front: Record<string, unknown>) => {
       front.site = loc.site
@@ -1129,20 +1109,10 @@ export async function linkDiveLogNote(
   const meta = fm(file, app)
   if (!isReadableSchema(meta)) return false
   if (meta && meta.fo_type && meta.fo_type !== 'dive_log') return false
-  const nextProject = link.projectId ?? ''
-  const nextSession = link.sessionId ?? ''
-  // 已经链成一样了就不必再写：内容没变就不会有 changed 事件，
-  // 干等兜底超时反而更慢。
-  if (
-    fmStr(meta?.project_id) === nextProject &&
-    fmStr(meta?.session_id) === nextSession
-  ) {
-    return true
-  }
   await withCacheSettled(app, file.path, () =>
     app.fileManager.processFrontMatter(file, (front: Record<string, unknown>) => {
-      front.project_id = nextProject
-      front.session_id = nextSession
+      front.project_id = link.projectId ?? ''
+      front.session_id = link.sessionId ?? ''
     }),
   )
   return true
