@@ -285,8 +285,24 @@ export class LessonCardModal extends Modal {
           text: kindLabel(c.kind),
         })
         li.createSpan({ cls: 'fo-draft-title', text: c.title })
-        // 完成条件跟着这一堂课走 —— 能力点自带的那句是通用门槛，
-        // 拼课卡时按这次课的口径改，别让教练每次都去改能力点。
+        // 课程内容与完成条件都跟着这一堂课走 —— 能力点自带的是通用版本，
+        // 拼课卡时按这次课改，别让教练每次都去改能力点。
+        const detail = li.createDiv({ cls: 'fo-draft-detail' })
+        detail.createEl('label', {
+          cls: 'fo-field-label',
+          text: '课程内容',
+          attr: { 'data-draft-detail-label': '1' },
+        })
+        const detailInput = detail.createEl('textarea', {
+          cls: 'fo-field-input fo-draft-detail-input',
+          attr: { rows: '2', 'data-draft-detail': '1' },
+        })
+        detailInput.value = c.detail ?? ''
+        detailInput.addEventListener('input', () => {
+          this.draftCards = this.draftCards.map((card, idx) =>
+            idx === i ? { ...card, detail: detailInput.value } : card,
+          )
+        })
         const crit = li.createDiv({ cls: 'fo-draft-criterion' })
         crit.createEl('label', {
           cls: 'fo-field-label',

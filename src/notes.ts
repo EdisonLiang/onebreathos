@@ -18,6 +18,8 @@ import {
   TRAINING_TYPE_LABEL_ZH,
   type PlanFieldKey,
   assignSetTypes,
+  defaultPlan,
+  inferTemplateType,
   inferTrainingType,
   planSummaryLines,
 } from './trainingTypes'
@@ -236,7 +238,7 @@ export function loadAbilityLibrary(app: App): AbilityPoint[] {
       id,
       kind,
       title: fmStr(meta.title ?? file.basename),
-      detail: seed?.detail ?? '',
+      detail: fmStr(meta.detail ?? '') || seed?.detail || '',
       modality: fmStr(meta.modality ?? seed?.modality ?? ''),
       location: meta.location === 'land' ? 'land' : 'water',
       target: fmStr(meta.target ?? seed?.target ?? ''),
@@ -1077,26 +1079,27 @@ export async function writeSessionFromTemplate(
   existing?: FoSession | null,
 ): Promise<TFile | null> {
   if (!licenseGate('writeSession')) return null
-  const sessionType = existing?.training_type ?? 'land'
-  const sets: FoSetCard[] = assignSetTypes(
-    template.cards.map((c, i) => ({
-      index: String(i + 1).padStart(2, '0'),
-      title: c.title,
-      detail:
-        c.detail +
-        (c.state_criterion ? `\n状态标准：${c.state_criterion}` : ''),
-      duration: c.duration,
-      modality: c.modality,
-      location: c.location,
-      target: c.target,
-      safety: c.safety,
-      card_kind: c.kind,
-      ability_point_id: c.abilityPointId,
-      skill: kindLabel(c.kind),
-      track: c.track,
-    })),
-    sessionType,
-  )
+  const rawSets: FoSetCard[] = template.cards.map((c, i) => ({
+    index: String(i + 1).padStart(2, '0'),
+    title: c.title,
+    detail:
+      c.detail +
+      (c.state_criterion ? `\n状态标准：${c.state_criterion}` : ''),
+    duration: c.duration,
+    modality: c.modality,
+    location: c.location,
+    target: c.target,
+    safety: c.safety,
+    card_kind: c.kind,
+    ability_point_id: c.abilityPointId,
+    skill: kindLabel(c.kind),
+    track: c.track,
+  }))
+  // 套到已有课次上 → 保留它自己的训练类型；建新课次 → 按课卡的组次推断，
+  // 免得一张全是水中组的课卡被当成陆地课。
+  const sessionType =
+    existing?.training_type ?? inferTemplateType(rawSets)
+  const sets: FoSetCard[] = assignSetTypes(rawSets, sessionType)
   const skillN = template.cards.filter((c) => c.kind === 'skill').length
   const assessN = template.cards.filter((c) => c.kind === 'assess').length
   const motorN = sets.filter((s) => s.track === 'motor').length
@@ -1109,7 +1112,7 @@ export async function writeSessionFromTemplate(
     motor_goal: `动作轨 ${motorN} 卡 · 技巧点稳住`,
     ans_goal: `状态轨 ${ansN || 1} 卡 · 放松与冲动共处`,
     // 套用课卡只换组次 —— 已有的训练类型、计划细节与训练日志原样保留。
-    training_type: existing?.training_type,
+    training_type: sessionType,
   }
   if (existing) {
     const file = app.vault.getAbstractFileByPath(existing.path)
@@ -1137,6 +1140,8 @@ export async function writeSessionFromTemplate(
     sets,
     scene_goal: payload.scene_goal,
     training_type: payload.training_type,
+    // 新课次先给该类型的默认计划，训练台上一眼能看到从哪儿改。
+    plan: defaultPlan(payload.training_type ?? 'land'),
   })
 }
 

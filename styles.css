@@ -436,20 +436,32 @@
   font-size: 0.75rem;
 }
 
-/* 每张卡的完成条件 —— 占满一整行，不挤进上面的三栏格子里 */
+/* 每张卡的课程内容与完成条件 —— 各占一整行，不挤进上面的三栏格子里 */
+.fo-draft-detail,
 .fo-draft-criterion {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 0.45rem;
 }
+.fo-draft-detail {
+  align-items: flex-start;
+}
+.fo-draft-detail .fo-field-label,
 .fo-draft-criterion .fo-field-label {
   margin-bottom: 0;
   white-space: nowrap;
+  padding-top: 0.3rem;
 }
+.fo-draft-detail .fo-field-input,
 .fo-draft-criterion .fo-field-input {
   flex: 1 1 auto;
   min-width: 0;
+}
+.fo-draft-detail-input {
+  min-height: 3rem;
+  line-height: 1.45;
+  resize: vertical;
 }
 
 .fo-modal-foot {

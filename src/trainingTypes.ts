@@ -150,6 +150,16 @@ export function resolveSetType(
 }
 
 /**
+ * 新课次的训练类型 —— 从课卡的组次推断。
+ *
+ * 有水中组就是泳池（水的部分），其余是陆地。深度训练要教练自己在训练台
+ * 指明 —— 课卡本身不带深度信息，工具不替人决定深度。
+ */
+export function inferTemplateType(sets: FoSetCard[]): TrainingType {
+  return sets.some((s) => s.location === 'water') ? 'pool' : 'land'
+}
+
+/**
  * 给每个组次定训练类型。
  *
  * 场地（陆地 / 水中）决定基调，课次类型决定水的那部分到底是什么：
