@@ -127,7 +127,10 @@ export function isWaterTraining(type: TrainingType): boolean {
  * 推断 —— 有水中组按泳池算，其余算陆地。
  */
 export function inferTrainingType(
-  session: FoSession | null | undefined
+  session:
+    | { training_type?: TrainingType; sets?: FoSetCard[] }
+    | null
+    | undefined
 ): TrainingType {
   if (!session) return 'land'
   const explicit = session.training_type

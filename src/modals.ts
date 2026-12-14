@@ -285,6 +285,30 @@ export class LessonCardModal extends Modal {
           text: kindLabel(c.kind),
         })
         li.createSpan({ cls: 'fo-draft-title', text: c.title })
+        // 完成条件跟着这一堂课走 —— 能力点自带的那句是通用门槛，
+        // 拼课卡时按这次课的口径改，别让教练每次都去改能力点。
+        const crit = li.createDiv({ cls: 'fo-draft-criterion' })
+        crit.createEl('label', {
+          cls: 'fo-field-label',
+          text: '完成条件',
+          attr: { 'data-draft-criterion-label': '1' },
+        })
+        const critInput = crit.createEl('input', {
+          cls: 'fo-field-input',
+          attr: {
+            type: 'text',
+            placeholder: '达到什么算完成',
+            'data-draft-criterion': '1',
+          },
+        })
+        critInput.value = c.state_criterion ?? ''
+        critInput.addEventListener('input', () => {
+          this.draftCards = this.draftCards.map((card, idx) =>
+            idx === i
+              ? { ...card, state_criterion: critInput.value }
+              : card,
+          )
+        })
         li.createEl('button', {
           cls: 'fo-btn fo-btn-ghost fo-draft-remove',
           text: '移除',

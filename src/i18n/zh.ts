@@ -785,6 +785,7 @@ export const zh: FoMessages = {
     planSave: '保存计划',
     planSaved: '计划已保存',
     depthOverCeiling: '目标深度 {target}m 超过深度上限 {ceiling}m。',
+    depthNeedsCeiling: '先设深度上限，再定目标深度。',
     done: '本次训练已完成',
     sessionType: '课次类型',
   },

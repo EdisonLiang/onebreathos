@@ -265,6 +265,16 @@ function asNumber(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined
 }
 
+/** 把读数夹在区间里 —— 超出就取边界，没填就不写 */
+function clampValue(
+  value: number | undefined,
+  min: number,
+  max: number
+): number | undefined {
+  if (value == null || !Number.isFinite(value)) return undefined
+  return Math.min(max, Math.max(min, Math.round(value)))
+}
+
 function themeRoot(el: HTMLElement, plugin: FreedivingOsPlugin) {
   el.addClass('fo-os-root')
   if (plugin.themeController.effectiveTheme() === 'night') el.addClass('fo-theme-night')
@@ -1801,18 +1811,23 @@ export class FreedivingMainView extends ItemView {
       patch[key] = value == null ? null : value
     }
     if (type === 'deep') {
-      patch.max_depth = readPlanNumber(inputs.max_depth) ?? null
       const target = readPlanNumber(inputs.plan_target_depth_m)
       const ceiling = readPlanNumber(inputs.max_depth)
-      if (target != null && ceiling != null && target > ceiling) {
-        new Notice(
-          t('training.depthOverCeiling', { target, ceiling }),
-        )
+      if (target != null && ceiling == null) {
+        // 有目标深度就必须有上限 —— 目标深度不能没有天花板。
+        new Notice(t('training.depthNeedsCeiling'))
         return
       }
+      if (target != null && ceiling != null && target > ceiling) {
+        new Notice(t('training.depthOverCeiling', { target, ceiling }))
+        return
+      }
+      // 上限那格留空 = 没改，不许顺手把已有的天花板抹掉。
+      patch.max_depth = ceiling ?? session.max_depth ?? null
     }
     const merged = {
       training_type: type,
+      sets: session.sets,
       plan_venue: asString(patch.plan_venue),
       plan_rounds: asNumber(patch.plan_rounds),
       plan_work_sec: asNumber(patch.plan_work_sec),
@@ -1821,10 +1836,7 @@ export class FreedivingMainView extends ItemView {
       plan_laps: asNumber(patch.plan_laps),
       plan_target_depth_m: asNumber(patch.plan_target_depth_m),
       plan_dives: asNumber(patch.plan_dives),
-      max_depth:
-        type === 'deep'
-          ? asNumber(patch.max_depth)
-          : session.max_depth,
+      max_depth: type === 'deep' ? asNumber(patch.max_depth) : session.max_depth,
     }
     const ok = await updateSessionMeta(this.app, session, patch, [
       { heading: '## 训练计划', content: sessionPlanSection(merged) },
@@ -1931,16 +1943,20 @@ export class FreedivingMainView extends ItemView {
       done: boolean
     },
   ) {
+    // RPE 1–10 · 冷静度 1–5 —— 夹在范围内再写，
+    // 不然复盘统计会被一个手滑的 99 拉偏。
+    const rpe = clampValue(log.rpe, 1, 10)
+    const calm = clampValue(log.calm, 1, 5)
     const patch: Record<string, string | number | null> = {
-      rpe: log.rpe ?? null,
-      calm: log.calm ?? null,
+      rpe: rpe ?? null,
+      calm: calm ?? null,
       motor_note: log.motor_note ? log.motor_note : null,
       ans_note: log.ans_note ? log.ans_note : null,
       status: log.done ? 'done' : 'active',
     }
     const merged = {
-      rpe: log.rpe,
-      calm: log.calm,
+      rpe,
+      calm,
       motor_note: log.motor_note,
       ans_note: log.ans_note,
     }

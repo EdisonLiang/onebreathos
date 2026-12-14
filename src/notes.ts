@@ -18,6 +18,7 @@ import {
   TRAINING_TYPE_LABEL_ZH,
   type PlanFieldKey,
   assignSetTypes,
+  inferTrainingType,
   planSummaryLines,
 } from './trainingTypes'
 import { isReadableSchema, schemaLabel } from './schema'
@@ -546,6 +547,7 @@ export function setsBodySection(sets: FoSetCard[]): string[] {
 /** 「训练计划」正文小节 —— 类型 + 计划细节 */
 export function sessionPlanSection(s: {
   training_type?: TrainingType
+  sets?: FoSetCard[]
   plan_venue?: string
   plan_rounds?: number
   plan_work_sec?: number
@@ -556,12 +558,16 @@ export function sessionPlanSection(s: {
   plan_dives?: number
   max_depth?: number
 }): string[] {
-  const type =
-    s.training_type && TRAINING_TYPES.includes(s.training_type)
-      ? s.training_type
-      : 'land'
+  // 类型跟训练台用同一套推断 —— 老课次（有水中组、没有 training_type）
+  // 在笔记里不能写成「陆地」，跟界面对不上。
+  const type = inferTrainingType({
+    training_type: s.training_type,
+    sets: s.sets,
+  })
   const lines = ['## 训练计划', '', `- **类型** ${TRAINING_TYPE_LABEL_ZH[type]}`]
-  for (const line of planSummaryLines(s)) lines.push(`- ${line}`)
+  for (const line of planSummaryLines({ ...s, training_type: type })) {
+    lines.push(`- ${line}`)
+  }
   if (type === 'deep') {
     lines.push('- **安全** 深度训练须有看护 · 不独潜 · 以课次深度上限为准')
   }
@@ -919,16 +925,63 @@ export async function updateProjectNote(
 
   let body = split.body
   body = body.replace(/^# .*$/m, `# ${title}`)
-  const quote = body.match(/^> .*$/m)
-  if (quote) body = body.replace(quote[0], `> ${projectType} · ${startFlow}`)
-  body = replaceH2Section(
+  body = setSummaryQuote(body, `${projectType} · ${startFlow}`)
+  body = replacePeriodSection(
     body,
-    '## 周期',
     projectPeriodSection(weeks, startDate, endDate),
   )
 
   await app.vault.modify(file, ['---', ...fm, '---'].join('\n') + '\n' + body)
   return true
+}
+
+/**
+ * 改项目正文里的「周期」小节。
+ *
+ * 只动**我们自己生成的那几行** —— 标题、空行、以及「持续 / 起止 / 未设定」
+ * 这几行。教练在别处写的内容（引用、笔记）不动。
+ */
+function replacePeriodSection(body: string, section: string[]): string {
+  const lines = body.split('\n')
+  const start = lines.findIndex((l) => l.trim() === '## 周期')
+  if (start < 0) {
+    const at = lines.findIndex((l) => /^##\s/.test(l))
+    lines.splice(at >= 0 ? at : lines.length, 0, ...section, '')
+    return lines.join('\n')
+  }
+  let end = start + 1
+  while (end < lines.length) {
+    const line = lines[end]
+    if (line.trim() === '') {
+      end++
+      continue
+    }
+    if (/^-\s*\*\*(持续|起止)\*\*/.test(line) || line.startsWith('_未设定周期')) {
+      end++
+      continue
+    }
+    break
+  }
+  lines.splice(start, end - start, ...section)
+  return lines.join('\n')
+}
+
+/**
+ * 改项目摘要那一行（`> 类型 · 起步流程`）。
+ *
+ * 只改**标题下面紧跟的那一行**引用 —— 教练自己在正文里写的引用不该被顺手改掉。
+ */
+function setSummaryQuote(body: string, text: string): string {
+  const lines = body.split('\n')
+  const h1 = lines.findIndex((l) => l.startsWith('# '))
+  for (let i = h1 + 1; i < lines.length; i++) {
+    if (lines[i].startsWith('> ')) {
+      lines[i] = `> ${text}`
+      return lines.join('\n')
+    }
+    if (lines[i].startsWith('#')) break
+  }
+  return body
 }
 
 /** 项目「周期」小节 —— 持续周数 + 起止日期 */

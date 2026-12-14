@@ -802,6 +802,7 @@ export const en = {
     planSaved: 'Plan saved',
     depthOverCeiling:
       'Target depth {target}m is deeper than the ceiling {ceiling}m.',
+    depthNeedsCeiling: 'Set the depth ceiling before setting a target depth.',
     done: 'Training done',
     sessionType: 'Session type',
   },
