@@ -251,7 +251,7 @@ function projectPeriodProgress(
   return t('training.weekOf', { n: week, total: weeks })
 }
 
-/** 项目周期的一行摘要 —— 持续周数 + 起止日期 + 当前进度 */
+/** 项目周期的一行摘要 —— 持续周数 + 起止日期（设定值） */
 function projectPeriodText(project: FoProject): string {
   const bits: string[] = []
   if (project.period_weeks != null)
@@ -259,8 +259,6 @@ function projectPeriodText(project: FoProject): string {
   if (project.start_date || project.end_date) {
     bits.push(`${project.start_date ?? '—'} → ${project.end_date ?? '—'}`)
   }
-  const progress = projectPeriodProgress(project)
-  if (progress) bits.push(progress)
   return bits.join(' · ')
 }
 
@@ -471,6 +469,12 @@ export class FreedivingSidebarView extends ItemView {
       if (period) {
         info.createDiv({ cls: 'fo-project-period', text: period })
       }
+      // 进度单独一行 —— 周期那行在侧栏宽度下会被省略号截掉，
+      // 进度跟它挤一行就看不见了。
+      const progress = projectPeriodProgress(project)
+      if (progress) {
+        info.createDiv({ cls: 'fo-project-progress', text: progress })
+      }
       const switchBtn = card.createEl('button', {
         cls: 'fo-project-switch',
         text: t('project.switch'),
@@ -564,6 +568,11 @@ export class FreedivingSidebarView extends ItemView {
     const period = projectPeriodText(project)
     if (period) {
       profile.createDiv({ cls: 'fo-project-period', text: period })
+    }
+    // 进度单独一行 —— 周期那行在侧栏宽度下会被省略号截掉。
+    const progress = projectPeriodProgress(project)
+    if (progress) {
+      profile.createDiv({ cls: 'fo-project-progress', text: progress })
     }
     const switchBtn = header.createEl('button', {
       cls: 'fo-project-switch',
@@ -2509,7 +2518,7 @@ export class FreedivingMainView extends ItemView {
       row.createSpan({ cls: 'fo-review-row-title', text: r.title })
       row.createSpan({
         cls: 'fo-review-row-meta',
-        text: `${r.sessionsDone} · ${r.setsDone} · ${r.feelingsLogged}`,
+        text: `${t('review.shortSessions')} ${r.sessionsDone} · ${t('review.shortCompleted')} ${r.sessionsCompleted} · ${t('review.shortLogs')} ${r.logsFilled}`,
       })
       row.addEventListener('click', () => {
         this.plugin.openReviewWriter(r.path)
@@ -2592,6 +2601,8 @@ export class FreedivingMainView extends ItemView {
       title: path.split('/').pop()?.replace(/\.md$/, '') || t('review.title'),
       projectId: null,
       sessionsDone: 0,
+      sessionsCompleted: 0,
+      logsFilled: 0,
       setsDone: 0,
       feelingsLogged: 0,
       path,

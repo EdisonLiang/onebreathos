@@ -4774,6 +4774,7 @@ body.fo-skin-parchment .fo-dive-profile-dot {
 }
 .fo-review-log-note-text {
   color: var(--fo-ink);
+  white-space: pre-line;
 }
 .fo-review-log-row.is-done .fo-review-log-title {
   color: var(--fo-accent);
@@ -7394,6 +7395,15 @@ button.fo-wiki-link:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* 周期进度单独一行 —— 跟周期那行挤在一起会被省略号截掉 */
+.fo-project-progress {
+  color: var(--fo-accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-top: 0.12rem;
+  white-space: nowrap;
 }
 .fo-type-row {
   display: flex;

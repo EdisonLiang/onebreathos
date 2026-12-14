@@ -18,6 +18,10 @@ export type FoReview = {
   title: string
   projectId: string | null
   sessionsDone: number
+  /** 勾了「已完成」的课次数（0.5.131 起写进 frontmatter） */
+  sessionsCompleted: number
+  /** 填过训练日志的课次数（0.5.131 起写进 frontmatter） */
+  logsFilled: number
   setsDone: number
   feelingsLogged: number
   path: string
@@ -277,6 +281,37 @@ function nextHeading(period: ReviewPeriod): string {
 }
 
 /**
+ * 一段自由文本进 markdown —— 行首的 # 压掉。
+ *
+ * 不压的话，教练在笔记里写一行「## 保持」，复盘页解析小节时会把这一行
+ * 当成教练手写的「保持」小节 —— 手写内容就被日志摘录顶掉了。
+ */
+function mdSafeText(text: string): string {
+  return text
+    .split('\n')
+    .map((line) =>
+      line.replace(
+        /^(\s*)(#{1,6})(\s|$)/,
+        (_m, sp: string, hashes: string, tail: string) =>
+          `${sp}\\${hashes}${tail}`,
+      ),
+    )
+    .join('\n')
+}
+
+/** 列表项里的自由文本 —— 续行缩进成列表的一部分，不让它掉出列表 */
+function mdListLines(prefix: string, text: string): string[] {
+  return mdSafeText(text)
+    .split('\n')
+    .map((line, i) => (i === 0 ? `${prefix}${line}` : `    ${line}`))
+}
+
+/** 单行字段（课次标题）—— 换行压成空格，不让它撑出新的行 */
+function mdInline(text: string): string {
+  return mdSafeText(text).replace(/\s*\n\s*/g, ' ')
+}
+
+/**
  * 训练日志摘录 —— 这一节由工具生成，教练改写的话会在下次保存时被覆盖。
  * 放在自动统计小节里（`###` 而不是 `##`），所以复盘手写的五个小节不受影响。
  */
@@ -292,9 +327,13 @@ function logExcerptBlock(stats: ReviewAutoStats): string[] {
     if (e.rpe != null) bits.push(`RPE ${e.rpe}`)
     if (e.calm != null) bits.push(`${t('review.logCalm')} ${e.calm}`)
     bits.push(e.done ? t('review.logDone') : t('review.logPending'))
-    out.push(`- **${e.title}** · ${bits.join(' · ')}`)
-    if (e.motorNote) out.push(`  - ${t('review.logMotor')}${e.motorNote}`)
-    if (e.ansNote) out.push(`  - ${t('review.logAns')}${e.ansNote}`)
+    out.push(`- **${mdInline(e.title)}** · ${bits.join(' · ')}`)
+    if (e.motorNote) {
+      out.push(...mdListLines(`  - ${t('review.logMotor')}`, e.motorNote))
+    }
+    if (e.ansNote) {
+      out.push(...mdListLines(`  - ${t('review.logAns')}`, e.ansNote))
+    }
   }
   out.push('')
   return out
@@ -367,6 +406,8 @@ export function buildReviewMarkdown(opts: {
     `title: ${yamlEscape(title)}`,
     opts.projectId ? `project_id: ${opts.projectId}` : 'project_id: null',
     `sessions_done: ${opts.stats.sessionsDone}`,
+    `sessions_completed: ${opts.stats.sessionsCompleted}`,
+    `logs_filled: ${opts.stats.logsFilled}`,
     `sets_done: ${opts.stats.setsDone}`,
     `feelings_logged: ${opts.stats.feelingsLogged}`,
     `created_at: ${yamlEscape(created)}`,
@@ -435,6 +476,8 @@ export function loadReviews(app: App): FoReview[] {
       projectId:
         typeof meta.project_id === 'string' ? meta.project_id : null,
       sessionsDone: Number(meta.sessions_done) || 0,
+      sessionsCompleted: Number(meta.sessions_completed) || 0,
+      logsFilled: Number(meta.logs_filled) || 0,
       setsDone: Number(meta.sets_done) || 0,
       feelingsLogged: Number(meta.feelings_logged) || 0,
       path: file.path,
@@ -506,6 +549,8 @@ export async function createOrOpenReview(
     title: reviewTitle(period, dateKey),
     projectId: opts.projectId,
     sessionsDone: stats.sessionsDone,
+    sessionsCompleted: stats.sessionsCompleted,
+    logsFilled: stats.logsFilled,
     setsDone: stats.setsDone,
     feelingsLogged: stats.feelingsLogged,
     path,
