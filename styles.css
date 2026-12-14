@@ -5114,10 +5114,57 @@ body.fo-skin-parchment .fo-lesson-card {
   --fo-rl-muted: var(--fo-muted, #2c455f);
   --fo-rl-faint: #857e74;
   --fo-rl-faint-rgb: 133 126 116;
+  /* 纸面墨色层：随日夜翻转。
+     日间值沿用原来的写死暖纸色（观感零变化），夜间翻到 Dune 夜间字色，
+     否则夜间纸面变暗 → 暗底暗字（真机实测 1.2~1.5:1，正文看不见）。 */
+  --fo-rl-txt: #3a3833;
+  --fo-rl-txt-soft: #565149;
+  --fo-rl-txt-head: #2c2a26;
+  --fo-rl-txt-quote: #565149;
+  --fo-rl-txt-muted: #857e74;
+  --fo-rl-txt-faint: #a39c90;
+  --fo-rl-stamp: #8e2b3f;
+  --fo-rl-rule: #d0cdc6;
+  --fo-rl-code-bg: #f3f1ec;
+  --fo-rl-link: #175c28;
   --fo-rl-spine-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   position: relative;
   min-width: 0;
   color: var(--fo-rl-ink);
+}
+
+/* 资源馆夜间墨色层 —— Dune 夜间字色压夜间纸面。
+   :where() 把特异度压到 (0,1,0)，让下面的「固定浅底重置」能靠源码顺序覆盖它。 */
+:where(.fo-os-root.fo-theme-night) .fo-rl {
+  --fo-rl-txt: #cad3eb;
+  --fo-rl-txt-soft: #b6b6b6;
+  --fo-rl-txt-head: #eef1fa;
+  --fo-rl-txt-quote: #b6b6b6;
+  --fo-rl-txt-muted: #a5aebe;
+  --fo-rl-txt-faint: #8d95a6;
+  --fo-rl-stamp: #e2a648;
+  --fo-rl-rule: #4b4d45;
+  --fo-rl-code-bg: #23211f;
+  --fo-rl-link: #cfa96f;
+}
+/* 固定浅底容器（米白卡）：底色不随日夜变，字必须恒定深墨，
+   否则夜间令牌翻浅后就是浅字压米白底 —— 反向看不见。 */
+.fo-rl-word-card,
+.fo-rl-drawer-peek,
+.fo-rl-search-form,
+.fo-rl-search-filters select,
+.fo-rl-search-pager-btn,
+.fo-rl-catalogue-tax-btn,
+.fo-rl-drawer.is-native {
+  --fo-rl-txt: #3a3833;
+  --fo-rl-txt-soft: #5d5b54;
+  --fo-rl-txt-head: #1c1b19;
+  --fo-rl-txt-quote: #5d5b54;
+  --fo-rl-txt-muted: #6a6458;
+  --fo-rl-txt-faint: #888277;
+  --fo-rl-stamp: #8e2b3f;
+  --fo-rl-link: #175c28;
+  --fo-rl-code-bg: #f3f1ec;
 }
 .fo-rl-paper {
   position: sticky;
@@ -5422,10 +5469,10 @@ body.fo-skin-parchment .fo-lesson-card {
 .fo-rl-suibo-answer-body.fo-rl-md-body,
 .fo-rl-suibo-answer-body .markdown-rendered {
   font: 400 0.9rem/1.55 var(--fo-font-body);
-  color: var(--fo-ink-80, #3a403c);
+  color: var(--fo-rl-txt);
 }
 .fo-rl-suibo-loading {
-  color: var(--fo-ink-55, #6a716c);
+  color: var(--fo-rl-txt-soft);
   font-style: italic;
 }
 
@@ -5554,7 +5601,7 @@ button.fo-rl-group-tab,
   cursor: pointer;
 }
 .fo-rl-group-tab small {
-  color: var(--fo-rl-faint);
+  color: var(--fo-rl-txt-faint);
   font: 400 0.58rem/normal var(--fo-font-mono, var(--fo-font-sans));
 }
 .fo-rl-group-tab[aria-pressed='true'] {
@@ -5584,7 +5631,7 @@ button.fo-rl-group-tab,
 .fo-rl-drawer-more .fo-rl-empty {
   width: 100%;
   text-align: left;
-  color: var(--fo-rl-faint, #6a736e);
+  color: var(--fo-rl-txt-faint);
   font-size: 13px;
 }
 button.fo-rl-drawer,
@@ -5603,7 +5650,7 @@ button.fo-rl-drawer,
   border: 0;
   border-bottom: 1px solid #b2ac9f;
   border-radius: 0;
-  color: var(--fo-rl-ink);
+  color: var(--fo-rl-txt);
   background: linear-gradient(180deg, #faf9f4 0, #f2f0e8 90%, #e5e1d6 100%);
   box-shadow: inset 0 1px 0 #fff;
   letter-spacing: 0;
@@ -5756,7 +5803,7 @@ button.fo-rl-card-close,
 .fo-rl-word-en {
   display: block;
   margin-bottom: 0.45rem;
-  color: #817b70;
+  color: var(--fo-rl-txt-muted);
   font: 400 0.72rem/1.4 var(--fo-font-mono, var(--fo-font-sans));
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -5764,7 +5811,7 @@ button.fo-rl-card-close,
 .fo-rl-word-card .fo-rl-drawn-copy p {
   max-width: 42em;
   margin: 0.7rem 0 0;
-  color: #5d5b54;
+  color: var(--fo-rl-txt-soft);
   font: 400 1.02rem/1.95 var(--fo-font-serif);
   overflow-wrap: anywhere;
 }
@@ -5782,7 +5829,7 @@ button.fo-rl-card-close,
 .fo-rl-word-tags > li {
   padding: 2px 0;
   border-bottom: 1px solid #d8d1c4;
-  color: #70695c;
+  color: var(--fo-rl-txt-soft);
   font: 400 0.7rem/1.7 var(--fo-font-sans);
   letter-spacing: 0.02em;
   list-style: none;
@@ -5841,13 +5888,13 @@ button.fo-rl-card-close,
 }
 .fo-rl-catalogue-back {
   justify-self: start;
-  color: #6a6458;
+  color: var(--fo-rl-txt-soft);
   font: 400 0.78rem/1.4 var(--fo-font-sans);
 }
 .fo-rl-catalogue-head h1 {
   margin: 0;
   justify-self: center;
-  color: var(--fo-rl-ink, #1c1b19);
+  color: var(--fo-rl-txt-head);
   font: 600 1.55rem/1.3 var(--fo-font-serif);
   letter-spacing: 0.04em;
 }
@@ -5861,11 +5908,11 @@ button.fo-rl-card-close,
   flex-direction: column;
   gap: 0.55rem;
   padding: 0.75rem 0.15rem 0;
-  border-bottom: 2px solid #8e2b3f;
+  border-bottom: 2px solid var(--fo-rl-stamp);
 }
 .fo-rl-catalogue-stamp {
   margin: 0;
-  color: #8a8478;
+  color: var(--fo-rl-txt-muted);
   font: 400 0.68rem/1.5 var(--fo-font-sans);
 }
 .fo-rl-catalogue-tabs {
@@ -5883,14 +5930,14 @@ button.fo-rl-card-close,
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: #5c5850;
+  color: var(--fo-rl-txt-soft);
   font: 500 1.05rem/1.3 var(--fo-font-sans);
   letter-spacing: 0.02em;
   cursor: pointer;
 }
 .fo-rl-catalogue-tab.is-active {
-  color: #8e2b3f;
-  border-bottom-color: #8e2b3f;
+  color: var(--fo-rl-stamp);
+  border-bottom-color: var(--fo-rl-stamp);
 }
 .fo-rl-catalogue-body {
   display: grid;
@@ -5930,14 +5977,14 @@ button.fo-rl-card-close,
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: #3a3833;
+  color: var(--fo-rl-txt);
   font: 400 0.78rem/1.4 var(--fo-font-sans);
   text-align: left;
   cursor: pointer;
 }
 .fo-rl-catalogue-side-row.is-active,
 .fo-rl-catalogue-side-row:hover {
-  color: #8e2b3f;
+  color: var(--fo-rl-stamp);
 }
 .fo-rl-catalogue-side-label {
   min-width: 0;
@@ -5947,11 +5994,11 @@ button.fo-rl-card-close,
 }
 .fo-rl-catalogue-side-count {
   flex: 0 0 auto;
-  color: #a39c90;
+  color: var(--fo-rl-txt-faint);
   font: 400 0.68rem/1 Menlo, var(--fo-font-sans);
 }
 .fo-rl-catalogue-side-row.is-active .fo-rl-catalogue-side-count {
-  color: #8e2b3f;
+  color: var(--fo-rl-stamp);
 }
 .fo-rl-catalogue-side-foot {
   margin-top: 1.25rem;
@@ -5966,13 +6013,13 @@ button.fo-rl-card-close,
   border-radius: 0;
   background: #f7f5f0;
   box-shadow: none;
-  color: #5c5850;
+  color: var(--fo-rl-txt-soft);
   font: 400 0.68rem/1.3 var(--fo-font-sans);
   cursor: pointer;
 }
 .fo-rl-catalogue-tax-btn:hover {
-  color: #8e2b3f;
-  border-color: #8e2b3f;
+  color: var(--fo-rl-stamp);
+  border-color: var(--fo-rl-stamp);
 }
 .fo-rl-catalogue-main {
   min-width: 0;
@@ -5999,12 +6046,12 @@ button.fo-rl-card-close,
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: var(--fo-rl-ink, #1c1b19);
+  color: var(--fo-rl-txt);
   font: 400 0.78rem/1.4 var(--fo-font-sans);
 }
 .fo-rl-catalogue-order {
   flex: 0 0 auto;
-  color: #8a8478;
+  color: var(--fo-rl-txt-muted);
   font: 400 0.68rem/1.4 var(--fo-font-sans);
 }
 .fo-rl-catalogue-summary {
@@ -6012,7 +6059,7 @@ button.fo-rl-card-close,
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1rem;
-  color: #6a6458;
+  color: var(--fo-rl-txt-soft);
   font: 400 0.72rem/1.5 var(--fo-font-sans);
 }
 .fo-rl-catalogue-card-grid {
@@ -6031,15 +6078,15 @@ button.fo-rl-card-close,
   gap: 0.75rem;
   margin-bottom: 0.35rem;
   padding-bottom: 0.45rem;
-  border-bottom: 1px solid #1c1b19;
+  border-bottom: 1px solid var(--fo-rl-txt-head);
 }
 .fo-rl-catalogue-cat-card-title {
-  color: var(--fo-rl-ink, #1c1b19);
+  color: var(--fo-rl-txt-head);
   font: 600 0.95rem/1.35 var(--fo-font-sans);
 }
 .fo-rl-catalogue-cat-card-meta {
   flex: 0 0 auto;
-  color: #8a8478;
+  color: var(--fo-rl-txt-muted);
   font: 400 0.65rem/1.3 var(--fo-font-sans);
   white-space: nowrap;
 }
@@ -6061,7 +6108,7 @@ button.fo-rl-card-close,
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: #3a3833;
+  color: var(--fo-rl-txt);
   font: 400 0.78rem/1.4 var(--fo-font-sans);
   text-align: left;
   cursor: pointer;
@@ -6076,11 +6123,11 @@ button.fo-rl-card-close,
   white-space: nowrap;
 }
 .fo-rl-catalogue-cat-row-count {
-  color: #8a8478;
+  color: var(--fo-rl-txt-muted);
   font: 400 0.68rem/1 Menlo, var(--fo-font-sans);
 }
 .fo-rl-catalogue-cat-row-go {
-  color: #a39c90;
+  color: var(--fo-rl-txt-faint);
   font-size: 0.75rem;
 }
 .fo-rl-catalogue-list-head {
@@ -6114,7 +6161,7 @@ button.fo-rl-card-close,
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: #3a3833;
+  color: var(--fo-rl-txt);
   font: 400 0.82rem/1.4 var(--fo-font-sans);
   text-align: left;
   cursor: pointer;
@@ -6129,7 +6176,7 @@ button.fo-rl-card-close,
   white-space: nowrap;
 }
 .fo-rl-catalogue-entry-slug {
-  color: #a39c90;
+  color: var(--fo-rl-txt-faint);
   font: 400 0.62rem/1 Menlo, var(--fo-font-sans);
   max-width: 12rem;
   overflow: hidden;
@@ -6158,7 +6205,7 @@ button.fo-rl-card-close,
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--fo-rl-ink, #1c1b19);
+  color: var(--fo-rl-txt-head);
   font: 500 0.78rem/1.4 var(--fo-font-sans);
   text-align: left;
   cursor: pointer;
@@ -6224,7 +6271,7 @@ button.fo-rl-card-close,
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #3a3833;
+  color: var(--fo-rl-txt);
   font: 400 0.72rem/1.45 var(--fo-font-sans);
   text-align: left;
   cursor: pointer;
@@ -6272,22 +6319,22 @@ button.fo-rl-card-close,
 }
 .fo-rl-catalogue-reader-head h2 {
   margin: 0 0 0.45rem;
-  color: var(--fo-rl-ink, #1c1b19);
+  color: var(--fo-rl-txt-head);
   font: 600 1.35rem/1.45 var(--fo-font-serif);
 }
 .fo-rl-catalogue-reader-head p {
   margin: 0;
-  color: #888277;
+  color: var(--fo-rl-txt-muted);
   font: 400 0.7rem/1.6 var(--fo-font-sans);
 }
 .fo-rl-catalogue-reader-head code {
   display: inline-block;
   margin-top: 0.35rem;
-  color: #70695c;
+  color: var(--fo-rl-txt-soft);
   font: 400 0.65rem/1.4 Menlo, var(--fo-font-mono, var(--fo-font-sans));
 }
 .fo-rl-catalogue-article {
-  color: #3a3833;
+  color: var(--fo-rl-txt);
   font: 400 1rem/1.9 var(--fo-font-serif);
 }
 /* Shared MD body: catalogue article + drawer word card + §03 result rows */
@@ -6307,17 +6354,17 @@ button.fo-rl-card-close,
 .fo-rl-md-body.markdown-rendered p {
   margin: 0 0 0.95rem;
   overflow-wrap: anywhere;
-  color: #5c5850;
+  color: var(--fo-rl-txt);
   font: 400 1rem/1.9 var(--fo-font-serif);
 }
 .fo-rl-word-body.markdown-rendered p {
   font-size: 1.02rem;
   line-height: 1.95;
-  color: #5d5b54;
+  color: var(--fo-rl-txt-soft);
 }
 .fo-rl-result-body.markdown-rendered p {
   margin: 0.35rem 0 0.55rem;
-  color: #5d5b54;
+  color: var(--fo-rl-txt-soft);
   font: 400 0.92rem/1.75 var(--fo-font-serif);
 }
 .fo-rl-catalogue-article.markdown-rendered h1,
@@ -6333,7 +6380,7 @@ button.fo-rl-card-close,
 .fo-rl-md-body.markdown-rendered h5,
 .fo-rl-md-body.markdown-rendered h6 {
   margin: 0.95rem 0 0.45rem;
-  color: #2c2a26;
+  color: var(--fo-rl-txt-head);
   font-family: var(--fo-font-serif);
   font-weight: 650;
   line-height: 1.35;
@@ -6357,7 +6404,7 @@ button.fo-rl-card-close,
 .fo-rl-md-body.markdown-rendered ol {
   margin: 0 0 0.95rem;
   padding-left: 1.25rem;
-  color: #5c5850;
+  color: var(--fo-rl-txt);
 }
 .fo-rl-catalogue-article.markdown-rendered li,
 .fo-rl-md-body.markdown-rendered li {
@@ -6367,8 +6414,8 @@ button.fo-rl-card-close,
 .fo-rl-md-body.markdown-rendered blockquote {
   margin: 0 0 0.95rem;
   padding: 0.15rem 0 0.15rem 0.85rem;
-  border-left: 2px solid #c9c3b8;
-  color: #6a6458;
+  border-left: 2px solid var(--fo-rl-rule);
+  color: var(--fo-rl-txt-quote);
 }
 .fo-rl-catalogue-article.markdown-rendered pre,
 .fo-rl-catalogue-article.markdown-rendered code,
@@ -6382,7 +6429,7 @@ button.fo-rl-card-close,
   margin: 0 0 0.95rem;
   padding: 0.75rem 0.9rem;
   overflow: auto;
-  background: #f3f1ec;
+  background: var(--fo-rl-code-bg);
   border: 0;
   border-radius: 0;
 }
@@ -6405,7 +6452,7 @@ button.fo-rl-card-close,
 .fo-rl-catalogue-article.markdown-rendered .mjx-container,
 .fo-rl-md-body.markdown-rendered .math,
 .fo-rl-md-body.markdown-rendered .mjx-container {
-  color: #2c2a26;
+  color: var(--fo-rl-txt-head);
 }
 .fo-rl-md-body.markdown-rendered .fo-wiki-md-img {
   max-width: 100%;
@@ -6420,7 +6467,7 @@ button.fo-wiki-link {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: #2f9e44;
+  color: var(--fo-rl-link);
   font: inherit;
   line-height: inherit;
   text-decoration: underline;
@@ -6433,7 +6480,7 @@ button.fo-wiki-link:hover {
 }
 .fo-wiki-md-bold {
   font-weight: 650;
-  color: #2c2a26;
+  color: var(--fo-rl-txt-head);
 }
 .fo-wiki-md-em {
   font-style: italic;
@@ -6444,7 +6491,7 @@ button.fo-wiki-link:hover {
     var(--fo-font-serif);
   font-style: italic;
   white-space: nowrap;
-  color: #2c2a26;
+  color: var(--fo-rl-txt-head);
 }
 .fo-wiki-math-script {
   font-size: 0.75em;
@@ -6529,13 +6576,13 @@ button.fo-wiki-link:hover {
 }
 .fo-rl-catalogue-preview {
   margin: 0;
-  color: #6a6458;
+  color: var(--fo-rl-txt-soft);
   font: 400 0.92rem/1.7 var(--fo-font-serif);
   opacity: 0.85;
 }
 .fo-rl-catalogue-article .fo-rl-catalogue-h {
   margin: 0.85rem 0 0.45rem;
-  color: #2c2a26;
+  color: var(--fo-rl-txt-head);
   font-family: var(--fo-font-serif);
   font-weight: 650;
   line-height: 1.35;
@@ -6611,7 +6658,7 @@ button.fo-wiki-link:hover {
   padding: 0.7rem 0;
   border: 0;
   border-radius: 0;
-  color: var(--fo-rl-ink);
+  color: var(--fo-rl-txt);
   background: none;
   box-shadow: none;
   font: 400 1.05rem/normal var(--fo-font-serif);
@@ -6637,7 +6684,7 @@ button.fo-wiki-link:hover {
   gap: 0.6rem;
   margin-top: 0.85rem;
   font: 400 0.7rem/normal var(--fo-font-sans);
-  color: #888277;
+  color: var(--fo-rl-txt-muted);
 }
 .fo-rl-search-filters select {
   width: auto;
@@ -6647,7 +6694,7 @@ button.fo-wiki-link:hover {
   padding: 8px 30px 8px 10px;
   border: 1px solid #dedbd2;
   border-radius: 0;
-  color: var(--fo-rl-ink);
+  color: var(--fo-rl-txt);
   background: #fff;
   box-shadow: none;
   font: 400 0.75rem/normal var(--fo-font-sans);
@@ -6682,7 +6729,7 @@ button.fo-wiki-link:hover {
   padding: 0.35rem 0.85rem;
   border: 1px solid #969184;
   border-radius: 0;
-  color: var(--fo-rl-ink);
+  color: var(--fo-rl-txt);
   background: #fffefb;
   box-shadow: none;
   font: 400 0.72rem/normal var(--fo-font-sans);
@@ -6698,7 +6745,7 @@ button.fo-wiki-link:hover {
 .fo-rl-search-pager-status {
   flex: 1;
   text-align: center;
-  color: #888277;
+  color: var(--fo-rl-txt-muted);
   font: 400 0.7rem/normal var(--fo-font-sans);
 }
 .fo-rl-result-row {
@@ -6728,7 +6775,7 @@ button.fo-wiki-link:hover {
 }
 .fo-rl-result-heading > span {
   flex-shrink: 0;
-  color: #817b70;
+  color: var(--fo-rl-txt-muted);
   font: 400 0.65rem/1.7 var(--fo-font-sans);
   letter-spacing: 0.06em;
   text-transform: uppercase;
