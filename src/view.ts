@@ -6665,11 +6665,12 @@ export class FreedivingMainView extends ItemView {
   private renderPlanet(main: HTMLElement) {
     const sessions = this.plugin.visibleSessions()
     const feelings = this.plugin.visibleFeelings()
+    const project = this.plugin.getActiveProject()
+    // 最深这一格跟同页其他数字一个口径 —— 只算当前项目的潜水日志。
     const maxDive =
-      this.plugin.diveLogs.reduce(
-        (m, d) => Math.max(m, d.maxDepthM || 0),
-        0,
-      ) || 0
+      this.plugin.diveLogs
+        .filter((d) => !project || !d.projectId || d.projectId === project.id)
+        .reduce((m, d) => Math.max(m, d.maxDepthM || 0), 0) || 0
     const pack = planetStatsFromVault({
       sessionDates: sessions.map((s) => s.date),
       maxDepthM: maxDive,
