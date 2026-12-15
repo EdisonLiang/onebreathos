@@ -383,7 +383,7 @@ export const ROOM_DEFS: {
   // `logs` room removed from sidebar — dive logs nest under 训练复盘 (review tab).
   { id: 'bookshelf', section: 'tools', nav: 'overview', licenseGated: true, label: '本地书架', hint: '阅读 · 笔记' },
   { id: 'notebook', section: 'tools', nav: 'overview', licenseGated: true, label: '笔记本', hint: '笔记 · 分类 · 检索' },
-  { id: 'resources', section: 'tools', nav: 'overview', licenseGated: true, label: '锦囊', hint: '词典 · 随波' },
+  { id: 'resources', section: 'tools', nav: 'overview', licenseGated: true, label: '锦囊', hint: '问答 · 随波' },
 ]
 
 /**
@@ -532,6 +532,8 @@ export function migratePluginData(raw: unknown): PluginData {
     room: (() => {
       // Legacy standalone 潜水日志 room → 训练复盘
       if (r.room === 'logs') return 'review'
+      // 词典抽屉已移除
+      if (r.room === 'dict') return 'home'
       return (ROOM_DEFS.some((d) => d.id === r.room) ? r.room : 'home') as Room
     })(),
     openHomeOnStartup:

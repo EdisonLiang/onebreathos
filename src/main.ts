@@ -145,6 +145,8 @@ export default class FreedivingOsPlugin extends Plugin {
   dictCatalog: DictCatalogState = emptyDictCatalog()
   /** In-flight MCP dict ensure — coalesce refreshes */
   dictEnsurePromise: Promise<DictCatalogState> | null = null
+  /** In-flight keyword-tree sync (groups / category_path only) */
+  dictTreeSyncPromise: Promise<DictCatalogState> | null = null
   /** Remote MCP search hits for current query (null = not fetched) */
   resourceMcpHits: import('./resourcesRoom').DictEntry[] | null = null
   resourceMcpHitsQuery = ''

@@ -3,7 +3,11 @@
  * Local vault JSON first; answers filled via MCP `ask` on demand.
  */
 import type FreedivingOsPlugin from './main'
-import { kbServerId } from './dictMcp'
+import {
+  kbServerId,
+  listAllKbDocuments,
+  resolveDiveBuddyKbId,
+} from './dictMcp'
 import { FOLDERS } from './paths'
 import { licenseGate } from './license'
 
@@ -465,13 +469,6 @@ export function drawSuiboQa(
   return pool[Math.floor(Math.random() * pool.length)]
 }
 
-type KbDoc = {
-  id: string
-  title: string
-  description: string
-  parse_status?: string
-}
-
 function parseQuestionLines(text: string): string[] {
   const cleaned = stripAskNoise(text)
     .replace(/^session_id:.*$/gim, '')
@@ -495,47 +492,6 @@ function parseQuestionLines(text: string): string[] {
     seen.add(k)
     return true
   })
-}
-
-async function listAllKbDocuments(
-  plugin: FreedivingOsPlugin,
-  kbId: string,
-): Promise<KbDoc[]> {
-  const docs: KbDoc[] = []
-  let page = 1
-  const pageSize = 100
-  for (;;) {
-    const raw = await plugin.mcp.callTool(kbServerId(plugin), 'list_documents', {
-      knowledge_base_id: kbId,
-      page,
-      page_size: pageSize,
-    })
-    const text = plugin.mcp.toolText(raw)
-    let parsed: {
-      documents?: KbDoc[]
-      total?: number
-    } = {}
-    try {
-      parsed = JSON.parse(text) as typeof parsed
-    } catch {
-      break
-    }
-    const batch = Array.isArray(parsed.documents) ? parsed.documents : []
-    for (const d of batch) {
-      if (!d?.id) continue
-      docs.push({
-        id: String(d.id),
-        title: String(d.title || d.id),
-        description: String(d.description || ''),
-        parse_status: d.parse_status,
-      })
-    }
-    const total = typeof parsed.total === 'number' ? parsed.total : docs.length
-    if (docs.length >= total || batch.length < pageSize) break
-    page += 1
-    if (page > 40) break
-  }
-  return docs
 }
 
 function mergePreserveAnswers(
@@ -591,8 +547,8 @@ export async function syncSuiboQaFromKb(
   if (!plugin.mcp.isConnected(kbServerId(plugin))) {
     await plugin.mcp.connect(kbServerId(plugin))
   }
-  const kbId = plugin.dictCatalog.kbId
-  if (!kbId) throw new Error('DiveBuddy knowledge base id missing — sync wiki first')
+  const kbId = await resolveDiveBuddyKbId(plugin)
+  if (!kbId) throw new Error('DiveBuddy knowledge base id missing')
 
   const docs = (await listAllKbDocuments(plugin, kbId)).filter(
     (d) => !d.parse_status || /complete|done|ready/i.test(d.parse_status),

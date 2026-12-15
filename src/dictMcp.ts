@@ -208,31 +208,58 @@ function sanitize(s: string): string {
     .replace(/mcp_[A-Za-z0-9_-]+/g, 'mcp_***')
 }
 
-function parseJsonish(text: string): unknown {
-  const t = text.trim()
-  if (!t) return null
-  // strip markdown fences / trailing session_id
-  const cleaned = t
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```\s*$/i, '')
-    .replace(/\n+session_id:.*$/i, '')
-    .trim()
-  if (cleaned.startsWith('{') || cleaned.startsWith('[')) {
-    try {
-      return JSON.parse(cleaned)
-    } catch {
-      /* fall through */
-    }
+function stripFence(text: string): string {
+  let t = text.trim()
+  if (!t.startsWith('```')) return t
+  const nl = t.indexOf('\n')
+  t = (nl >= 0 ? t.slice(nl + 1) : '').trim()
+  const fence = t.lastIndexOf('```')
+  if (fence >= 0) t = t.slice(0, fence).trim()
+  return t
+}
+
+/** Drop a trailing `session_id:` line without scanning the whole payload as a regex. */
+function stripTrailingSessionId(text: string): string {
+  const idx = text.lastIndexOf('\nsession_id:')
+  if (idx < 0) return text
+  const tail = text.slice(idx + 1)
+  if (tail.length > 80 || !/^session_id:\s*\S+\s*$/i.test(tail)) return text
+  return text.slice(0, idx).trimEnd()
+}
+
+function tryParseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
   }
-  const m = cleaned.match(/\{[\s\S]*\}/)
-  if (m) {
-    try {
-      return JSON.parse(m[0])
-    } catch {
-      /* ignore */
-    }
+}
+
+function parseJsonish(text: string): unknown {
+  const cleaned = stripTrailingSessionId(stripFence(text))
+  if (!cleaned) return null
+  if (cleaned.startsWith('{') || cleaned.startsWith('[')) {
+    const parsed = tryParseJson(cleaned)
+    if (parsed !== undefined) return parsed
+  }
+  // Bracket slice, not /\{[\s\S]*\}/ — that regex locks the Obsidian UI on a big wiki_index body.
+  const objStart = cleaned.indexOf('{')
+  const objEnd = cleaned.lastIndexOf('}')
+  if (objStart >= 0 && objEnd > objStart) {
+    const parsed = tryParseJson(cleaned.slice(objStart, objEnd + 1))
+    if (parsed !== undefined) return parsed
+  }
+  const arrStart = cleaned.indexOf('[')
+  const arrEnd = cleaned.lastIndexOf(']')
+  if (arrStart >= 0 && arrEnd > arrStart) {
+    const parsed = tryParseJson(cleaned.slice(arrStart, arrEnd + 1))
+    if (parsed !== undefined) return parsed
   }
   return null
+}
+
+function headHas(text: string, re: RegExp): boolean {
+  return re.test(text.slice(0, 500))
 }
 
 function classifyMenuTitle(hay: string): string {
@@ -635,6 +662,48 @@ export async function readWikiTreeCache(
   }
 }
 
+/**
+ * Knowledge base id for 锦囊. Uses a value already on the catalog, then the
+ * local wiki cache, then one `list_knowledge_bases` call.
+ */
+export async function resolveDiveBuddyKbId(
+  plugin: FreedivingOsPlugin,
+): Promise<string | null> {
+  if (plugin.dictCatalog.kbId) return plugin.dictCatalog.kbId
+  const cached = await readWikiTreeCache(plugin.app)
+  if (cached?.kbId) {
+    plugin.dictCatalog.kbId = cached.kbId
+    if (cached.kbName) plugin.dictCatalog.kbName = cached.kbName
+    return cached.kbId
+  }
+  const sid = kbServerId(plugin)
+  if (!sid) return null
+  if (!plugin.mcp.isConnected(sid)) {
+    try {
+      await plugin.mcp.connect(sid)
+    } catch {
+      return null
+    }
+  }
+  const text = plugin.mcp.toolText(
+    await plugin.mcp.callTool(sid, 'list_knowledge_bases', {}),
+  )
+  if (headHas(text, /rate limit/i)) return null
+  const json = parseJsonish(text) as {
+    knowledge_bases?: Array<{ id?: string; name?: string }>
+  } | null
+  const kb = json?.knowledge_bases?.[0]
+  let kbId = typeof kb?.id === 'string' ? kb.id : null
+  if (!kbId) {
+    const m = text.match(/"id"\s*:\s*"([0-9a-f-]{36})"/i)
+    if (m) kbId = m[1]
+  }
+  if (!kbId) return null
+  plugin.dictCatalog.kbId = kbId
+  if (typeof kb?.name === 'string') plugin.dictCatalog.kbName = kb.name
+  return kbId
+}
+
 export async function writeWikiTreeCache(
   app: App,
   cache: WikiTreeCache,
@@ -702,14 +771,30 @@ async function runEnsureDictCatalog(
   opts: { force: boolean },
 ): Promise<DictCatalogState> {
   const force = opts.force
+  // Opening the page must not start another server pull. applyCache() used to
+  // reset source to 'cache' on every call, so a live MCP connection fell
+  // through into a full sync, wrote the file, re-rendered, and synced again.
+  // That loop pegs the UI thread and clicks stop landing.
+  if (!force && plugin.dictCatalog.status === 'error') {
+    return plugin.dictCatalog
+  }
+  if (
+    !force &&
+    plugin.dictCatalog.status === 'ready' &&
+    plugin.dictCatalog.nodes.length > 0 &&
+    plugin.dictCatalog.source !== 'static'
+  ) {
+    return plugin.dictCatalog
+  }
   const sid = kbServerId(plugin)
   const cfg = plugin.data.mcpServers.find((s) => s.id === sid)
 
-  // 1) hydrate from vault cache unless forcing a blank slate
+  // 1) hydrate from vault cache unless forcing a blank slate.
+  //    Stop here. 「同步词库」 is the explicit server pull.
   if (!force) {
     const cached = await readWikiTreeCache(plugin.app)
     if (cached?.nodes?.length) {
-      applyCache(plugin, cached, 'cache')
+      return applyCache(plugin, cached, 'cache')
     }
   }
 
@@ -800,7 +885,7 @@ async function syncWikiTreeFromMcp(
     plugin.mcp.toolText(await plugin.mcp.callTool(kbServerId(plugin), name, args))
 
   const kbText = await call('list_knowledge_bases', {})
-  if (/rate limit/i.test(kbText)) {
+  if (headHas(kbText, /rate limit/i)) {
     throw new Error('DiveBuddy MCP rate limit — retry shortly; using local cache')
   }
   const kbJson = parseJsonish(kbText) as {
@@ -914,6 +999,245 @@ async function syncWikiTreeFromMcp(
     nodes,
     directoryTotals,
   }
+}
+
+/** Same pause 锦囊 leaves between batches, so a click can land between pages. */
+const DICT_SYNC_PAUSE_MS = 400
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((r) => window.setTimeout(r, ms))
+}
+
+/** One row of `list_documents`. Shared with 锦囊. */
+export type KbDoc = {
+  id: string
+  title: string
+  description: string
+  parse_status?: string
+}
+
+/**
+ * Page DiveBuddy documents the way 锦囊 does.
+ * `page` + `page_size` are the arguments the server actually honors.
+ * Stop when the page is short, the running count reaches `total`, or 40 pages.
+ */
+export async function listAllKbDocuments(
+  plugin: FreedivingOsPlugin,
+  kbId: string,
+  opts?: {
+    pageSize?: number
+    pauseMs?: number
+    onProgress?: (p: { docsTotal: number; docsDone: number }) => void
+  },
+): Promise<KbDoc[]> {
+  const docs: KbDoc[] = []
+  let page = 1
+  const pageSize = Math.max(1, Math.min(100, opts?.pageSize ?? 100))
+  const pauseMs = Math.max(0, opts?.pauseMs ?? 0)
+  for (;;) {
+    const raw = await plugin.mcp.callTool(kbServerId(plugin), 'list_documents', {
+      knowledge_base_id: kbId,
+      page,
+      page_size: pageSize,
+    })
+    const text = plugin.mcp.toolText(raw)
+    let parsed: {
+      documents?: KbDoc[]
+      total?: number
+    } = {}
+    try {
+      parsed = JSON.parse(text) as typeof parsed
+    } catch {
+      break
+    }
+    const batch = Array.isArray(parsed.documents) ? parsed.documents : []
+    for (const d of batch) {
+      if (!d?.id) continue
+      docs.push({
+        id: String(d.id),
+        title: String(d.title || d.id),
+        description: String(d.description || ''),
+        parse_status: d.parse_status,
+      })
+    }
+    const total = typeof parsed.total === 'number' ? parsed.total : docs.length
+    opts?.onProgress?.({ docsTotal: total, docsDone: docs.length })
+    if (docs.length >= total || batch.length < pageSize) break
+    page += 1
+    if (page > 40) break
+    if (pauseMs) await sleepMs(pauseMs)
+  }
+  return docs
+}
+
+/**
+ * One `wiki_index` page. The published tool only accepts `knowledge_base_id`
+ * and `limit` (max 200). Live checks on 2026-12-15: `page`, `page_size`,
+ * `cursor`, `next_cursor`, `offset`, `skip`, `start` all return the same
+ * first page, so following `next_cursor` only re-downloads it.
+ */
+async function readWikiIndexPage(
+  call: (name: string, args?: Record<string, unknown>) => Promise<string>,
+  kbId: string,
+): Promise<{ groups: WikiIndexGroup[]; unpublished?: boolean }> {
+  const text = await call('wiki_index', {
+    knowledge_base_id: kbId,
+    limit: WIKI_INDEX_PAGE_MAX,
+  })
+  if (headHas(text, /not published/i)) return { groups: [], unpublished: true }
+  if (headHas(text, /rate limit/i)) {
+    throw new Error('词库服务限流，稍后再试')
+  }
+  let json: { groups?: WikiIndexGroup[] }
+  try {
+    json = JSON.parse(text) as { groups?: WikiIndexGroup[] }
+  } catch {
+    throw new Error('词库索引不是完整的一页')
+  }
+  if (!Array.isArray(json.groups)) return { groups: [] }
+  return { groups: json.groups }
+}
+
+/**
+ * Read the server the way 锦囊 does: page `list_documents`, then one
+ * `wiki_index` page for category_path. Matching titles take the document id.
+ * Matching slugs take the server path and title. Summaries and article bodies
+ * stay as stored. Entries the index does not list stay in the cache.
+ */
+export async function syncDictKeywordTree(
+  plugin: FreedivingOsPlugin,
+  opts?: { onProgress?: (p: { done: number; total: number }) => void },
+): Promise<DictCatalogState> {
+  if (plugin.dictEnsurePromise) {
+    try {
+      await plugin.dictEnsurePromise
+    } catch {
+      /* a failed full load should not block a tree-only sync */
+    }
+  }
+  const sid = kbServerId(plugin)
+  const cfg = plugin.data.mcpServers.find((s) => s.id === sid)
+  if (!cfg || !cfg.enabled) {
+    throw new Error('没有可用的词典服务器')
+  }
+  if (!plugin.mcp.isConnected(sid)) {
+    await plugin.mcp.connect(sid)
+  }
+  const call = async (name: string, args: Record<string, unknown> = {}) =>
+    plugin.mcp.toolText(await plugin.mcp.callTool(sid, name, args))
+
+  const kbText = await call('list_knowledge_bases', {})
+  if (headHas(kbText, /rate limit/i)) {
+    throw new Error('词库服务限流，稍后再试')
+  }
+  const kbJson = parseJsonish(kbText) as {
+    knowledge_bases?: Array<{ id?: string; name?: string }>
+  } | null
+  const kb = kbJson?.knowledge_bases?.[0]
+  let kbId = typeof kb?.id === 'string' ? kb.id : null
+  let kbName = typeof kb?.name === 'string' ? kb.name : null
+  if (!kbId) {
+    const m = kbText.match(/"id"\s*:\s*"([0-9a-f-]{36})"/i)
+    if (m) kbId = m[1]
+  }
+  if (!kbName) {
+    const m = kbText.match(/"name"\s*:\s*"([^"]+)"/)
+    if (m) kbName = m[1]
+  }
+  if (!kbId) {
+    throw new Error(
+      sanitize(kbText.trim().slice(0, 160) || '词库服务器没有知识库'),
+    )
+  }
+
+  const docs = await listAllKbDocuments(plugin, kbId, {
+    pauseMs: DICT_SYNC_PAUSE_MS,
+    onProgress: (p) =>
+      opts?.onProgress?.({ done: p.docsDone, total: p.docsTotal }),
+  })
+  const merged = await readWikiIndexPage(call, kbId)
+  if (merged.unpublished) {
+    throw new Error('词库尚未发布')
+  }
+  const parsed = merged.groups.length
+    ? parseWikiIndexFromGroups(merged.groups)
+    : { menus: [] as WikiMenu[], nodes: [] as ReturnType<typeof parseWikiIndexFromGroups>['nodes'] }
+  if (!parsed.nodes.length && !docs.length) {
+    throw new Error('词库服务器没有词条')
+  }
+  const docByTitle = new Map(
+    docs.map((d) => [d.title.trim(), d] as const),
+  )
+
+  const prev = await readWikiTreeCache(plugin.app)
+  const prevNodes = prev?.nodes || []
+  const prevBySlug = new Map(prevNodes.map((n) => [n.slug, n]))
+  const now = new Date().toISOString()
+  const seen = new Set<string>()
+  const nodes: WikiNode[] = []
+  for (const n of parsed.nodes) {
+    if (!n.slug || seen.has(n.slug)) continue
+    seen.add(n.slug)
+    const doc = docByTitle.get((n.title || '').trim())
+    const old = prevBySlug.get(n.slug)
+    if (old) {
+      nodes.push({
+        ...old,
+        menuId: n.menuId,
+        categoryId: n.categoryId,
+        categoryPath: n.categoryPath,
+        title: n.title || old.title,
+        summary: old.summary,
+        body: old.body,
+        knowledgeId: old.knowledgeId || doc?.id,
+      })
+      continue
+    }
+    nodes.push({
+      id: n.id,
+      menuId: n.menuId,
+      categoryId: n.categoryId,
+      categoryPath: n.categoryPath,
+      slug: n.slug,
+      title: n.title,
+      summary: '',
+      body: '',
+      knowledgeId: doc?.id,
+      updatedAt: now,
+    })
+  }
+  for (const old of prevNodes) {
+    if (!old.slug || seen.has(old.slug)) continue
+    seen.add(old.slug)
+    nodes.push(old)
+  }
+  const menus = normalizeDictMenus(
+    hasConceptSubcatTaxonomy(nodes)
+      ? rebuildMenusFromConceptNodes(nodes)
+      : parsed.menus,
+    nodes,
+  )
+  const directoryTotals: WikiTreeCache['directoryTotals'] = {}
+  for (const g of merged.groups) {
+    const key = wikiTypeKey(g.type || '')
+    if (
+      (key === 'concept' || key === 'entity' || key === 'summary') &&
+      typeof g.total === 'number'
+    ) {
+      directoryTotals[key] = g.total
+    }
+  }
+  const tree: WikiTreeCache = {
+    version: 1,
+    kbId,
+    kbName,
+    syncedAt: now,
+    menus,
+    nodes,
+    directoryTotals,
+  }
+  await writeWikiTreeCache(plugin.app, tree)
+  return applyCache(plugin, tree, 'mcp')
 }
 
 /** Background: fill concept slugs beyond wiki_index page via wiki_search (no client cap). */
@@ -1242,8 +1566,6 @@ type WikiIndexGroup = {
 const WIKI_INDEX_PAGE_MAX = 200
 /** wiki_search hard max per request. */
 const WIKI_SEARCH_PAGE_MAX = 50
-/** Safety cap on wiki_index pagination rounds (uncapped items, bounded calls). */
-const WIKI_INDEX_MAX_PAGES = 64
 
 function groupItems(g: WikiIndexGroup): WikiIndexItem[] {
   return [
@@ -1343,44 +1665,9 @@ function rebuildMenusFromConceptNodes(nodes: WikiNode[]): WikiMenu[] {
     )
 }
 
-function mergeWikiIndexGroups(
-  into: Map<string, WikiIndexGroup>,
-  groups: WikiIndexGroup[],
-): void {
-  for (const g of groups) {
-    const key = wikiTypeKey(g.type || g.title || g.label || g.name || 'wiki')
-    const prev = into.get(key)
-    if (!prev) {
-      into.set(key, {
-        ...g,
-        type: key,
-        items: [...groupItems(g)],
-        pages: undefined,
-      })
-      continue
-    }
-    const seen = new Set(
-      groupItems(prev)
-        .map((p) => (p.slug || p.title || p.name || '').trim())
-        .filter(Boolean),
-    )
-    const merged = [...groupItems(prev)]
-    for (const p of groupItems(g)) {
-      const slug = (p.slug || p.title || p.name || '').trim()
-      if (!slug || seen.has(slug)) continue
-      seen.add(slug)
-      merged.push(p)
-    }
-    prev.items = merged
-    prev.pages = undefined
-    if (typeof g.total === 'number') prev.total = g.total
-    if (g.next_cursor != null) prev.next_cursor = g.next_cursor
-  }
-}
-
 /**
- * Fetch wiki_index until groups are complete or the server stops advancing.
- * DiveBuddy max 200/type/request; next_cursor may be ignored by current schema.
+ * One wiki_index page. The server ignores cursor and page arguments,
+ * so a follow-up request is the same first page again.
  */
 async function fetchWikiIndexUncapped(
   call: (name: string, args?: Record<string, unknown>) => Promise<string>,
@@ -1390,80 +1677,14 @@ async function fetchWikiIndexUncapped(
   conceptTotal?: number
   unpublished?: boolean
 } | null> {
-  const firstText = await call('wiki_index', {
-    knowledge_base_id: kbId,
-    limit: WIKI_INDEX_PAGE_MAX,
-  })
-  if (/not published/i.test(firstText)) return { groups: [], unpublished: true }
-  const firstJson = parseJsonish(firstText) as {
-    groups?: WikiIndexGroup[]
-  } | null
-  if (!Array.isArray(firstJson?.groups)) return null
-
-  const byType = new Map<string, WikiIndexGroup>()
-  mergeWikiIndexGroups(byType, firstJson.groups)
-
-  const cursorKeys = ['next_cursor', 'cursor'] as const
-  let cursorKey: (typeof cursorKeys)[number] | null = null
-
-  for (let page = 1; page < WIKI_INDEX_MAX_PAGES; page++) {
-    const pending = [...byType.values()].filter((g) => {
-      const n = groupItems(g).length
-      const total = typeof g.total === 'number' ? g.total : n
-      return n < total && g.next_cursor != null && String(g.next_cursor) !== ''
-    })
-    if (!pending.length) break
-
-    const concept = byType.get('concept')
-    const lead =
-      concept &&
-      groupItems(concept).length < (concept.total || 0) &&
-      concept.next_cursor != null
-        ? concept
-        : pending[0]
-    const cursorVal = String(lead.next_cursor)
-    const keysToTry: Array<(typeof cursorKeys)[number]> = cursorKey
-      ? [cursorKey]
-      : [...cursorKeys]
-    let advanced = false
-
-    for (const key of keysToTry) {
-      const beforeCount = groupItems(byType.get('concept') || {}).length
-      const beforeSlugs = new Set(
-        groupItems(byType.get('concept') || {})
-          .map((p) => (p.slug || '').trim())
-          .filter(Boolean),
-      )
-      const text = await call('wiki_index', {
-        knowledge_base_id: kbId,
-        limit: WIKI_INDEX_PAGE_MAX,
-        [key]: cursorVal,
-      })
-      if (/rate limit/i.test(text)) break
-      const json = parseJsonish(text) as { groups?: WikiIndexGroup[] } | null
-      if (!Array.isArray(json?.groups)) continue
-      const nextConcept = json.groups.find(
-        (g) => wikiTypeKey(g.type || g.title || '') === 'concept',
-      )
-      const afterItems = nextConcept ? groupItems(nextConcept) : []
-      const pageAdvanced = afterItems.some((p) => {
-        const slug = (p.slug || '').trim()
-        return slug && !beforeSlugs.has(slug)
-      })
-      if (!pageAdvanced) continue
-      cursorKey = key
-      mergeWikiIndexGroups(byType, json.groups)
-      advanced =
-        groupItems(byType.get('concept') || {}).length > beforeCount ||
-        pageAdvanced
-      break
-    }
-    if (!advanced) break
-  }
-
-  const concept = byType.get('concept')
+  const page = await readWikiIndexPage(call, kbId)
+  if (page.unpublished) return { groups: [], unpublished: true }
+  if (!page.groups.length) return null
+  const concept = page.groups.find(
+    (g) => wikiTypeKey(g.type || g.title || '') === 'concept',
+  )
   return {
-    groups: [...byType.values()],
+    groups: page.groups,
     conceptTotal:
       typeof concept?.total === 'number' ? concept.total : undefined,
   }
@@ -1683,41 +1904,9 @@ async function buildTreeFromDocuments(
   plugin: FreedivingOsPlugin,
   kbId: string,
 ): Promise<{ menus: WikiMenu[]; nodes: WikiNode[] }> {
-  const docs: Array<{
-    id: string
-    title: string
-    description: string
-  }> = []
-
-  // Uncapped document listing — page until empty (API page_size max 100)
-  for (let page = 1; page <= 500; page++) {
-    const text = plugin.mcp.toolText(
-      await plugin.mcp.callTool(kbServerId(plugin), 'list_documents', {
-        knowledge_base_id: kbId,
-        page,
-        page_size: 100,
-      }),
-    )
-    const json = parseJsonish(text) as {
-      documents?: Array<{
-        id?: string
-        title?: string
-        file_name?: string
-        description?: string
-      }>
-    } | null
-    const batch = json?.documents || []
-    if (!batch.length) break
-    for (const d of batch) {
-      if (!d.id) continue
-      docs.push({
-        id: d.id,
-        title: (d.title || d.file_name || d.id).replace(/\.pdf$/i, ''),
-        description: d.description || '',
-      })
-    }
-    if (batch.length < 50) break
-  }
+  const docs = await listAllKbDocuments(plugin, kbId, {
+    pauseMs: DICT_SYNC_PAUSE_MS,
+  })
 
   const menuMap = new Map<string, WikiMenu>()
   const nodes: WikiNode[] = []
@@ -1728,28 +1917,7 @@ async function buildTreeFromDocuments(
     if (!menuMap.has(menuId)) {
       menuMap.set(menuId, { id: menuId, title: menuTitle })
     }
-    let body = d.description
-    try {
-      const raw = plugin.mcp.toolText(
-        await plugin.mcp.callTool(kbServerId(plugin), 'read_document', {
-          knowledge_id: d.id,
-          offset: 0,
-          limit: 8,
-        }),
-      )
-      const chunks = [...raw.matchAll(/>([^<]{40,})</g)].map((x) =>
-        x[1].replace(/\s+/g, ' ').trim(),
-      )
-      const extracted = (
-        chunks.length ? chunks.join('\n\n') : raw.replace(/<[^>]+>/g, ' ')
-      )
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 6000)
-      if (extracted.length > 40) body = extracted
-    } catch {
-      /* keep description */
-    }
+    const body = d.description
 
     const slug =
       sanitizeFileName(d.title)
