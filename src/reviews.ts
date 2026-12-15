@@ -1,6 +1,6 @@
 import { TFile, type App } from 'obsidian'
 import { FOLDERS, newId, sanitizeFileName } from './paths'
-import { fmDate, fmStr, yamlDate } from './frontmatter'
+import { fmDate, fmStr, localDateKey, yamlDate } from './frontmatter'
 import { filesUnder } from './vaultScan'
 import { isReadableSchema } from './schema'
 import { withCacheSettled } from './cacheSettle'
@@ -41,9 +41,8 @@ function pad(n: number): string {
   return String(n).padStart(2, '0')
 }
 
-export function localDateKey(d = new Date()): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
+/** 本地日历日 —— 实现放在 frontmatter.ts（叶子模块），这里转出去给既有调用点用。 */
+export { localDateKey }
 
 /** Monday-start local week → ISO-like year-Www. */
 export function reviewWeekMeta(dateKey: string): {

@@ -1,3 +1,5 @@
+import { localDateKey } from './frontmatter'
+
 export const FO_SCHEMA = 'freediving-os-v1'
 /**
  * 契约版本号。改 frontmatter 语义时这里 +1，并在 scripts/migrate-vault.mjs
@@ -14,6 +16,7 @@ export type Room =
   | 'logs'
   | 'board'
   | 'resources'
+  | 'dict'
   | 'bookshelf'
   | 'notebook'
   | 'planet'
@@ -384,6 +387,7 @@ export const ROOM_DEFS: {
   { id: 'bookshelf', section: 'tools', nav: 'overview', licenseGated: true, label: '本地书架', hint: '阅读 · 笔记' },
   { id: 'notebook', section: 'tools', nav: 'overview', licenseGated: true, label: '笔记本', hint: '笔记 · 分类 · 检索' },
   { id: 'resources', section: 'tools', nav: 'overview', licenseGated: true, label: '锦囊', hint: '问答 · 随波' },
+  { id: 'dict', section: 'tools', nav: 'overview', licenseGated: true, label: '词典抽屉', hint: '分类 · 词卡' },
 ]
 
 /**
@@ -532,8 +536,6 @@ export function migratePluginData(raw: unknown): PluginData {
     room: (() => {
       // Legacy standalone 潜水日志 room → 训练复盘
       if (r.room === 'logs') return 'review'
-      // 词典抽屉已移除
-      if (r.room === 'dict') return 'home'
       return (ROOM_DEFS.some((d) => d.id === r.room) ? r.room : 'home') as Room
     })(),
     openHomeOnStartup:
@@ -589,7 +591,7 @@ export function migratePluginData(raw: unknown): PluginData {
           checkedOn:
             typeof u.checkedOn === 'string'
               ? u.checkedOn
-              : new Date().toISOString().slice(0, 10),
+              : localDateKey(),
         }
       }
       return null

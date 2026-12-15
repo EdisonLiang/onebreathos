@@ -556,7 +556,7 @@ export default class FreedivingOsPlugin extends Plugin {
   }
 
   async openRoom(room: Room) {
-    // 「周期工具」那一组（本地书架 / 笔记本 / 锦囊）要激活码 ——
+    // 「周期工具」那一组（本地书架 / 笔记本 / 锦囊 / 词典抽屉）要激活码 ——
     // 未激活时入口不显示，这里也不让进。
     if (!licenseAllowsRoom(room)) {
       licenseGate('openTools')

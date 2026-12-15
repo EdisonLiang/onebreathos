@@ -1,5 +1,6 @@
 import { Modal, Notice, Setting, requestUrl } from 'obsidian'
 import { onAsync } from './async'
+import { localDateKey } from './frontmatter'
 import {
   cardFromAbility,
   kindLabel,
@@ -566,7 +567,7 @@ export class NewSessionModal extends Modal {
   constructor(plugin: FreedivingOsPlugin) {
     super(plugin.app)
     this.plugin = plugin
-    const date = new Date().toISOString().slice(0, 10)
+    const date = localDateKey()
     this.title = t('project.newSession', { date })
   }
 

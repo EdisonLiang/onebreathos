@@ -10,7 +10,7 @@ import {
   type TemplateCard,
 } from './abilityPoints'
 import { CAPABILITY_PATH, FOLDERS, SESSION_ROOTS, newId, sanitizeFileName } from './paths'
-import { fmDate, fmStr, yamlDate } from './frontmatter'
+import { fmDate, fmStr, localDateKey, yamlDate } from './frontmatter'
 import { filesUnder, filesUnderAll } from './vaultScan'
 import { licenseGate } from './license'
 import { resolveTrack } from './nervousTrack'
@@ -1039,7 +1039,7 @@ export async function createSessionNote(
   if (!licenseGate('newSession')) return null
   const folder = project ? `${project.folder}/课次` : FOLDERS.notebook
   await ensureFolder(app, folder)
-  const date = new Date().toISOString().slice(0, 10)
+  const date = localDateKey()
   const id = newId('sess')
   const title = input.title.trim() || `课次 ${date}`
   let path = `${folder}/${sanitizeFileName(title)}.md`

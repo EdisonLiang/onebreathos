@@ -48,3 +48,22 @@ export function fmDate(value: unknown): string {
 export function yamlDate(value: string): string {
   return JSON.stringify(value)
 }
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+/**
+ * 本地日历日 —— `YYYY-MM-DD`。
+ *
+ * **别用 `toISOString().slice(0, 10)`**：那是 UTC 日。
+ * 东八区本地 00:00–08:00 之间，UTC 还停在前一天，
+ * 于是「今天新建的课次」会被记到昨天，复盘统计里就查不到它 ——
+ * 早课（自由潜常在清晨下水）正好落在这个窗口里。
+ *
+ * 这个函数放在 frontmatter.ts 是因为它不依赖任何模块（叶子），
+ * notes / reviews / types / modals 都能安全引它，不会绕成循环依赖。
+ */
+export function localDateKey(d = new Date()): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
