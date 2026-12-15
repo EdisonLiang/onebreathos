@@ -2418,11 +2418,12 @@ export class FreedivingMainView extends ItemView {
 
     const today = localDateKey()
     const project = this.plugin.getActiveProject()
-    // 复盘是项目里的东西 —— 列表只列当前项目的，
-    // 不挂项目的复盘在哪个项目下都算数（跟全局课次、感觉一个规矩）。
-    const reviews = this.plugin.reviews.filter(
-      (r) => !project || !r.projectId || r.projectId === project.id,
-    )
+    // 复盘是项目里的东西 —— 项目视图只列当前项目的复盘。
+    // 不挂项目的老复盘只在没有项目时出现：它的统计是跨项目算的，
+    // 放进某个项目里看就串台了（也不会让同一天冒出两行）。
+    const reviews = project
+      ? this.plugin.reviews.filter((r) => r.projectId === project.id)
+      : this.plugin.reviews
     const streak = reviewStreakDays(reviews)
     const todayDaily = reviews.find(
       (r) => r.period === 'daily' && r.date === today,
@@ -2860,9 +2861,7 @@ export class FreedivingMainView extends ItemView {
         attr: { type: 'button' },
       })
       mainBtn.createDiv({ cls: 'fo-dive-row-title', text: d.title })
-      const linkedSess = d.sessionId
-        ? this.plugin.sessions.find((s) => s.id === d.sessionId)
-        : null
+      const linkedSess = this.linkedSessionFor(d)
       mainBtn.createDiv({
         cls: 'fo-dive-row-meta',
         text: [
@@ -3336,11 +3335,26 @@ export class FreedivingMainView extends ItemView {
     })
   }
 
+  /**
+   * 潜水日志关联的课次。
+   *
+   * 只认同一个项目（或不挂项目的）课次 —— 别把别的项目的课次摊在这个项目里。
+   * 关联本身是按项目做的，所以正常情况下都能对上。
+   */
+  private linkedSessionFor(dive: FoDiveLog): FoSession | null {
+    if (!dive.sessionId) return null
+    const session = this.plugin.sessions.find((s) => s.id === dive.sessionId)
+    if (!session) return null
+    const project = this.plugin.getActiveProject()
+    if (project && session.project_id && session.project_id !== project.id) {
+      return null
+    }
+    return session
+  }
+
   /** Dive detail: linked session + motor/ANS day goals from the plan. */
   private mountDivePlanLink(body: HTMLElement, dive: FoDiveLog) {
-    const session = dive.sessionId
-      ? this.plugin.sessions.find((s) => s.id === dive.sessionId)
-      : null
+    const session = this.linkedSessionFor(dive)
     const project = dive.projectId
       ? this.plugin.projects.find((p) => p.id === dive.projectId)
       : session

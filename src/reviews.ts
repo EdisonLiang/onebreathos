@@ -494,8 +494,11 @@ export function loadReviews(app: App): FoReview[] {
         typeof meta.title === 'string' && meta.title
           ? meta.title
           : file.basename,
+      // 空串与没有这个键一回事 —— 都是「不挂项目」。
       projectId:
-        typeof meta.project_id === 'string' ? meta.project_id : null,
+        typeof meta.project_id === 'string' && meta.project_id
+          ? meta.project_id
+          : null,
       sessionsDone: Number(meta.sessions_done) || 0,
       // 老复盘笔记没这两个键 —— 记成 null（不知道），不记成 0（看着像「一次都没完成」）
       sessionsCompleted:
