@@ -2417,12 +2417,16 @@ export class FreedivingMainView extends ItemView {
     }
 
     const today = localDateKey()
-    const reviews = this.plugin.reviews
+    const project = this.plugin.getActiveProject()
+    // 复盘是项目里的东西 —— 列表只列当前项目的，
+    // 不挂项目的复盘在哪个项目下都算数（跟全局课次、感觉一个规矩）。
+    const reviews = this.plugin.reviews.filter(
+      (r) => !project || !r.projectId || r.projectId === project.id,
+    )
     const streak = reviewStreakDays(reviews)
     const todayDaily = reviews.find(
       (r) => r.period === 'daily' && r.date === today,
     )
-    const project = this.plugin.getActiveProject()
 
     const { body } = openPage(main, {
       room: 'review',
@@ -2560,9 +2564,12 @@ export class FreedivingMainView extends ItemView {
 
   private async openReviewPeriod(period: ReviewPeriod) {
     try {
+      const project = this.plugin.getActiveProject()
       const result = await createOrOpenReview(this.app, {
         period,
-        projectId: this.plugin.getActiveProject()?.id ?? null,
+        projectId: project?.id ?? null,
+        // 复盘笔记按项目分目录 —— 同一天两个项目不共用一个文件。
+        projectName: project?.folder?.split('/').pop() ?? null,
         sessions: this.plugin.sessions,
         feelings: this.plugin.feelings,
       })
@@ -2784,9 +2791,15 @@ export class FreedivingMainView extends ItemView {
 
   private async renderDiveLogs(main: HTMLElement) {
     const focus = this.plugin.diveLogFocusPath
-    const logs = this.plugin.diveLogs
+    const project = this.plugin.getActiveProject()
+    // 潜水日志列表也在项目内 —— 只列当前项目的，
+    // 没挂项目的那几条算全局，在哪个项目下都算数。
+    const logs = this.plugin.diveLogs.filter(
+      (d) => !project || !d.projectId || d.projectId === project.id,
+    )
     if (focus) {
-      const dive = logs.find((d) => d.path === focus)
+      // 明确点开的那一条照常打开 —— 列表过滤管的是「浏览」，不是「打开」。
+      const dive = this.plugin.diveLogs.find((d) => d.path === focus)
       if (dive) {
         this.renderDiveLogDetail(main, dive)
         return

@@ -138,20 +138,32 @@ export function reviewFolder(period: ReviewPeriod): string {
   return FOLDERS.dailyReviews
 }
 
+/**
+ * 复盘笔记的路径。
+ *
+ * 项目内的复盘各放各的目录 —— 同一天两个项目不能共用一个文件：
+ * 共用的话，第二个项目写复盘会撞上第一个项目的文件（真机上是
+ * `File already exists.` 写不进去，路径相同还会把别人的复盘顶掉）。
+ *
+ * `projectName` 传项目目录名（`10-项目/<项目名>` 的最后一段）；
+ * 不传 = 不挂项目的复盘，仍放在原来的位置。
+ */
 export function reviewRelPath(
   period: ReviewPeriod,
   dateKey: string,
+  projectName?: string | null,
 ): string {
   const title = reviewTitle(period, dateKey)
   const file = `${sanitizeFileName(title)}.md`
+  const seg = projectName ? `${sanitizeFileName(projectName)}/` : ''
   if (period === 'weekly') {
     const { isoYear } = reviewWeekMeta(dateKey)
-    return `${FOLDERS.weeklyReviews}/${isoYear}/${file}`
+    return `${FOLDERS.weeklyReviews}/${isoYear}/${seg}${file}`
   }
   if (period === 'monthly') {
-    return `${FOLDERS.monthlyReviews}/${dateKey.slice(0, 4)}/${file}`
+    return `${FOLDERS.monthlyReviews}/${dateKey.slice(0, 4)}/${seg}${file}`
   }
-  return `${FOLDERS.dailyReviews}/${dateKey.slice(0, 4)}/${file}`
+  return `${FOLDERS.dailyReviews}/${dateKey.slice(0, 4)}/${seg}${file}`
 }
 
 /** 一条训练日志摘录 —— 复盘时能直接看到当时记了什么 */
@@ -511,6 +523,8 @@ export async function createOrOpenReview(
     period?: ReviewPeriod
     date?: string
     projectId: string | null
+    /** 项目目录名（`10-项目/<项目名>` 的最后一段）—— 复盘笔记按它分目录。 */
+    projectName?: string | null
     sessions: FoSession[]
     feelings: FoFeeling[]
   },
@@ -523,11 +537,13 @@ export async function createOrOpenReview(
     throw new Error(t('review.noFuture'))
   }
   const periodKey = reviewPeriodKey(period, dateKey)
+  // 只认同一个项目的复盘 —— 不挂项目的复盘也不该被项目认领：
+  // 否则项目的统计会写进别人的笔记里。
   const existing = loadReviews(app).find(
     (r) =>
       r.period === period &&
       r.periodKey === periodKey &&
-      (!opts.projectId || !r.projectId || r.projectId === opts.projectId),
+      (r.projectId ?? null) === (opts.projectId ?? null),
   )
   const stats = computeReviewStats(
     period,
@@ -544,7 +560,7 @@ export async function createOrOpenReview(
     }
   }
   const id = newId('review')
-  const path = reviewRelPath(period, dateKey)
+  const path = reviewRelPath(period, dateKey, opts.projectName)
   const folder = path.split('/').slice(0, -1).join('/')
   await ensureFolder(app, folder)
   const content = buildReviewMarkdown({
