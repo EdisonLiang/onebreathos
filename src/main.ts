@@ -114,9 +114,6 @@ export default class FreedivingOsPlugin extends Plugin {
   boardCards: BoardCard[] = SEED_BOARD_CARDS.map((c) => ({ ...c }))
   boardLinks: LoadLink[] = SEED_LINKS.map((l) => ({ ...l }))
   /** 锦囊 (resources room) runtime */
-  resourceQuery = ''
-  /** Wiki menu id / title filter (全部 = all) */
-  resourceCategory: string = '全部'
   resourceSelectedId = 'd1'
   resourceDrawerOpen = false
   resourceDrawnId: string | null = null
@@ -145,13 +142,6 @@ export default class FreedivingOsPlugin extends Plugin {
   dictCatalog: DictCatalogState = emptyDictCatalog()
   /** In-flight MCP dict ensure — coalesce refreshes */
   dictEnsurePromise: Promise<DictCatalogState> | null = null
-  /** In-flight keyword-tree sync (groups / category_path only) */
-  dictTreeSyncPromise: Promise<DictCatalogState> | null = null
-  /** Remote MCP search hits for current query (null = not fetched) */
-  resourceMcpHits: import('./resourcesRoom').DictEntry[] | null = null
-  resourceMcpHitsQuery = ''
-  /** 在词典里寻找 · result list page (1-based; 10 / page) */
-  resourceDictSearchPage = 1
   /** 资料目录 · 一息 mid layout (index cards → entries → reader) */
   resourceCatalogueOpen = false
   resourceCatalogueNodeId: string | null = null

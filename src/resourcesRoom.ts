@@ -227,29 +227,6 @@ export const JINNANG_TIPS: JinnangTip[] = [
   },
 ]
 
-export function filterEntries(
-  entries: DictEntry[],
-  query: string,
-  category: string,
-): DictEntry[] {
-  const q = query.trim().toLowerCase()
-  return entries.filter((e) => {
-    if (category !== '全部') {
-      const hit =
-        e.category === category ||
-        e.scene === category ||
-        e.category.startsWith(`${category}::`) ||
-        e.tags.includes(category)
-      if (!hit) return false
-    }
-    if (!q) return true
-    const hay = [e.title, e.en, e.category, e.scene, e.symptom ?? '', e.body, ...e.tags]
-      .join(' ')
-      .toLowerCase()
-    return hay.includes(q)
-  })
-}
-
 export function drawJinnang(excludeId?: string): JinnangTip {
   const pool = excludeId
     ? JINNANG_TIPS.filter((t) => t.id !== excludeId)

@@ -86,19 +86,17 @@ import {
   needsFullWikiBody,
   nodeGroupId,
   nodesForDictFacet,
-  searchDictViaMcp,
-  syncDictKeywordTree,
   wikiLeafIconKind,
   wikiNodeIdForSlug,
   type WikiNode,
   type WikiRef,
 } from './dictMcp'
+import { openDictPageReader } from './dictReader'
 import {
   DICT_CATEGORIES,
   DICT_ENTRIES,
   JINNANG_TIPS,
   drawJinnang,
-  filterEntries,
 } from './resourcesRoom'
 import {
   drawSuiboQa,
@@ -5557,34 +5555,13 @@ export class FreedivingMainView extends ItemView {
       return
     }
 
-    const q = this.plugin.resourceQuery
-    const cat = this.plugin.resourceCategory
     const dictMenus = activeDictMenus(this.plugin)
     const dictAll = activeDictEntries(this.plugin)
     const wikiNodes = activeDictNodes(this.plugin, this.plugin.resourceDictGroup)
     const dictSource = this.plugin.dictCatalog.source
-    const localResults = filterEntries(dictAll, q, cat)
-    const remoteHits =
-      q.trim() &&
-      this.plugin.resourceMcpHits &&
-      this.plugin.resourceMcpHitsQuery === q.trim()
-        ? this.plugin.resourceMcpHits
-        : null
-    const results = (() => {
-      if (!remoteHits?.length) return localResults
-      const byId = new Map(localResults.map((e) => [e.id, e]))
-      for (const e of remoteHits) {
-        if (cat !== '全部' && e.category !== cat && e.scene !== cat) continue
-        byId.set(e.id, e)
-      }
-      return [...byId.values()]
-    })()
-    if (q.trim() && (dictSource === 'mcp' || dictSource === 'cache')) {
-      void this.refreshMcpDictSearch(q.trim())
-    }
+    // 词典不再有搜索框：词条从抽屉里抽，详情卡里读。
     const selected =
-      results.find((e) => e.id === this.plugin.resourceSelectedId) ??
-      results[0] ??
+      dictAll.find((e) => e.id === this.plugin.resourceSelectedId) ??
       dictAll[0] ??
       DICT_ENTRIES[0]
     this.plugin.resourceSelectedId = selected.id
@@ -5705,49 +5682,9 @@ export class FreedivingMainView extends ItemView {
         this.plugin.resourceDictCardHidden = false
         this.refreshResourcesInPlace()
       })
-    const syncTreeBtn = dictActs.createEl('button', {
-      cls: 'fo-page-text-link fo-rl-text-link',
-      text: this.plugin.dictTreeSyncPromise
-        ? t('resources.dictTreeSyncing')
-        : t('resources.dictTreeSync'),
-      attr: {
-        type: 'button',
-        'data-fo-dict-sync-tree': '1',
-        title: t('resources.dictTreeSyncHint'),
-      },
-    })
-    syncTreeBtn.disabled = !!this.plugin.dictTreeSyncPromise
-    syncTreeBtn.addEventListener('click', () => {
-      if (this.plugin.dictTreeSyncPromise) return
-      syncTreeBtn.disabled = true
-      syncTreeBtn.textContent = t('resources.dictTreeSyncing')
-      const job = syncDictKeywordTree(this.plugin, {
-        onProgress: (p) => {
-          if (!p.total) return
-          syncTreeBtn.textContent = t('resources.dictTreeSyncProgress', {
-            done: String(p.done),
-            total: String(p.total),
-          })
-        },
-      })
-      this.plugin.dictTreeSyncPromise = job
-      void job
-        .then((cat) => {
-          new Notice(
-            t('resources.dictTreeSynced', { n: String(cat.nodes.length) }),
-          )
-        })
-        .catch((e) => {
-          const err = e instanceof Error ? e.message : String(e)
-          new Notice(t('resources.dictTreeSyncFail', { err }))
-        })
-        .finally(() => {
-          if (this.plugin.dictTreeSyncPromise === job) {
-            this.plugin.dictTreeSyncPromise = null
-          }
-          if (this.plugin.data.room === 'dict') this.refreshResourcesInPlace()
-        })
-    })
+    // 「同步词库」已下线：服务端分类树合并那条路走的是 syncDictKeywordTree，
+    // 它会把整页推进无上限重绘（2026-12-16 实机故障）。现在只保留「资料目录 →
+    // 资料分类」这一条更新入口。
     dictActs
       .createEl('button', {
         cls: 'fo-page-text-link fo-rl-text-link fo-rl-catalogue-link',
@@ -5799,10 +5736,8 @@ export class FreedivingMainView extends ItemView {
       }
       btn.addEventListener('click', () => {
         this.plugin.resourceDictGroup = menuId
-        this.plugin.resourceCategory = menuId
         this.plugin.resourceDictCardHidden = true
         this.plugin.resourceDrawersExpanded = false
-        this.plugin.resourceDictSearchPage = 1
         this.refreshResourcesInPlace()
       })
     }
@@ -5886,15 +5821,10 @@ export class FreedivingMainView extends ItemView {
           return
         }
         const pick = pool[Math.floor(Math.random() * pool.length)]
-        this.plugin.resourceQuery = ''
-        this.plugin.resourceMcpHits = null
-        this.plugin.resourceMcpHitsQuery = ''
         // Keep L1 tab when drawing an L2 drawer
         this.plugin.resourceDictGroup = facet.groupId || facet.id
-        this.plugin.resourceCategory = facet.id
         this.plugin.resourceSelectedId = pick.id
         this.plugin.resourceDictCardHidden = false
-        this.plugin.resourceDictSearchPage = 1
         void this.hydrateSelectedDict()
         this.refreshResourcesInPlace()
       })
@@ -5947,9 +5877,7 @@ export class FreedivingMainView extends ItemView {
       wikiNodes.find((n) => n.id === this.plugin.resourceSelectedId) ||
       null
     const cardEntry =
-      dictAll.find((e) => e.id === this.plugin.resourceSelectedId) ??
-      results.find((e) => e.id === this.plugin.resourceSelectedId) ??
-      selected
+      dictAll.find((e) => e.id === this.plugin.resourceSelectedId) ?? selected
     if (showCard && (cardNode || cardEntry)) {
       const title = cardNode?.title || cardEntry.title
       const body = cardNode?.body || cardEntry.body
@@ -6012,6 +5940,23 @@ export class FreedivingMainView extends ItemView {
       const cardActs = card.createDiv({ cls: 'fo-rl-drawn-actions' })
       cardActs
         .createEl('button', {
+          cls: 'fo-page-text-link fo-rl-fullscreen-link',
+          text: `${t('resources.dictFullscreen')} ↗`,
+          attr: {
+            type: 'button',
+            'data-fo-dict-fullscreen': '1',
+            title: t('resources.dictFullscreenHint'),
+          },
+        })
+        .addEventListener('click', () => {
+          void openDictPageReader(this.plugin, {
+            slug: cardNode?.slug || '',
+            title,
+            entry: cardEntry,
+          })
+        })
+      cardActs
+        .createEl('button', {
           cls: 'fo-page-text-link',
           text: t('resources.redraw'),
           attr: { type: 'button' },
@@ -6037,208 +5982,10 @@ export class FreedivingMainView extends ItemView {
         })
         .addEventListener('click', () => {
           const mid = cardNode?.menuId || cardEntry.category
-          this.plugin.resourceQuery = ''
-          this.plugin.resourceMcpHits = null
-          this.plugin.resourceMcpHitsQuery = ''
-          this.plugin.resourceCategory = mid
           this.plugin.resourceDictGroup = mid
           this.plugin.resourceDictCardHidden = true
-          this.plugin.resourceDictSearchPage = 1
           this.refreshResourcesInPlace()
         })
-    }
-
-    // ── 03 在词典里寻找 (search + result list stack) ──
-    const searchOpened = openSection(body, {
-      no: '02',
-      title: t('resources.sectionSearch'),
-      id: 'fo-rl-search-title',
-      withActions: true,
-    })
-    searchOpened.section.addClass('fo-rl-search-section')
-    searchOpened.section.setAttr('data-fo-dict-search', '1')
-    searchOpened.actions!
-      .createEl('button', {
-        cls: 'fo-page-text-link',
-        text: t('resources.clearSearch'),
-        attr: { type: 'button' },
-      })
-      .addEventListener('click', () => {
-        this.plugin.resourceQuery = ''
-        this.plugin.resourceMcpHits = null
-        this.plugin.resourceMcpHitsQuery = ''
-        this.plugin.resourceCategory = '全部'
-        this.plugin.resourceDictGroup = '全部'
-        this.plugin.resourceDictSearchPage = 1
-        this.refreshResourcesInPlace()
-      })
-
-    const searchSec = searchOpened.body
-    const searchForm = searchSec.createEl('form', {
-      cls: 'fo-rl-search-form',
-      attr: { role: 'search' },
-    })
-    const searchInput = searchForm.createEl('input', {
-      attr: {
-        type: 'search',
-        placeholder: t('resources.searchPh'),
-        'aria-label': t('resources.searchAria'),
-        autocomplete: 'off',
-      },
-    })
-    ;(searchInput).value = q
-    const submitBtn = searchForm.createEl('button', {
-      cls: 'fo-rl-search-submit',
-      text: t('resources.searchBtn'),
-      attr: { type: 'submit' },
-    })
-    void submitBtn
-    searchForm.addEventListener('submit', (ev) => {
-      ev.preventDefault()
-      this.plugin.resourceQuery = (searchInput).value
-      this.plugin.resourceDictSearchPage = 1
-      this.refreshResourcesInPlace()
-    })
-    searchInput.addEventListener('change', () => {
-      this.plugin.resourceQuery = (searchInput).value
-    })
-
-    const filters = searchSec.createDiv({ cls: 'fo-rl-search-filters' })
-    filters.createEl('label', { text: t('resources.catsAria') })
-    const catSelect = filters.createEl('select', {
-      attr: { 'aria-label': t('resources.catsAria') },
-    })
-    const optAll = catSelect.createEl('option', {
-      text: t('resources.catAll'),
-      attr: { value: '全部' },
-    })
-    void optAll
-    for (const m of dictMenus) {
-      catSelect.createEl('option', { text: m.title, attr: { value: m.id } })
-    }
-    catSelect.value = cat
-    catSelect.addEventListener('change', () => {
-      const v = catSelect.value
-      this.plugin.resourceCategory = v
-      this.plugin.resourceDictGroup = v
-      this.plugin.resourceDictSearchPage = 1
-      this.refreshResourcesInPlace()
-    })
-
-    const SEARCH_PAGE_SIZE = 10
-    const totalHits = results.length
-    const totalPages = Math.max(1, Math.ceil(totalHits / SEARCH_PAGE_SIZE) || 1)
-    let page = Math.floor(this.plugin.resourceDictSearchPage) || 1
-    if (page < 1) page = 1
-    if (page > totalPages) page = totalPages
-    this.plugin.resourceDictSearchPage = page
-    const pageStart = (page - 1) * SEARCH_PAGE_SIZE
-    const pageResults = results.slice(pageStart, pageStart + SEARCH_PAGE_SIZE)
-
-    filters.createSpan({
-      cls: 'fo-rl-search-status',
-      text: t('resources.resultCount', { n: String(totalHits) }),
-    })
-
-    if (!q.trim() && cat === '全部') {
-      searchSec.createEl('p', {
-        cls: 'fo-rl-search-hint',
-        text:
-          dictSource === 'mcp' || dictSource === 'cache'
-            ? t('resources.searchHintMcp')
-            : t('resources.searchHint'),
-      })
-    }
-
-    const stack = searchSec.createDiv({
-      cls: 'fo-rl-result-stack',
-      attr: { 'aria-label': t('resources.entriesAria') },
-    })
-    if (!pageResults.length) {
-      stack.createEl('p', { cls: 'fo-rl-empty', text: t('resources.noMatch') })
-    }
-    for (const e of pageResults) {
-      const row = stack.createDiv({
-        cls:
-          'fo-rl-result-row' +
-          (e.id === this.plugin.resourceSelectedId ? ' is-current' : ''),
-        attr: { 'data-fo-result-id': e.id },
-      })
-      const heading = row.createDiv({ cls: 'fo-rl-result-heading' })
-      const titleBtn = heading.createEl('button', {
-        cls: 'fo-page-text-link fo-rl-result-title',
-        text: e.title,
-        attr: { type: 'button' },
-      })
-      heading.createSpan({ text: e.en })
-      const resultBody = row.createDiv({
-        cls: 'fo-rl-result-body',
-        attr: { 'data-fo-dict-md': '1' },
-      })
-      // List preview: render MD (trim long bodies so 10/page stays light)
-      const preview =
-        e.body.length > 900 ? `${e.body.slice(0, 900).trimEnd()}\n\n…` : e.body
-      void this.renderDictMarkdown(resultBody, preview, {
-        stillValid: () => resultBody.isConnected,
-      })
-      const tags = row.createDiv({ cls: 'fo-rl-word-tags' })
-      tags.createSpan({ text: e.category })
-      for (const tag of e.tags) tags.createSpan({ text: tag })
-      if (e.symptom) tags.createSpan({ text: e.symptom })
-      const openEntry = () => {
-        this.plugin.resourceSelectedId = e.id
-        this.plugin.resourceDictCardHidden = false
-        void this.hydrateSelectedDict()
-        this.refreshResourcesInPlace()
-      }
-      titleBtn.addEventListener('click', openEntry)
-      row.addEventListener('click', (ev) => {
-        if ((ev.target as HTMLElement).closest('button')) return
-        openEntry()
-      })
-    }
-
-    if (totalHits > 0) {
-      const pager = searchSec.createDiv({
-        cls: 'fo-rl-search-pager',
-        attr: { role: 'navigation', 'aria-label': t('resources.searchPagerAria') },
-      })
-      const prevBtn = pager.createEl('button', {
-        cls: 'fo-rl-search-pager-btn',
-        text: t('resources.searchPrev'),
-        attr: { type: 'button' },
-      })
-      if (page <= 1) prevBtn.setAttr('disabled', 'true')
-      pager.createSpan({
-        cls: 'fo-rl-search-pager-status',
-        text: t('resources.searchPageOf', {
-          page: String(page),
-          pages: String(totalPages),
-          size: String(SEARCH_PAGE_SIZE),
-        }),
-      })
-      const nextBtn = pager.createEl('button', {
-        cls: 'fo-rl-search-pager-btn',
-        text: t('resources.searchNext'),
-        attr: { type: 'button' },
-      })
-      if (page >= totalPages) nextBtn.setAttr('disabled', 'true')
-      prevBtn.addEventListener('click', () => {
-        if (this.plugin.resourceDictSearchPage <= 1) return
-        this.plugin.resourceDictSearchPage -= 1
-        this.refreshResourcesInPlace()
-        this.contentEl
-          .querySelector('[data-fo-dict-search]')
-          ?.scrollIntoView({ block: 'nearest' })
-      })
-      nextBtn.addEventListener('click', () => {
-        if (this.plugin.resourceDictSearchPage >= totalPages) return
-        this.plugin.resourceDictSearchPage += 1
-        this.refreshResourcesInPlace()
-        this.contentEl
-          .querySelector('[data-fo-dict-search]')
-          ?.scrollIntoView({ block: 'nearest' })
-      })
     }
 
     body.createDiv({ cls: 'fo-pool-footnote' }).createDiv({
@@ -6690,22 +6437,6 @@ export class FreedivingMainView extends ItemView {
     }
   }
 
-  private async refreshMcpDictSearch(query: string) {
-    if (this.plugin.resourceMcpHitsQuery === query && this.plugin.resourceMcpHits) {
-      return
-    }
-    this.plugin.resourceMcpHitsQuery = query
-    try {
-      const hits = await searchDictViaMcp(this.plugin, query)
-      if (this.plugin.resourceQuery.trim() !== query) return
-      this.plugin.resourceMcpHits = hits
-      if (this.plugin.data.room !== 'dict') return
-      this.refreshResourcesInPlace()
-    } catch {
-      /* keep local filter */
-    }
-  }
-
   private async hydrateSelectedDict() {
     const id = this.plugin.resourceSelectedId
     const cur = activeDictEntries(this.plugin).find((e) => e.id === id)
@@ -6722,11 +6453,6 @@ export class FreedivingMainView extends ItemView {
     const idx = list.findIndex((e) => e.id === id)
     if (idx >= 0) list[idx] = next
     else this.plugin.dictCatalog.entries = [...list, next]
-    if (this.plugin.resourceMcpHits) {
-      this.plugin.resourceMcpHits = this.plugin.resourceMcpHits.map((e) =>
-        e.id === id ? next : e,
-      )
-    }
     if (
       this.plugin.resourceSelectedId === id &&
       this.plugin.data.room === 'dict' &&
