@@ -5291,6 +5291,32 @@ export class FreedivingMainView extends ItemView {
     if (selected.slug) {
       rHead.createEl('code', { text: selected.slug })
     }
+    // 资料目录里的条目也能全屏读 —— 与词典抽屉词卡走同一条路
+    rHead
+      .createEl('button', {
+        cls: 'fo-page-text-link fo-rl-fullscreen-link',
+        text: `${t('resources.dictFullscreen')} ↗`,
+        attr: {
+          type: 'button',
+          'data-fo-dict-fullscreen': '1',
+          title: t('resources.dictFullscreenHint'),
+        },
+      })
+      .addEventListener('click', () => {
+        void openDictPageReader(this.plugin, {
+          slug: selected.slug,
+          title: selected.title,
+          entry: {
+            id: selected.id,
+            title: selected.title,
+            en: selected.slug,
+            category: selected.menuId,
+            tags: [],
+            scene: selected.menuId,
+            body: selected.body || selected.summary,
+          },
+        })
+      })
     const wantFull = needsFullWikiBody(selected)
     const article = reader.createDiv({
       cls:

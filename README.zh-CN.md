@@ -77,6 +77,13 @@ npm run verify         # = typecheck，作为门禁单独跑
 > 其中 6 个正是「类型往前走了、数据没跟上」的契约漂移，已一并修掉）。
 > 别把 `prebuild` 摘掉 —— 那 20 个就是摘掉门禁攒出来的。
 
+> **渲染/逻辑测试套件不在这个仓库里**：它们住在同级工作区
+> `../自由潜文献总结/.audit/`（`mcp-harness`、`desk-render`、`dict-room-test`、
+> `dict-reader-test`、`dict-sync-loop-test` 等 19 个套件），跑法是
+> `cd ../自由潜文献总结/.audit && bash run-all-regression.sh`。
+> 放在仓库外是因为这些套件依赖 jsdom 与 Obsidian 替身，而插件仓库要保持
+> 干净、不要给发布产物带测试依赖。
+
 ### 装进 vault
 
 `scripts/install-to-vault.mjs` **不硬编码 vault 路径**：

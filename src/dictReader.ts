@@ -1,7 +1,7 @@
 import { Notice, TFile, type App } from 'obsidian'
 import type FreedivingOsPlugin from './main'
 import { FOLDERS, sanitizeFileName } from './paths'
-import { hydrateDictEntry } from './dictMcp'
+import { hydrateDictEntry, needsFullWikiBody } from './dictMcp'
 import type { DictEntry } from './resourcesRoom'
 import { t } from './i18n'
 
@@ -54,6 +54,43 @@ async function ensureFolder(app: App, path: string): Promise<void> {
 }
 
 /**
+ * 拆出 frontmatter 段。
+ *
+ * 复用阅读器自己的切法（`\n---` 收尾），两边对同一份文件的理解必须一致。
+ */
+function splitFrontmatter(raw: string): { fm: string; body: string } | null {
+  if (!raw.startsWith('---')) return null
+  const end = raw.indexOf('\n---', 3)
+  if (end < 0) return null
+  return {
+    fm: raw.slice(4, end),
+    body: raw.slice(end + 4).replace(/^\s+/, ''),
+  }
+}
+
+/**
+ * 只改 frontmatter 里我们自己的两个键，其余原样保留。
+ *
+ * **划线与阅读进度就存在这些「其余」里** —— 阅读器用
+ * `fileManager.processFrontMatter` 把 `fo_annotations`（YAML 数组）、
+ * `reading_progress`、`last_cfi` 写回这份笔记。整份覆盖会把它们抹掉，
+ * 而用户正是冲着「能划线、能记进度」才选这套阅读器的。
+ */
+function mergeFrontmatter(fm: string, title: string, slug: string): string {
+  let out = fm
+  const setKey = (key: string, value: string) => {
+    const line = `${key}: ${value}`
+    const re = new RegExp(`^${key}:.*$`, 'm')
+    if (re.test(out)) out = out.replace(re, line)
+    else out = `${line}\n${out}`
+  }
+  setKey('title', yamlEscape(title))
+  setKey('fo_slug', yamlEscape(slug))
+  if (!/^fo_annotations:/m.test(out)) out += '\nfo_annotations: []'
+  return out
+}
+
+/**
  * 副本笔记的路径。
  *
  * 同名同页 → 覆盖原来那份（进度与划线留着）；
@@ -87,22 +124,25 @@ export async function writeDictReaderNote(
   opts: { slug: string; title: string; body: string },
 ): Promise<string> {
   await ensureFolder(app, DICT_READER_FOLDER)
-  const md = [
-    '---',
-    `title: ${yamlEscape(opts.title)}`,
-    `fo_slug: ${yamlEscape(opts.slug)}`,
-    'fo_annotations: []',
-    '---',
-    '',
-    plainWikilinks(opts.body).trim(),
-    '',
-  ].join('\n')
+  const body = plainWikilinks(opts.body).trim()
   const path = await uniqueNotePath(app, opts.title, opts.slug)
   const existing = app.vault.getAbstractFileByPath(path)
   if (existing instanceof TFile) {
-    await app.vault.modify(existing, md)
+    let raw = ''
+    try {
+      raw = await app.vault.read(existing)
+    } catch {
+      raw = ''
+    }
+    const parsed = splitFrontmatter(raw)
+    // 旧副本的 frontmatter 留着 —— 划线与进度在里面。
+    const fm = parsed
+      ? mergeFrontmatter(parsed.fm, opts.title, opts.slug)
+      : mergeFrontmatter('', opts.title, opts.slug)
+    await app.vault.modify(existing, `---\n${fm}\n---\n\n${body}\n`)
   } else {
-    await app.vault.create(path, md)
+    const fm = mergeFrontmatter('', opts.title, opts.slug)
+    await app.vault.create(path, `---\n${fm}\n---\n\n${body}\n`)
   }
   return path
 }
@@ -116,8 +156,12 @@ export async function openDictPageReader(
   plugin: FreedivingOsPlugin,
   opts: { slug: string; title: string; entry: DictEntry },
 ): Promise<boolean> {
-  let body = opts.entry.body || ''
-  if (body.trim().length < 80) {
+  const node =
+    plugin.dictCatalog.nodes.find((n) => n.id === opts.entry.id) ?? null
+  let body = node?.body || opts.entry.body || ''
+  // 正文只是摘要、或者关系字段还没读全 → 先联网补全
+  // （顺带把 pages/<slug>.json 缓存写好，下次打开就是完整的）。
+  if (needsFullWikiBody(node)) {
     try {
       const next = await hydrateDictEntry(plugin, opts.entry)
       body = next.body || body

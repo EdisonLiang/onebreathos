@@ -151,6 +151,8 @@ Two build details worth knowing:
 - **Three dead code paths are removed from vendored dependencies at build time** by `scripts/patch-vendor.mjs` — see the comments there for exactly which ones and why each is provably unreachable. The build fails loudly if a dependency update invalidates one of those patches.
 - **The release gate checks the built artifact, not just the source.** `npm run preflight` fails if `dist/main.js` contains `createElement("script")`, `eval` or `new Function`, so a future dependency update cannot quietly reintroduce them.
 
+The rendering and logic test suites live outside this repository, in the sibling workspace `../自由潜文献总结/.audit/` — run them with `cd ../自由潜文献总结/.audit && bash run-all-regression.sh`. They stay out of this repository so the published package carries no test dependencies.
+
 ## Troubleshooting
 
 **"This plugin needs an activation code."** Open Settings → OneBreath OS → Authorization and paste your code. If the code is rejected, the plugin shows the reason (rejected by the server versus could not be verified).
