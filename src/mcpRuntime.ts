@@ -69,6 +69,31 @@ type Pending = {
 
 const PROTOCOL = '2024-11-05'
 
+/**
+ * HTTP 传输没有内置超时。服务端挂住（连接不关、响应不落）时，
+ * requestUrl 会一直等下去 —— 界面表现就是「点了没反应、按钮一直转」。
+ * 词库同步一次要发 5 个请求，任何一个挂住都会把整个同步拖住，
+ * 所以这里给一道硬超时：超时按错误抛出来，让界面能提示、能重试。
+ * 实测最慢的一次（wiki_index，约 380 KB）2.5 秒，30 秒留足余量。
+ */
+const MCP_HTTP_TIMEOUT_MS = 30000
+
+function withHttpTimeout<T>(p: Promise<T>, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(message)), MCP_HTTP_TIMEOUT_MS)
+    p.then(
+      (v) => {
+        window.clearTimeout(timer)
+        resolve(v)
+      },
+      (e) => {
+        window.clearTimeout(timer)
+        reject(e instanceof Error ? e : new Error(String(e)))
+      },
+    )
+  })
+}
+
 function emptyState(serverId: string): McpSessionState {
   return {
     serverId,
@@ -295,13 +320,16 @@ class HttpSession extends McpTransportSession {
   async request(method: string, params?: unknown): Promise<unknown> {
     const id = this.allocId()
     const body: JsonRpcReq = { jsonrpc: '2.0', id, method, params }
-    const res = await requestUrl({
-      url: this.url,
-      method: 'POST',
-      headers: this.baseHeaders(),
-      body: JSON.stringify(body),
-      throw: false,
-    })
+    const res = await withHttpTimeout(
+      requestUrl({
+        url: this.url,
+        method: 'POST',
+        headers: this.baseHeaders(),
+        body: JSON.stringify(body),
+        throw: false,
+      }),
+      `timeout: ${method}`,
+    )
     const sid =
       res.headers?.['mcp-session-id'] ||
       res.headers?.['Mcp-Session-Id'] ||

@@ -12,6 +12,7 @@ initial-history.bundle.lock
 
 # 沙箱探测残留（工作区外无法删除，先忽略以免误提交）
 .probe*
+.audit-bump-version.py
 .p1
 .p3
 .d1/

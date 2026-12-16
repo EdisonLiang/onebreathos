@@ -760,10 +760,15 @@ export async function ensureDictCatalog(
     }
   }
   const run = runEnsureDictCatalog(plugin, { force })
-  plugin.dictEnsurePromise = run.finally(() => {
-    if (plugin.dictEnsurePromise === run) plugin.dictEnsurePromise = null
+  // 存进 dictEnsurePromise 的是 finally 包装后的**新** Promise，回调里必须跟同一个
+  // 引用比 —— 跟 `run` 比永远不相等，这个 in-flight promise 就再也不会被释放，
+  // 之后每次拿到的都是早已 settled 的旧快照（旧的 source='cache'），
+  // 渲染侧会拿它跟当前 catalog 比出假差异，把界面推进无限重绘。
+  const tracked: Promise<DictCatalogState> = run.finally(() => {
+    if (plugin.dictEnsurePromise === tracked) plugin.dictEnsurePromise = null
   })
-  return plugin.dictEnsurePromise
+  plugin.dictEnsurePromise = tracked
+  return tracked
 }
 
 async function runEnsureDictCatalog(

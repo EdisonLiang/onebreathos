@@ -968,6 +968,11 @@ export class FreedivingMainView extends ItemView {
   plugin: FreedivingOsPlugin
   private paper: FoPaperHandle | null = null
   private poolField: FeelingPoolFieldHandle | null = null
+  /** 原地重绘保险丝：连续重绘计数 + 复位定时器（见 refreshResourcesInPlace）。 */
+  private refreshBurst = 0
+  private refreshBurstTimer: number | null = null
+  /** 保险丝实际熔断过几次 —— 回归测试可读。 */
+  refreshFuseTrips = 0
 
   constructor(leaf: WorkspaceLeaf, plugin: FreedivingOsPlugin) {
     super(leaf)
@@ -1008,6 +1013,23 @@ export class FreedivingMainView extends ItemView {
    * Full `render()` empties the pane and would jump to top.
    */
   private refreshResourcesInPlace() {
+    // 保险丝：用户操作触发的重绘之间一定有宏任务间隔（点击是宏任务），
+    // 而状态判定出错造成的死循环是纯微任务链 —— 定时器永远轮不到执行。
+    // 所以「短时间内连续重绘超过 12 次」几乎只可能是死循环，到顶就停：
+    // 宁可不刷新，也不能把 Obsidian 拖到整页不响应。
+    this.refreshBurst += 1
+    if (this.refreshBurst > 12) {
+      this.refreshBurst = 0
+      this.refreshFuseTrips += 1
+      console.warn('[freediving-os] 原地重绘连续触发过多，已熔断以免拖死界面')
+      return
+    }
+    if (this.refreshBurstTimer !== null) window.clearTimeout(this.refreshBurstTimer)
+    this.refreshBurstTimer = window.setTimeout(() => {
+      this.refreshBurst = 0
+      this.refreshBurstTimer = null
+    }, 400)
+
     const main = this.contentEl.querySelector<HTMLElement>('.fo-main')
     const leafScroll = this.contentEl.closest<HTMLElement>('.view-content')
     const mainTop = main?.scrollTop ?? 0
@@ -6650,16 +6672,20 @@ export class FreedivingMainView extends ItemView {
   }
 
   private async ensureResourcesDict() {
-    const before = this.plugin.dictCatalog.source
-    const beforeLen = this.plugin.dictCatalog.nodes.length
-    const cat = await ensureDictCatalog(this.plugin)
+    // 比「当前 catalog 对象本身」，而不是 ensureDictCatalog 返回的快照 ——
+    // 那个快照可能来自早已 settled 的旧 promise，比出来的 source 差异是假的。
+    // 假的差异会触发一次原地重绘，重绘又再判定一次「变了」，
+    // 于是整页在微任务里无限重绘，界面直接卡死（2026-12-16 实机故障）。
+    const before = this.plugin.dictCatalog
+    await ensureDictCatalog(this.plugin)
+    const after = this.plugin.dictCatalog
     if (
       this.plugin.data.room !== 'dict' ||
       !this.contentEl.querySelector('[data-fo-resources="1"]')
     ) {
       return
     }
-    if (cat.source !== before || cat.nodes.length !== beforeLen) {
+    if (after !== before) {
       this.refreshResourcesInPlace()
     }
   }
