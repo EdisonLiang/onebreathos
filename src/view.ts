@@ -54,6 +54,7 @@ import {
   TRAINING_PLAN_FIELDS,
   inferTrainingType,
   isWaterTraining,
+  planSafetyNote,
   resolveSetType,
   trainingTypeLabel,
 } from './trainingTypes'
@@ -1654,12 +1655,14 @@ export class FreedivingMainView extends ItemView {
     const foot = sheet.createDiv({ cls: 'fo-today-progress-foot' })
     const summary = foot.createSpan()
     summary.createEl('strong', { text: total ? `${percent}%` : '—' })
+    // 全角空格（U+3000）用作「95%」后面的视觉间隔。源码里写成转义 ——
+    // 直接写那个字符会被 lint 判成 irregular whitespace。
     summary.appendText(
       total
         ? done >= total
-          ? '　今日组次已走完'
-          : `　还剩 ${total - done} 组`
-        : '　套用课卡后显示完成比例',
+          ? '\u3000今日组次已走完'
+          : `\u3000还剩 ${total - done} 组`
+        : '\u3000套用课卡后显示完成比例',
     )
     const links = foot.createDiv({ cls: 'fo-today-progress-links' })
     this.todayButton(links, '套用课卡', 'fo-today-link', () =>
@@ -1902,6 +1905,23 @@ export class FreedivingMainView extends ItemView {
       inputs[key] = inp
     }
 
+    // 深度课的安全提醒 —— 界面上必须看得见「须有看护 · 不独潜」。
+    // 深度上限不再有输入格（0.5.166 起深度课只设深度），所以上限取课次自己的
+    // max_depth：老课次读得到，新课次没上限时提醒改成「先设上限」的措辞。
+    const noteEl = panel.createDiv({ cls: 'fo-plan-note' })
+    const refreshNote = () => {
+      const note = planSafetyNote(type, {
+        plan_target_depth_m: readPlanNumber(inputs.plan_target_depth_m),
+        max_depth: session.max_depth,
+      })
+      noteEl.setText(note ?? '')
+      noteEl.toggleClass('is-on', !!note)
+    }
+    for (const inp of Object.values(inputs)) {
+      inp.addEventListener('input', refreshNote)
+    }
+    refreshNote()
+
     const save = panel.createEl('button', {
       cls: 'fo-btn fo-btn-primary',
       text: t('training.planSave'),
@@ -1911,7 +1931,6 @@ export class FreedivingMainView extends ItemView {
       void this.saveSessionPlan(session, type, inputs),
     )
   }
-
   /** 保存训练计划 —— 写回 frontmatter 与正文「训练计划」一节 */
   private async saveSessionPlan(
     session: FoSession,
@@ -1925,6 +1944,17 @@ export class FreedivingMainView extends ItemView {
       const meta = PLAN_FIELD_META[key]
       const value = readPlanValue(inputs[key], meta.kind)
       patch[key] = value == null ? null : value
+    }
+    // 深度课：目标深度不许越过课次深度上限。
+    // 上限从课次自己读（表单里没有这一格了）—— 没有上限就不拦，
+    // 但上面的安全提醒会写着「须有看护 · 不独潜 · 先设上限」。
+    if (type === 'deep') {
+      const target = readPlanNumber(inputs.plan_target_depth_m)
+      const ceiling = session.max_depth
+      if (target != null && ceiling != null && target > ceiling) {
+        new Notice(t('training.depthOverCeiling', { target, ceiling }))
+        return
+      }
     }
     const merged = {
       training_type: type,

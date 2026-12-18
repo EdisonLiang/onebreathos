@@ -961,7 +961,7 @@ export class NewSessionModal extends Modal {
     cls = '',
   ): HTMLLabelElement {
     const row = form.createEl('label', { cls })
-    row.createEl('span', { text: label })
+    row.createSpan({ text: label })
     return row
   }
 

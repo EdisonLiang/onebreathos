@@ -624,7 +624,7 @@ async function landPageArticle(
   const note = await readDictNoteArticle(app, page.slug)
   if (!note || note.treeOwned || !note.body.trim()) return null
   const json = app.vault.getAbstractFileByPath(wikiPageCachePath(page.slug))
-  if (json instanceof TFile) await app.vault.delete(json)
+  if (json instanceof TFile) await app.fileManager.trashFile(json)
   return path
 }
 
@@ -651,54 +651,6 @@ async function landCachedWikiPages(plugin: FreedivingOsPlugin): Promise<void> {
       /* leave this JSON; the note stays as it was */
     }
   }
-}
-
-async function applyPageCacheToCatalog(
-  plugin: FreedivingOsPlugin,
-  nodeId: string,
-  page: WikiPageCache,
-): Promise<void> {
-  const idx = plugin.dictCatalog.nodes.findIndex((n) => n.id === nodeId)
-  if (idx < 0) return
-  const prev = plugin.dictCatalog.nodes[idx]
-  plugin.dictCatalog.nodes[idx] = {
-    ...prev,
-    title: page.title || prev.title,
-    body: page.body,
-    bodyFull: true,
-    summary: (page.summary || prev.summary || page.body.slice(0, 200)).slice(
-      0,
-      200,
-    ),
-    linksTo: page.linksTo ?? prev.linksTo,
-    linkedFrom: page.linkedFrom ?? prev.linkedFrom,
-    sources: page.sources ?? prev.sources,
-    updatedAt: page.fetchedAt || prev.updatedAt,
-  }
-  plugin.dictCatalog.entries = plugin.dictCatalog.nodes.map(nodeToEntry)
-}
-
-async function persistNodePageCache(
-  plugin: FreedivingOsPlugin,
-  node: WikiNode,
-): Promise<string | null> {
-  if (!node.slug || !node.body || !node.bodyFull) return null
-  const page: WikiPageCache = {
-    version: 1,
-    id: node.id,
-    slug: node.slug,
-    title: node.title,
-    summary: node.summary || '',
-    body: node.body,
-    bodyFull: true,
-    linksTo: node.linksTo,
-    linkedFrom: node.linkedFrom,
-    sources: node.sources,
-    knowledgeId: node.knowledgeId,
-    kbId: plugin.dictCatalog.kbId,
-    fetchedAt: node.updatedAt || new Date().toISOString(),
-  }
-  return writeWikiPageCache(plugin.app, page)
 }
 
 export async function readWikiTreeCache(
