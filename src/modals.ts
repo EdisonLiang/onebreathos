@@ -2,14 +2,18 @@ import { Modal, Notice, Setting, requestUrl } from 'obsidian'
 import { onAsync } from './async'
 import { localDateKey } from './frontmatter'
 import {
+  LEVEL_SKILL_POINTS,
   cardFromAbility,
   kindLabel,
+  skillFamilyLabel,
   type AbilityPoint,
   type LessonTemplate,
+  type LevelSkillPoint,
   type TemplateCard,
 } from './abilityPoints'
 import { settingsPageLabel, t } from './i18n'
 import {
+  createAbilityNote,
   createProjectNote,
   createSessionNote,
   createTemplateNote,
@@ -54,6 +58,15 @@ export class LessonCardModal extends Modal {
   private draftTitle = ''
   private draftBlurb = ''
   private draftCards: TemplateCard[] = []
+  private newPoint: {
+    kind: 'skill' | 'assess'
+    title: string
+    detail: string
+  } | null = null
+  /** First level and its first family start open; the rest start folded. */
+  private openSkillGroups = new Set<string>()
+  private skillGroupsSeeded = false
+  private pickedSkillIds = new Set<string>()
   private plugin: FreedivingOsPlugin
   private startOnCreate: boolean
 
@@ -86,15 +99,19 @@ export class LessonCardModal extends Modal {
 
   private render() {
     const { contentEl } = this
+    const skillScroll =
+      contentEl.querySelector<HTMLElement>('.fo-lib .fo-lib-list')?.scrollTop ?? 0
     contentEl.empty()
     contentEl.addClass('fo-lesson-card')
-    // 深色：课卡模版自带一套纸色令牌，跟着主题走（styles.css 里同一组 :is()）
-    if (this.plugin.themeController.effectiveTheme() === 'night')
-      contentEl.addClass('fo-theme-night')
-    else contentEl.removeClass('fo-theme-night')
+    this.modalEl.toggleClass('fo-lesson-card-modal--apply', this.pane === 'list')
+    this.modalEl.toggleClass(
+      'fo-lesson-card-modal--create',
+      this.pane === 'create',
+    )
+    contentEl.removeClass('fo-theme-night')
 
     const head = contentEl.createDiv({ cls: 'fo-modal-head' })
-    const titles = head.createDiv()
+    const titles = head.createDiv({ cls: 'fo-modal-titles' })
     titles.createDiv({
       cls: 'fo-eyebrow',
       text:
@@ -107,24 +124,31 @@ export class LessonCardModal extends Modal {
         this.pane === 'create' ? '组合能力点生成模版' : '套用自定义课卡模版',
     })
     head
-      .createEl('button', { cls: 'fo-btn fo-btn-ghost', text: '关闭' })
+      .createEl('button', {
+        cls: 'fo-btn fo-btn-ghost',
+        text: '关闭',
+        attr: { type: 'button' },
+      })
       .addEventListener('click', () => this.close())
 
     if (this.pane === 'list') this.renderList(contentEl)
     else this.renderCreate(contentEl)
+    const skillList = contentEl.querySelector<HTMLElement>('.fo-lib .fo-lib-list')
+    if (skillList) skillList.scrollTop = skillScroll
   }
 
   private renderList(root: HTMLElement) {
-    root.createEl('p', {
+    const body = root.createDiv({ cls: 'fo-apply-body' })
+    body.createEl('p', {
       cls: 'fo-lede',
       text: '课卡模版由技巧点与考核点组成。套用写入当前项目课次（或新建课次）。',
     })
-    const toolbar = root.createDiv({ cls: 'fo-toolbar' })
+    const toolbar = body.createDiv({ cls: 'fo-toolbar' })
     toolbar
       .createEl('button', {
         cls: 'fo-btn fo-btn-primary',
         text: '新建课卡模版',
-        attr: { 'data-create-template': '1' },
+        attr: { type: 'button', 'data-create-template': '1' },
       })
       .addEventListener('click', () => {
         this.draftTitle = ''
@@ -134,22 +158,32 @@ export class LessonCardModal extends Modal {
         this.render()
       })
 
-    const grid = root.createDiv({ cls: 'fo-template-grid' })
+    body.createDiv({ cls: 'fo-apply-kicker', text: '选择课卡' })
+    const list = body.createDiv({
+      cls: 'fo-template-list',
+      attr: { role: 'listbox', 'aria-label': '课卡模版' },
+    })
     for (const t of this.templates) {
       const skillN = t.cards.filter((c) => c.kind === 'skill').length
       const assessN = t.cards.filter((c) => c.kind === 'assess').length
-      const card = grid.createEl('button', {
-        cls:
-          'fo-template-card' + (t.id === this.selectedId ? ' is-selected' : ''),
-        attr: { type: 'button', 'data-custom-template': t.id },
+      const selected = t.id === this.selectedId
+      const card = list.createEl('button', {
+        cls: 'fo-template-card' + (selected ? ' is-selected' : ''),
+        attr: {
+          type: 'button',
+          role: 'option',
+          'aria-selected': String(selected),
+          'data-custom-template': t.id,
+        },
       })
-      card.createSpan({ cls: 'fo-en', text: 'CUSTOM' })
       card.createSpan({ cls: 'fo-label', text: t.title })
       card.createSpan({
         cls: 'fo-depth',
         text: `${skillN} 技巧点 · ${assessN} 考核点`,
       })
-      card.createSpan({ cls: 'fo-blurb', text: t.blurb })
+      if (t.blurb && t.blurb !== `${skillN} 技巧点 · ${assessN} 考核点`) {
+        card.createSpan({ cls: 'fo-blurb', text: t.blurb })
+      }
       card.addEventListener('click', () => {
         this.selectedId = t.id
         this.render()
@@ -158,31 +192,26 @@ export class LessonCardModal extends Modal {
 
     const active = this.active()
     if (active) {
-      const preview = root.createDiv({ cls: 'fo-preview' })
+      const preview = body.createDiv({ cls: 'fo-preview' })
       const ph = preview.createDiv({ cls: 'fo-preview-head' })
       ph.createEl('strong', { text: active.title })
-      ph.createSpan({ text: active.blurb })
-      const ul = preview.createEl('ul', { cls: 'fo-preview-cards' })
-      for (const c of active.cards) {
-        const li = ul.createEl('li')
-        li.createSpan({
-          cls: `fo-pill fo-pill--${c.kind}`,
-          text: kindLabel(c.kind),
-        })
-        li.createSpan({ cls: 'fo-mod', text: c.modality })
-        li.createSpan({ cls: 'fo-ttl', text: c.title })
-        li.createSpan({ cls: 'fo-tgt', text: c.target })
-      }
+      if (active.blurb) ph.createSpan({ text: active.blurb })
+      this.renderPreviewGroup(preview, 'skill', '技巧点', active.cards)
+      this.renderPreviewGroup(preview, 'assess', '考核点', active.cards)
     }
 
     const foot = root.createDiv({ cls: 'fo-modal-foot' })
     foot
-      .createEl('button', { cls: 'fo-btn fo-btn-ghost', text: '取消' })
+      .createEl('button', {
+        cls: 'fo-btn fo-btn-ghost',
+        text: '取消',
+        attr: { type: 'button' },
+      })
       .addEventListener('click', () => this.close())
     const apply = foot.createEl('button', {
       cls: 'fo-btn fo-btn-primary',
-      text: `生成 ${active?.title ?? '课卡'}`,
-      attr: { 'data-apply-custom': '1' },
+      text: '生成',
+      attr: { type: 'button', 'data-apply-custom': '1' },
     })
     apply.toggleAttribute('disabled', !active)
     apply.addEventListener('click', onAsync(async () => {
@@ -214,6 +243,39 @@ export class LessonCardModal extends Modal {
         new Notice('套用失败')
       }
     }))
+  }
+
+  private renderPreviewGroup(
+    preview: HTMLElement,
+    kind: 'skill' | 'assess',
+    label: string,
+    cards: TemplateCard[],
+  ) {
+    const groupCards = cards.filter((c) => c.kind === kind)
+    const group = preview.createDiv({
+      cls: `fo-preview-group fo-preview-group--${kind}`,
+    })
+    const gh = group.createDiv({ cls: 'fo-preview-group-head' })
+    gh.createSpan({ cls: `fo-pill fo-pill--${kind}`, text: label })
+    gh.createSpan({
+      cls: 'fo-preview-count',
+      text: `${groupCards.length} 张`,
+    })
+    if (!groupCards.length) {
+      group.createDiv({ cls: 'fo-empty', text: `这张课卡还没有${label}。` })
+      return
+    }
+    const ul = group.createEl('ul', { cls: 'fo-preview-cards' })
+    for (const c of groupCards) {
+      const li = ul.createEl('li')
+      const main = li.createDiv({ cls: 'fo-preview-main' })
+      main.createSpan({ cls: 'fo-ttl', text: c.title })
+      const levelName = this.levelNameOnCard(c)
+      if (!levelName) {
+        const line = [c.modality, c.target].filter(Boolean).join(' · ')
+        if (line) main.createSpan({ cls: 'fo-mod', text: line })
+      }
+    }
   }
 
   private renderCreate(root: HTMLElement) {
@@ -256,7 +318,7 @@ export class LessonCardModal extends Modal {
       libs,
       'skill',
       '技巧点',
-      '动作打磨',
+      '运动技巧 · 心理技术',
       this.library.filter((p) => p.kind === 'skill'),
     )
     this.renderLib(
@@ -273,7 +335,7 @@ export class LessonCardModal extends Modal {
     if (!this.draftCards.length) {
       draft.createDiv({
         cls: 'fo-empty',
-        text: '点左侧技巧点或考核点加入模版。',
+        text: '点级别或运动技巧整组加入，也可勾选技巧点后加入课卡。',
       })
     } else {
       const ol = draft.createEl('ol', { cls: 'fo-draft-list' })
@@ -378,25 +440,260 @@ export class LessonCardModal extends Modal {
     const section = parent.createEl('section', { cls: 'fo-lib' })
     const h = section.createEl('h3', { cls: 'fo-lib-title' })
     h.createSpan({ cls: `fo-pill fo-pill--${kind}`, text: label })
-    h.createSpan({ text: ` ${sub}` })
+    h.createSpan({ cls: 'fo-lib-sub', text: sub })
+    const createBtn = section.createEl('button', {
+      cls: 'fo-btn fo-btn-ghost fo-lib-new',
+      text: kind === 'skill' ? '新建技巧点' : '新建考核点',
+      attr: { type: 'button', 'data-new-ability': kind },
+    })
+    createBtn.addEventListener('click', () => {
+      this.newPoint =
+        this.newPoint?.kind === kind
+          ? null
+          : { kind, title: '', detail: '' }
+      this.render()
+    })
+    if (this.newPoint?.kind === kind) this.renderNewPoint(section, kind)
+    if (kind === 'skill') {
+      const n = this.pickedSkillIds.size
+      const addPicked = section.createEl('button', {
+        cls: 'fo-btn fo-btn-primary fo-skill-add',
+        text: n ? `加入课卡 · ${n}` : '加入课卡',
+        attr: { type: 'button', 'data-add-skills': '1' },
+      })
+      addPicked.toggleAttribute('disabled', n === 0)
+      addPicked.addEventListener('click', () => this.addPickedSkills())
+    }
     const ul = section.createEl('ul', { cls: 'fo-lib-list' })
-    for (const ap of points) {
+    if (kind === 'skill') this.renderLevelSkills(ul)
+    const levelIds = new Set(LEVEL_SKILL_POINTS.map((p) => p.id))
+    for (const ap of points.filter((p) => !levelIds.has(p.id))) {
+      this.renderAbilityButton(ul.createEl('li'), ap, kind === 'skill')
+    }
+  }
+
+  private renderLevelSkills(ul: HTMLElement) {
+    this.seedSkillGroups()
+    let school = ''
+    let level = ''
+    let family = ''
+    let levelOpen = false
+    let familyOpen = false
+    for (const ap of LEVEL_SKILL_POINTS) {
+      if (ap.school !== school) {
+        school = ap.school
+        level = ''
+        family = ''
+        const schoolLi = ul.createEl('li', { cls: 'fo-level-school' })
+        schoolLi.setText(school === 'AIDA' ? 'AIDA' : 'Molchanovs')
+      }
+      if (ap.level !== level) {
+        level = ap.level
+        family = ''
+        const key = `level:${ap.school}:${ap.level}`
+        levelOpen = this.openSkillGroups.has(key)
+        this.renderSkillGroupToggle(ul, 'fo-level-name', ap.level, key, levelOpen)
+      }
+      if (!levelOpen) continue
+      if (ap.family !== family) {
+        family = ap.family
+        const key = `family:${ap.school}:${ap.level}:${ap.family}`
+        familyOpen = this.openSkillGroups.has(key)
+        this.renderSkillGroupToggle(
+          ul,
+          'fo-level-family',
+          skillFamilyLabel(ap.family),
+          key,
+          familyOpen,
+        )
+      }
+      if (!familyOpen) continue
       const li = ul.createEl('li')
-      const btn = li.createEl('button', {
-        cls: `fo-lib-card fo-lib-card--${kind}`,
-        attr: { type: 'button', 'data-ability-id': ap.id },
+      this.renderAbilityButton(li, ap, true)
+    }
+  }
+
+  private seedSkillGroups() {
+    if (this.skillGroupsSeeded) return
+    this.skillGroupsSeeded = true
+    const first = LEVEL_SKILL_POINTS[0]
+    if (!first) return
+    this.openSkillGroups.add(`level:${first.school}:${first.level}`)
+    this.openSkillGroups.add(
+      `family:${first.school}:${first.level}:${first.family}`,
+    )
+  }
+
+  private renderSkillGroupToggle(
+    ul: HTMLElement,
+    cls: string,
+    text: string,
+    key: string,
+    open: boolean,
+  ) {
+    const li = ul.createEl('li', { cls: `fo-level-row ${cls}` })
+    const caret = li.createEl('button', {
+      cls: 'fo-level-caret-btn',
+      attr: {
+        type: 'button',
+        'aria-expanded': open ? 'true' : 'false',
+        'aria-label': open ? '收起' : '展开',
+        'data-skill-group': key,
+      },
+    })
+    caret.setText(open ? '▾' : '▸')
+    caret.addEventListener('click', () => {
+      if (this.openSkillGroups.has(key)) this.openSkillGroups.delete(key)
+      else {
+        this.openSkillGroups.add(key)
+        if (key.startsWith('level:')) this.openFirstFamily(key)
+      }
+      this.render()
+    })
+    const add = li.createEl('button', {
+      cls: 'fo-level-add',
+      attr: { type: 'button', 'data-add-group': key },
+    })
+    add.createSpan({ text })
+    add.createSpan({ cls: 'fo-level-add-hint', text: '加入' })
+    add.addEventListener('click', () => {
+      this.addAbilities(this.pointsInGroup(key))
+    })
+  }
+
+  private pointsInGroup(key: string): LevelSkillPoint[] {
+    const [, school, level, family] = key.split(':')
+    return LEVEL_SKILL_POINTS.filter(
+      (ap) =>
+        ap.school === school &&
+        ap.level === level &&
+        (key.startsWith('level:') || ap.family === family),
+    )
+  }
+
+  private addAbilities(points: AbilityPoint[]) {
+    const have = new Set(this.draftCards.map((c) => c.abilityPointId || c.id))
+    const next = points.filter((p) => !have.has(p.id))
+    if (!next.length) {
+      new Notice('这些技巧点已经在课卡里')
+      return
+    }
+    this.draftCards = [...this.draftCards, ...next.map(cardFromAbility)]
+    for (const p of next) this.pickedSkillIds.delete(p.id)
+    this.render()
+  }
+
+  private addPickedSkills() {
+    const points = [...this.pickedSkillIds]
+      .map(
+        (id) =>
+          LEVEL_SKILL_POINTS.find((p) => p.id === id) ??
+          this.library.find((p) => p.id === id),
+      )
+      .filter((p): p is AbilityPoint => !!p)
+    this.addAbilities(points)
+  }
+
+  private levelNameOnCard(ap: { id?: string; abilityPointId?: string }): boolean {
+    const id = ap.abilityPointId || ap.id || ''
+    return LEVEL_SKILL_POINTS.some((p) => p.id === id)
+  }
+
+  private openFirstFamily(levelKey: string) {
+    const [, school, level] = levelKey.split(':')
+    const prefix = `family:${school}:${level}:`
+    for (const key of this.openSkillGroups) {
+      if (key.startsWith(prefix)) return
+    }
+    const first = LEVEL_SKILL_POINTS.find(
+      (ap) => ap.school === school && ap.level === level,
+    )
+    if (first) this.openSkillGroups.add(`${prefix}${first.family}`)
+  }
+
+  private renderAbilityButton(li: HTMLElement, ap: AbilityPoint, pick = false) {
+    const picked = pick && this.pickedSkillIds.has(ap.id)
+    const btn = li.createEl('button', {
+      cls: `fo-lib-card fo-lib-card--${ap.kind}${picked ? ' is-picked' : ''}`,
+      attr: {
+        type: 'button',
+        'data-ability-id': ap.id,
+        'aria-pressed': picked ? 'true' : 'false',
+      },
+    })
+    btn.createSpan({ cls: 'fo-lib-card-title', text: ap.title })
+    if (ap.detail) btn.createSpan({ cls: 'fo-lib-card-detail', text: ap.detail })
+    const meta = this.levelNameOnCard(ap)
+      ? ''
+      : [ap.modality, ap.duration].filter(Boolean).join(' · ')
+    if (meta) btn.createSpan({ cls: 'fo-lib-card-meta', text: meta })
+    btn.addEventListener('click', () => {
+      if (pick) {
+        if (this.pickedSkillIds.has(ap.id)) this.pickedSkillIds.delete(ap.id)
+        else this.pickedSkillIds.add(ap.id)
+        this.render()
+        return
+      }
+      this.draftCards = [...this.draftCards, cardFromAbility(ap)]
+      this.render()
+    })
+  }
+
+  private renderNewPoint(section: HTMLElement, kind: 'skill' | 'assess') {
+    const form = section.createEl('form', { cls: 'fo-lib-new-form' })
+    const title = form.createEl('input', {
+      cls: 'fo-field-input',
+      attr: {
+        type: 'text',
+        placeholder: kind === 'skill' ? '技巧点名称' : '考核点名称',
+        'data-new-ability-title': kind,
+      },
+    })
+    title.value = this.newPoint?.title ?? ''
+    title.addEventListener('input', () => {
+      if (this.newPoint) this.newPoint.title = title.value
+    })
+    const detail = form.createEl('textarea', {
+      cls: 'fo-field-input',
+      attr: { rows: '2', placeholder: '说明' },
+    })
+    detail.value = this.newPoint?.detail ?? ''
+    detail.addEventListener('input', () => {
+      if (this.newPoint) this.newPoint.detail = detail.value
+    })
+    const row = form.createDiv({ cls: 'fo-lib-new-actions' })
+    row
+      .createEl('button', {
+        cls: 'fo-btn fo-btn-ghost',
+        text: '取消',
+        attr: { type: 'button' },
       })
-      btn.createSpan({ cls: 'fo-lib-card-title', text: ap.title })
-      btn.createSpan({ cls: 'fo-lib-card-detail', text: ap.detail })
-      btn.createSpan({
-        cls: 'fo-lib-card-meta',
-        text: `${ap.modality} · ${ap.duration}`,
-      })
-      btn.addEventListener('click', () => {
-        this.draftCards = [...this.draftCards, cardFromAbility(ap)]
+      .addEventListener('click', () => {
+        this.newPoint = null
         this.render()
       })
-    }
+    row.createEl('button', {
+      cls: 'fo-btn fo-btn-primary',
+      text: '创建',
+      attr: { type: 'submit' },
+    })
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      const draft = this.newPoint
+      if (!draft || !draft.title.trim()) {
+        new Notice(kind === 'skill' ? '先写技巧点名称' : '先写考核点名称')
+        return
+      }
+      void createAbilityNote(this.app, draft).then((created) => {
+        if (!created) return
+        this.library = loadAbilityLibrary(this.app)
+        this.plugin.abilityLibrary = this.library
+        this.newPoint = null
+        new Notice(`已新建：${created.title}`)
+        this.render()
+      })
+    })
+    window.setTimeout(() => title.focus(), 30)
   }
 }
 
@@ -562,78 +859,136 @@ export class ProjectModal extends Modal {
 export class NewSessionModal extends Modal {
   private plugin: FreedivingOsPlugin
   private title = ''
+  private note = ''
   private trainingType: TrainingType = 'land'
+  private date = ''
+  private projectId = ''
 
   constructor(plugin: FreedivingOsPlugin) {
     super(plugin.app)
     this.plugin = plugin
-    const date = localDateKey()
-    this.title = t('project.newSession', { date })
+    this.date = localDateKey()
+    this.title = t('project.newSession', { date: this.date })
+    this.projectId = plugin.getActiveProject()?.id ?? ''
   }
 
   onOpen() {
+    this.modalEl.addClass('fo-new-card-modal')
+    this.titleEl.setText('新建课卡')
     const { contentEl } = this
     contentEl.empty()
-    contentEl.addClass('fo-simple-modal')
-    contentEl.createEl('h2', { text: t('training.newSession') })
-    contentEl.createEl('p', {
-      cls: 'fo-lede',
-      text: t('training.typeHint'),
+    contentEl.addClass('fo-new-card')
+
+    const form = contentEl.createEl('form', { cls: 'fo-new-card-form' })
+    const name = this.field(form, '课次名', 'is-wide fo-new-card-name')
+    const titleInput = name.createEl('input', {
+      attr: { type: 'text', name: 'title', value: this.title },
+    })
+    titleInput.addEventListener('input', () => {
+      this.title = titleInput.value
     })
 
-    new Setting(contentEl).setName(t('modals.sessionName')).addText((inp) => {
-      inp.setPlaceholder(this.title)
-      inp.setValue(this.title)
-      inp.onChange((v) => {
-        this.title = v
-      })
+    const about = this.field(form, '说明', 'is-wide')
+    const noteInput = about.createEl('textarea', {
+      attr: { name: 'note', rows: '3' },
+    })
+    noteInput.addEventListener('input', () => {
+      this.note = noteInput.value
     })
 
-    new Setting(contentEl)
-      .setName(t('training.type'))
-      .setDesc(t('training.typeHint'))
-      .addDropdown((d) => {
-        d.addOption('land', trainingTypeLabel('land'))
-        d.addOption('pool', trainingTypeLabel('pool'))
-        d.addOption('deep', trainingTypeLabel('deep'))
-        d.setValue(this.trainingType)
-        d.onChange((v) => {
-          this.trainingType = v as TrainingType
-        })
+    const typeField = this.field(form, '类型')
+    const typeSelect = typeField.createEl('select', { attr: { name: 'type' } })
+    for (const type of ['land', 'pool', 'deep'] as const) {
+      typeSelect.createEl('option', {
+        text: trainingTypeLabel(type),
+        attr: { value: type },
       })
+    }
+    typeSelect.value = this.trainingType
+    typeSelect.addEventListener('change', () => {
+      this.trainingType = typeSelect.value as TrainingType
+    })
 
-    new Setting(contentEl)
-      .addButton((b) =>
-        b.setButtonText(t('modals.cancel')).onClick(() => this.close()),
-      )
-      .addButton((b) =>
-        b
-          .setButtonText(t('modals.create'))
-          .setCta()
-          .onClick(async () => {
-            const project = this.plugin.getActiveProject()
-            if (!project) {
-              new Notice(t('project.pickFirst'))
-              return
-            }
-            const file = await createSessionNote(this.app, project, {
-              title: this.title,
-              training_type: this.trainingType,
-              plan: defaultPlan(this.trainingType),
-            })
-            if (!file) return
-            await this.plugin.refreshFromVault()
-            const sess = this.plugin.sessions.find((s) => s.path === file.path)
-            if (sess) {
-              this.plugin.data.activeSessionId = sess.id
-              await this.plugin.saveSettings()
-            }
-            new Notice(t('project.created', { name: file.basename }))
-            this.plugin.rerenderOs()
-            this.close()
-            void this.plugin.openRoom('desk')
-          }),
-      )
+    const dateField = this.field(form, '日期')
+    const dateInput = dateField.createEl('input', {
+      attr: { type: 'date', name: 'date', value: this.date },
+    })
+    dateInput.addEventListener('input', () => {
+      this.date = dateInput.value
+    })
+
+    const projectField = this.field(form, '当前项目', 'is-wide')
+    const projectSelect = projectField.createEl('select', {
+      attr: { name: 'project' },
+    })
+    const projects = this.plugin.projects.filter((p) => p.status !== 'archived')
+    if (!projects.length) {
+      projectSelect.createEl('option', {
+        text: '先新建项目',
+        attr: { value: '' },
+      })
+    }
+    for (const project of projects) {
+      projectSelect.createEl('option', {
+        text: project.title,
+        attr: { value: project.id },
+      })
+    }
+    if (this.projectId) projectSelect.value = this.projectId
+    projectSelect.addEventListener('change', () => {
+      this.projectId = projectSelect.value
+    })
+
+    const actions = form.createDiv({ cls: 'fo-new-card-actions is-wide' })
+    const submit = actions.createEl('button', {
+      cls: 'fo-new-card-create',
+      text: '创建',
+      attr: { type: 'submit' },
+    })
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      submit.disabled = true
+      void this.create().finally(() => {
+        submit.disabled = false
+      })
+    })
+    window.setTimeout(() => titleInput.focus(), 30)
+  }
+
+  private field(
+    form: HTMLElement,
+    label: string,
+    cls = '',
+  ): HTMLLabelElement {
+    const row = form.createEl('label', { cls })
+    row.createEl('span', { text: label })
+    return row
+  }
+
+  private async create() {
+    const project =
+      this.plugin.projects.find((p) => p.id === this.projectId) ?? null
+    if (!project) {
+      new Notice(t('project.pickFirst'))
+      return
+    }
+    const file = await createSessionNote(this.app, project, {
+      title: this.title,
+      date: this.date,
+      scene_goal: this.note.trim() || undefined,
+      training_type: this.trainingType,
+      plan: defaultPlan(this.trainingType),
+    })
+    if (!file) return
+    this.plugin.data.activeProjectId = project.id
+    await this.plugin.refreshFromVault()
+    const sess = this.plugin.sessions.find((s) => s.path === file.path)
+    if (sess) this.plugin.data.activeSessionId = sess.id
+    await this.plugin.saveSettings()
+    new Notice(t('project.created', { name: file.basename }))
+    this.plugin.rerenderOs()
+    this.close()
+    void this.plugin.openRoom('desk')
   }
 }
 
@@ -1187,12 +1542,31 @@ export class SettingsModal extends Modal {
           b.setButtonText('检查更新').onClick(() => {
             void this.plugin.updater
               .check({ showNotice: true })
-              .then(() => {
+              .then(async (release) => {
+                if (release) {
+                  const ok = await this.plugin.updater.install(release)
+                  if (!ok) this.onOpen()
+                  return
+                }
                 this.plugin.updater.syncNotice({ force: true })
                 this.onOpen()
               })
           })
         })
+      if (ver) {
+        new Setting(panel)
+          .setName('下载并安装')
+          .setDesc('发现新版本后，在本页下载并写入插件目录，然后重载插件。')
+          .addButton((b) => {
+            b.buttonEl.classList.add('fo-update-install')
+            b.setButtonText('下载并安装').setCta()
+            b.onClick(() => {
+              void this.plugin.updater.install().then((ok) => {
+                if (!ok) this.onOpen()
+              })
+            })
+          })
+      }
       new Setting(panel)
         .setName('新版本提醒')
         .addToggle((t) => {

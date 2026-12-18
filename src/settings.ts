@@ -539,11 +539,15 @@ export class FreedivingSettingTab extends PluginSettingTab {
     })
     const paintBanner = () => {
       banner.empty()
-      // ONLY source: updater.availableRelease (same as Notice)
       const avail = this.plugin.updater.availableRelease
       const ver = this.plugin.updater.availableVersion
       const st = this.plugin.updater.state
-      if (avail?.version && ver) {
+      const busy =
+        st.kind === 'checking' ||
+        st.kind === 'downloading' ||
+        st.kind === 'installing' ||
+        st.kind === 'error'
+      if (!busy && avail?.version && ver) {
         banner.addClass('is-available')
         banner.dataset.foAvailVersion = ver
         banner.createSpan({
@@ -566,10 +570,23 @@ export class FreedivingSettingTab extends PluginSettingTab {
         })
       }
     }
+    let installButton: {
+      setDisabled: (disabled: boolean) => void
+      setButtonText: (text: string) => void
+    } | null = null
+    const syncInstall = () => {
+      const st = this.plugin.updater.state
+      const busy = st.kind === 'downloading' || st.kind === 'installing'
+      installButton?.setDisabled(busy || !this.plugin.updater.availableVersion)
+      installButton?.setButtonText(
+        st.kind === 'downloading'
+          ? '正在下载…'
+          : st.kind === 'installing'
+            ? '正在安装…'
+            : t('updates.install'),
+      )
+    }
     paintBanner()
-    // Live banner while this page is open (same availableRelease as Notice)
-    this.unsubUpdates?.()
-    this.unsubUpdates = this.plugin.updater.subscribe(() => paintBanner())
 
     new Setting(el)
       .setName(t('updates.current'))
@@ -582,12 +599,52 @@ export class FreedivingSettingTab extends PluginSettingTab {
       .setDesc(t('updates.checkDesc'))
       .addButton((b) => {
         b.setButtonText(t('updates.check')).onClick(() => {
-          void this.plugin.updater.check({ showNotice: true }).then(() => {
+          void this.plugin.updater.check({ showNotice: true }).then(async (release) => {
+            if (release) {
+              await this.plugin.updater.install(release)
+              return
+            }
             this.plugin.updater.syncNotice({ force: true })
             this.renderAll()
           })
         })
       })
+
+    const installHost = el.createDiv({ cls: 'fo-update-install-host' })
+    const paintInstall = () => {
+      const st = this.plugin.updater.state
+      const show =
+        !!this.plugin.updater.availableVersion ||
+        st.kind === 'downloading' ||
+        st.kind === 'installing'
+      if (!show) {
+        installHost.empty()
+        installButton = null
+        return
+      }
+      if (installHost.childElementCount) {
+        syncInstall()
+        return
+      }
+      new Setting(installHost)
+        .setName(t('updates.install'))
+        .setDesc(t('updates.installDesc'))
+        .addButton((b) => {
+          installButton = b
+          b.buttonEl.classList.add('fo-update-install')
+          b.setButtonText(t('updates.install'))
+          b.setCta()
+          syncInstall()
+          b.onClick(() => {
+            void this.plugin.updater.install()
+          })
+        })
+    }
+    this.unsubUpdates?.()
+    this.unsubUpdates = this.plugin.updater.subscribe(() => {
+      paintBanner()
+      paintInstall()
+    })
 
     new Setting(el)
       .setName(t('updates.notify'))

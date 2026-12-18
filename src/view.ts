@@ -47,19 +47,13 @@ import {
   seedBookshelf,
   sessionLogSection,
   sessionPlanSection,
-  setsBodySection,
-  setsYamlBlock,
   updateSessionMeta,
 } from './notes'
 import {
-  PLAN_FIELD_KEYS,
   PLAN_FIELD_META,
   TRAINING_PLAN_FIELDS,
-  assignSetTypes,
-  defaultPlan,
   inferTrainingType,
   isWaterTraining,
-  planSafetyNote,
   resolveSetType,
   trainingTypeLabel,
 } from './trainingTypes'
@@ -67,9 +61,8 @@ import { ensureShelfCover } from './bookshelfCover'
 import { createFoDeskPaper, type FoPaperHandle } from './paper'
 import { FOLDERS, newId } from './paths'
 import {
-  columnsFor,
-  composeBoardCards,
-  visibleCards,
+  sessionBoard,
+  weekdayLabel,
   type LoadLevel,
 } from './boardRoom'
 import {
@@ -82,16 +75,16 @@ import {
   findWikiNodeBySlug,
   hasConceptSubcatTaxonomy,
   hydrateDictEntry,
-  menuEntryCount,
   needsFullWikiBody,
   nodeGroupId,
+  readDictNoteArticle,
+  syncDictKeywordNotes,
   nodesForDictFacet,
   wikiLeafIconKind,
   wikiNodeIdForSlug,
   type WikiNode,
   type WikiRef,
 } from './dictMcp'
-import { openDictPageReader } from './dictReader'
 import {
   DICT_CATEGORIES,
   DICT_ENTRIES,
@@ -181,7 +174,6 @@ import {
 import {
   ROOM_DEFS,
   roomInNav,
-  TRAINING_TYPES,
   type FoFeeling,
   type FoProject,
   type FoSession,
@@ -189,7 +181,8 @@ import {
   type SidebarTab,
   type TrainingType,
 } from './types'
-import { licenseAllowsRoom } from './license'
+import { licenseAllowsRoom, licenseGate } from './license'
+import { yamlDate } from './frontmatter'
 import { isUnauthorizedError } from './authErrors'
 
 Chart.register(
@@ -532,35 +525,6 @@ export class FreedivingSidebarView extends ItemView {
       (r) => r.section === 'daily' && roomInNav(r, 'current') && r.id !== 'home',
     )) {
       this.roomButton(currentNav, room.id, roomLabel(room.id), room.hint)
-    }
-
-    /* Tool grid — icon + label */
-    const tools = body.createDiv({ cls: 'fo-tool-grid' })
-    const toolMap: {
-      key: 'desk' | 'cards' | 'feel' | 'ability' | 'cabin' | 'board' | 'review'
-      room: Room
-      icon: string
-      openCards?: boolean
-    }[] = [
-      { key: 'desk', room: 'desk', icon: 'clipboard-list' },
-      { key: 'cards', room: 'desk', icon: 'layers', openCards: true },
-      { key: 'cabin', room: 'cabin', icon: 'focus' },
-      { key: 'review', room: 'review', icon: 'notebook' },
-      { key: 'feel', room: 'pool', icon: 'droplets' },
-      { key: 'ability', room: 'ability', icon: 'user' },
-    ]
-    for (const tool of toolMap) {
-      const btn = tools.createEl('button', {
-        cls: 'fo-tool',
-        attr: { type: 'button' },
-      })
-      const ic = btn.createSpan({ cls: 'fo-tool-icon' })
-      setIcon(ic, tool.icon)
-      btn.createSpan({ text: t(`tools.${tool.key}`) })
-      btn.addEventListener('click', () => {
-        if (tool.openCards) new LessonCardModal(this.plugin).open()
-        else void this.plugin.openRoom(tool.room)
-      })
     }
 
     /* Quick actions — +New session / New template */
@@ -971,6 +935,9 @@ export class FreedivingMainView extends ItemView {
   private refreshBurstTimer: number | null = null
   /** 保险丝实际熔断过几次 —— 回归测试可读。 */
   refreshFuseTrips = 0
+  /** 盖在当前页上的词典全屏阅读，不切换房间、标签或笔记。 */
+  private dictReaderEl: HTMLElement | null = null
+  private dictReaderKey: ((ev: KeyboardEvent) => void) | null = null
 
   constructor(leaf: WorkspaceLeaf, plugin: FreedivingOsPlugin) {
     super(leaf)
@@ -994,6 +961,7 @@ export class FreedivingMainView extends ItemView {
   }
 
   async onClose() {
+    this.closeDictFullscreen()
     this.poolField?.destroy()
     this.poolField = null
     this.paper?.destroy()
@@ -1248,7 +1216,7 @@ export class FreedivingMainView extends ItemView {
     const session = this.plugin.getActiveSession()
     const sessions = this.plugin.visibleSessions()
     const cap = this.plugin.capability
-    const { body, toolbar } = openPage(main, {
+    const { body } = openPage(main, {
       room: 'home',
       eyebrow: roomLabel('home'),
       title: '训练空间地图',
@@ -1263,33 +1231,7 @@ export class FreedivingMainView extends ItemView {
           label: '类型',
         },
       ],
-      withToolbar: true,
     })
-
-    /* Shortcut strip — 总览: no desk / cabin / review */
-    if (toolbar) {
-      const strip = ROOM_DEFS.filter(
-        (r) =>
-          roomInNav(r, 'overview') &&
-          r.id !== 'home' &&
-          (r.section === 'daily' || r.section === 'tools') &&
-          licenseAllowsRoom(r.id),
-      ).map((r) => ({
-        label: roomLabel(r.id),
-        room: r.id,
-        icon: ROOM_ICONS[r.id],
-      }))
-      for (const item of strip) {
-        const btn = toolbar.createEl('button', {
-          cls: 'fo-page-tool',
-          attr: { type: 'button', 'data-fo-home-tool': item.room },
-        })
-        const ic = btn.createSpan({ cls: 'fo-page-tool-icon' })
-        setIcon(ic, item.icon)
-        btn.createSpan({ text: item.label })
-        btn.addEventListener('click', () => void this.plugin.openRoom(item.room))
-      }
-    }
 
     /* 训练周期 — aggregate ALL projects */
     const cyclesSec = openSection(body, {
@@ -1490,190 +1432,402 @@ export class FreedivingMainView extends ItemView {
   private renderDesk(main: HTMLElement) {
     const session = this.plugin.getActiveSession()
     const project = this.plugin.getActiveProject()
-    const setCount = session?.sets?.length ?? 0
-    const { body, actions, toolbar } = openPage(main, {
+    const today = localDateKey()
+    const dayStart = new Date(`${today}T00:00:00`).getTime()
+    const feelings = this.plugin.visibleFeelings().filter(
+      (f) =>
+        f.createdAt >= dayStart ||
+        (!!session && f.session_id === session.id),
+    )
+    const setCount = session?.sets.length ?? 0
+    const currentLabel = !session
+      ? '—'
+      : session.status === 'done'
+        ? '完成'
+        : String(session.current_set_index + 1)
+
+    const { body } = openPage(main, {
       room: 'desk',
-      eyebrow: roomLabel('desk'),
-      title: session?.title ?? '空白课次',
+      eyebrow: today,
+      title: roomLabel('desk'),
       lede: project
         ? `${project.title} · ${project.project_type}`
-        : '在左侧「当前项目」树中新建或选择课次。',
+        : '先在当前项目里新建或选择课次。',
       stats: [
         { value: String(setCount), label: '组次' },
-        {
-          value: session ? String(session.current_set_index + 1) : '—',
-          label: '当前',
-        },
-        {
-          value: session?.protocol?.slice(0, 8) || '—',
-          label: '协议',
-        },
-        {
-          value: session ? trainingTypeLabel(inferTrainingType(session)) : '—',
-          label: t('training.type'),
-        },
+        { value: currentLabel, label: '当前组' },
+        { value: String(feelings.length), label: '感觉' },
       ],
-      withActions: true,
-      withToolbar: true,
     })
 
-    if (actions) {
-      actions
-        .createEl('button', { cls: 'fo-btn fo-btn-ghost', text: '课卡模版' })
-        .addEventListener('click', () =>
-          new LessonCardModal(this.plugin).open(),
-        )
-      actions
-        .createEl('button', { cls: 'fo-btn fo-btn-primary', text: '打开笔记' })
-        .addEventListener('click', onAsync(async () => {
-          if (!session) return
-          const file = this.app.vault.getAbstractFileByPath(session.path)
-          if (file && 'extension' in file) {
-            await this.app.workspace.getLeaf(false).openFile(file as never)
-          }
-        }))
-    }
-
-    if (toolbar) {
-      const tools: { label: string; icon: string; go: () => void }[] = [
-        {
-          label: '课卡模版',
-          icon: 'layers',
-          go: () => new LessonCardModal(this.plugin).open(),
-        },
-        {
-          label: roomLabel('cabin'),
-          icon: 'focus',
-          go: () => void this.plugin.openRoom('cabin'),
-        },
-        {
-          label: roomLabel('pool'),
-          icon: 'droplets',
-          go: () => void this.plugin.openRoom('pool'),
-        },
-        {
-          label: roomLabel('board'),
-          icon: 'columns-3',
-          go: () => void this.plugin.openRoom('board'),
-        },
-        {
-          label: roomLabel('ability'),
-          icon: 'user',
-          go: () => void this.plugin.openRoom('ability'),
-        },
-      ]
-      for (const tool of tools) {
-        const btn = toolbar.createEl('button', {
-          cls: 'fo-page-tool',
-          attr: { type: 'button' },
-        })
-        const ic = btn.createSpan({ cls: 'fo-page-tool-icon' })
-        setIcon(ic, tool.icon)
-        btn.createSpan({ text: tool.label })
-        btn.addEventListener('click', tool.go)
-      }
-    }
-
-    if (!session) {
-      body.createDiv({
-        cls: 'fo-empty',
-        text: '在左侧「当前项目」树中新建或选择课次。',
+    const board = body.createDiv({ cls: 'fo-today' })
+    this.mountTodayQuick(board, session)
+    this.mountTodaySession(board, session)
+    this.mountTodayInfo(board, session)
+    this.mountTodayProgress(board, session)
+    this.mountTodaySets(board, session, feelings.length)
+    this.mountTodayTimeline(board, session)
+    this.mountTodayEcho(board, session)
+    if (session) {
+      const log = board.createEl('section', {
+        cls: 'fo-today-sheet fo-today-span fo-today-keep',
       })
+      this.mountDualDayLog(log, session)
+      this.mountLinkedDiveLogs(log, session)
+    }
+  }
+
+  private startSession() {
+    const project = this.plugin.getActiveProject()
+    if (!project) {
+      new Notice(t('project.pickFirst'))
       return
     }
+    new NewSessionModal(this.plugin).open()
+  }
 
-    if (
-      session.protocol.startsWith('custom') ||
-      session.sets.some(
-        (s) => s.card_kind === 'skill' || s.card_kind === 'assess',
-      )
-    ) {
-      body.createDiv({
-        cls: 'fo-badge',
-        text: '自定义课卡 · 技巧点 / 考核点',
-      })
-    }
+  private todaySheet(
+    board: HTMLElement,
+    cls: string,
+    title: string,
+    note?: string,
+  ): HTMLElement {
+    const sheet = board.createEl('section', { cls: `fo-today-sheet ${cls}` })
+    const head = sheet.createDiv({ cls: 'fo-today-head' })
+    head.createEl('h2', { text: title })
+    if (note) head.createSpan({ text: note })
+    return sheet
+  }
 
-    if (session.scene_goal) {
-      body.createDiv({ cls: 'fo-scene', text: `场景：${session.scene_goal}` })
-    }
-
-    this.mountSessionPlan(body, session)
-    this.mountDualDayPlan(body, session)
-    this.mountDualDayLog(body, session)
-    this.mountLinkedDiveLogs(body, session)
-
-    const parts = partitionByTrack(session.sets, (s) =>
-      inferTrack({
-        track: s.track,
-        card_kind: s.card_kind,
-        ability_point_id: s.ability_point_id,
-        modality: s.modality,
-        title: s.title,
-      }),
-    )
-    const dual = body.createDiv({
-      cls: 'fo-dual-set-cols',
-      attr: { 'data-fo-dual-log': '1' },
+  private todayButton(
+    parent: HTMLElement,
+    label: string,
+    cls: string,
+    run: () => void,
+  ): HTMLButtonElement {
+    const btn = parent.createEl('button', {
+      cls,
+      text: label,
+      attr: { type: 'button' },
     })
-    for (const side of [
-      { key: 'motor' as const, items: parts.motor, title: t('dual.motorShort') },
-      { key: 'ans' as const, items: parts.ans, title: t('dual.ansShort') },
-    ]) {
-      const col = dual.createDiv({
-        cls: `fo-dual-set-col fo-track--${side.key}`,
+    btn.addEventListener('click', run)
+    return btn
+  }
+
+  private async openSessionNote(session: FoSession | null) {
+    if (!session) return
+    const file = this.app.vault.getAbstractFileByPath(session.path)
+    if (file && 'extension' in file) {
+      await this.app.workspace.getLeaf(false).openFile(file as never)
+    }
+  }
+
+  private mountTodayQuick(board: HTMLElement, session: FoSession | null) {
+    const sheet = this.todaySheet(board, 'fo-today-quick', '快捷开始')
+    const grid = sheet.createDiv({ cls: 'fo-today-quick-grid' })
+    const items: { icon: string; label: string; run: () => void }[] = [
+      {
+        icon: 'focus',
+        label: '进入专注舱',
+        run: () => void this.plugin.openRoom('cabin'),
+      },
+      {
+        icon: 'layers',
+        label: '套用课卡',
+        run: () => new LessonCardModal(this.plugin).open(),
+      },
+      {
+        icon: 'droplets',
+        label: '记感觉',
+        run: () => void this.plugin.openRoom('pool'),
+      },
+      {
+        icon: 'notebook',
+        label: '写复盘',
+        run: () => void this.plugin.openRoom('review'),
+      },
+      {
+        icon: 'plus',
+        label: '新建课次',
+        run: () => this.startSession(),
+      },
+      {
+        icon: 'file-text',
+        label: '打开笔记',
+        run: () => void this.openSessionNote(session),
+      },
+    ]
+    for (const item of items) {
+      const btn = grid.createEl('button', {
+        cls: 'fo-today-quick-btn',
+        attr: { type: 'button' },
       })
-      col.createDiv({
-        cls: 'fo-dual-col-title',
-        text: `${side.title} · ${side.key === 'motor' ? t('dual.motor') : t('dual.ans')}`,
+      const ic = btn.createSpan({ cls: 'fo-today-quick-icon' })
+      setIcon(ic, item.icon)
+      btn.createSpan({ text: item.label })
+      btn.addEventListener('click', item.run)
+    }
+  }
+
+  private mountTodaySession(board: HTMLElement, session: FoSession | null) {
+    const sheet = this.todaySheet(board, 'fo-today-session', '当前课次')
+    sheet.createEl('h3', {
+      cls: 'fo-today-session-title',
+      text: session?.title ?? '暂无可继续的课次',
+    })
+    const abstract =
+      session?.scene_goal ||
+      session?.motor_goal ||
+      session?.sets[0]?.detail ||
+      (session ? '这堂课还没有场景说明。' : '在当前项目里新建或选择一堂课。')
+    sheet.createEl('p', { cls: 'fo-today-abstract', text: abstract })
+    const actions = sheet.createDiv({ cls: 'fo-today-actions' })
+    if (session) {
+      this.todayButton(actions, '进入专注舱 →', 'fo-today-btn is-primary', () =>
+        void this.plugin.openRoom('cabin'),
+      )
+      this.todayButton(actions, '打开笔记', 'fo-today-btn', () =>
+        void this.openSessionNote(session),
+      )
+    } else {
+      this.todayButton(actions, '新建课次', 'fo-today-btn is-primary', () =>
+        this.startSession(),
+      )
+    }
+  }
+
+  private mountTodayInfo(board: HTMLElement, session: FoSession | null) {
+    const sheet = this.todaySheet(board, 'fo-today-info', '课次信息')
+    const grid = sheet.createDiv({ cls: 'fo-today-attrs' })
+    const rows: [string, string][] = session
+      ? [
+          ['类型', trainingTypeLabel(inferTrainingType(session))],
+          ['状态', session.status === 'done' ? '已完成' : session.status === 'active' ? '进行中' : '计划中'],
+          ['日期', session.date || '—'],
+          ['组次', String(session.sets.length)],
+          ['当前', session.sets[session.current_set_index]?.title || '—'],
+        ]
+      : [
+          ['类型', '—'],
+          ['状态', '—'],
+          ['日期', '—'],
+          ['组次', '—'],
+          ['当前', '—'],
+        ]
+    for (const [label, value] of rows) {
+      const row = grid.createDiv({ cls: 'fo-today-attr' })
+      row.createDiv({ cls: 'fo-today-attr-label', text: label })
+      row.createDiv({ cls: 'fo-today-attr-value', text: value })
+    }
+    if (session) this.mountSessionPlan(sheet, session)
+  }
+
+  private mountTodayProgress(board: HTMLElement, session: FoSession | null) {
+    const total = session?.sets.length ?? 0
+    const done = !session
+      ? 0
+      : session.status === 'done'
+        ? total
+        : Math.min(session.current_set_index, total)
+    const percent = total ? Math.round((done / total) * 100) : 0
+    const note = !session
+      ? '先选择课次'
+      : total
+        ? `今日 ${done} / ${total} 组`
+        : '尚未排组次'
+    const sheet = this.todaySheet(board, 'fo-today-progress fo-today-span', '今日进度', note)
+    const ruler = sheet.createDiv({
+      cls: 'fo-today-ruler',
+      attr: {
+        role: 'img',
+        'aria-label': total ? `完成 ${percent}%` : '尚未排组次',
+      },
+    })
+    const marker = ruler.createDiv({ cls: 'fo-today-marker' })
+    marker.style.left = `${percent}%`
+    const track = ruler.createDiv({ cls: 'fo-today-ruler-track' })
+    const fill = track.createDiv({ cls: 'fo-today-ruler-fill' })
+    fill.style.width = `${percent}%`
+    const labels = ruler.createDiv({ cls: 'fo-today-ruler-labels' })
+    labels.createSpan({ text: '0' })
+    labels.createSpan({ text: total ? String(total) : '—' })
+    const foot = sheet.createDiv({ cls: 'fo-today-progress-foot' })
+    const summary = foot.createSpan()
+    summary.createEl('strong', { text: total ? `${percent}%` : '—' })
+    summary.appendText(
+      total
+        ? done >= total
+          ? '　今日组次已走完'
+          : `　还剩 ${total - done} 组`
+        : '　套用课卡后显示完成比例',
+    )
+    const links = foot.createDiv({ cls: 'fo-today-progress-links' })
+    this.todayButton(links, '套用课卡', 'fo-today-link', () =>
+      new LessonCardModal(this.plugin).open(),
+    )
+    if (session) {
+      this.todayButton(links, '打开笔记', 'fo-today-link', () =>
+        void this.openSessionNote(session),
+      )
+    }
+    if (session) this.mountDualDayPlan(sheet, session)
+  }
+
+  private mountTodaySets(
+    board: HTMLElement,
+    session: FoSession | null,
+    feelingCount: number,
+  ) {
+    const sets = session?.sets ?? []
+    const sheet = this.todaySheet(
+      board,
+      'fo-today-sets fo-today-span',
+      '今日组次',
+      sets.length ? `${sets.length} 组` : '尚无组次',
+    )
+    const list = sheet.createEl('ul', { cls: 'fo-today-set-list' })
+    if (!sets.length) {
+      list.createEl('li', {
+        cls: 'fo-today-set-empty',
+        text: session ? '这堂课还没有组次。套用课卡后会出现在这里。' : '先新建或选择课次。',
       })
-      if (!side.items.length) {
-        col.createDiv({ cls: 'fo-empty', text: '—' })
-      }
-      for (const set of side.items) {
-        const i = session.sets.indexOf(set)
-        const card = col.createDiv({
-          cls:
-            'fo-set-card' +
-            (i === session.current_set_index ? ' is-current' : '') +
-            (set.card_kind === 'skill'
-              ? ' fo-set-card--skill'
-              : set.card_kind === 'assess'
-                ? ' fo-set-card--assess'
-                : ''),
+    }
+    sets.forEach((set, i) => {
+      const current = i === session?.current_set_index
+      const item = list.createEl('li', {
+        cls: 'fo-today-set' + (current ? ' is-current' : ''),
+      })
+      const btn = item.createEl('button', {
+        cls: 'fo-today-set-open',
+        attr: { type: 'button' },
+      })
+      btn.createSpan({ cls: 'fo-today-set-title', text: set.title })
+      const notes = btn.createSpan({ cls: 'fo-today-set-notes' })
+      const bits = [
+        current ? '当前' : set.index,
+        set.card_kind === 'skill'
+          ? '技巧点'
+          : set.card_kind === 'assess'
+            ? '考核点'
+            : set.modality,
+        set.location === 'land' ? '陆地' : '水中',
+      ].filter(Boolean)
+      notes.setText(bits.join(' · '))
+      btn.addEventListener('click', onAsync(async () => {
+        if (!session) return
+        this.plugin.data.activeSessionId = session.id
+        session.current_set_index = i
+        await this.plugin.saveSettings()
+        this.render()
+      }))
+    })
+    const strip = sheet.createDiv({ cls: 'fo-today-strip' })
+    const cells: [string, string, () => void][] = [
+      ['专注舱', session ? '进入' : '先选课次', () => void this.plugin.openRoom('cabin')],
+      [
+        '复盘',
+        session?.status === 'done' ? '已完成' : '待记录',
+        () => void this.plugin.openRoom('review'),
+      ],
+      ['感觉', `${feelingCount} 条`, () => void this.plugin.openRoom('pool')],
+    ]
+    for (const [label, value, run] of cells) {
+      const cell = strip.createEl('button', {
+        cls: 'fo-today-strip-item',
+        attr: { type: 'button' },
+      })
+      cell.createSpan({ text: label })
+      cell.createEl('strong', { text: value })
+      cell.addEventListener('click', run)
+    }
+  }
+
+  private mountTodayTimeline(board: HTMLElement, session: FoSession | null) {
+    const today = localDateKey()
+    const todaySessions = this.plugin
+      .visibleSessions()
+      .filter((s) => s.date === today)
+    const sheet = this.todaySheet(board, 'fo-today-timeline fo-today-span', '今日时间线', today)
+    const graph = sheet.createDiv({ cls: 'fo-today-graph' })
+    const lanes: { name: string; blocks: { label: string; run: () => void }[] }[] = [
+      {
+        name: '课次',
+        blocks: todaySessions.map((s) => ({
+          label: s.title,
+          run: () => {
+            void (async () => {
+              this.plugin.data.activeSessionId = s.id
+              await this.plugin.saveSettings()
+              this.plugin.rerenderOs()
+            })()
+          },
+        })),
+      },
+      {
+        name: '组次',
+        blocks: (session?.sets ?? []).map((set, i) => ({
+          label: set.title,
+          run: () => {
+            if (!session) return
+            void (async () => {
+              session.current_set_index = i
+              await this.plugin.saveSettings()
+              this.render()
+            })()
+          },
+        })),
+      },
+    ]
+    for (const lane of lanes) {
+      const row = graph.createDiv({ cls: 'fo-today-lane' })
+      row.createSpan({ cls: 'fo-today-lane-name', text: lane.name })
+      if (!lane.blocks.length) {
+        row.createSpan({
+          cls: 'fo-today-lane-empty',
+          text: lane.name === '课次' ? '今天还没有课次' : '这堂课还没有组次',
         })
-        const top = card.createDiv({ cls: 'fo-set-top' })
-        top.createSpan({ cls: 'fo-set-idx', text: set.index })
-        this.mountTrackPill(top, side.key)
-        if (set.card_kind === 'skill' || set.card_kind === 'assess') {
-          top.createSpan({
-            cls: `fo-pill fo-pill--${set.card_kind}`,
-            text: kindLabel(set.card_kind),
-          })
-        } else {
-          top.createSpan({ cls: 'fo-mod', text: set.modality })
-        }
-        top.createSpan({
-          cls: 'fo-loc',
-          text: set.location === 'land' ? '陆地' : '水中',
-        })
-        if (set.training_type) {
-          top.createSpan({
-            cls: 'fo-type-pill',
-            text: trainingTypeLabel(resolveSetType(session, set)),
-          })
-        }
-        card.createDiv({ cls: 'fo-set-title', text: set.title })
-        card.createDiv({ cls: 'fo-set-detail', text: set.detail })
-        card.createDiv({ cls: 'fo-set-target', text: set.target })
-        card.createDiv({ cls: 'fo-set-safety', text: `安全 · ${set.safety}` })
-        card.addEventListener('click', onAsync(async () => {
-          this.plugin.data.activeSessionId = session.id
-          ;(session).current_set_index = i
-          await this.plugin.saveSettings()
-          this.render()
-        }))
+        continue
       }
+      lane.blocks.forEach((block, index) => {
+        const width = 100 / lane.blocks.length
+        const el = row.createEl('button', {
+          cls: 'fo-today-block',
+          attr: { type: 'button', 'aria-label': block.label },
+        })
+        el.style.left = `${index * width}%`
+        el.style.width = `calc(${width}% - 6px)`
+        el.createSpan({ cls: 'fo-today-block-tip', text: block.label })
+        el.addEventListener('click', block.run)
+      })
+    }
+  }
+
+  private mountTodayEcho(board: HTMLElement, session: FoSession | null) {
+    const previous = this.plugin
+      .visibleSessions()
+      .filter((s) => s.id !== session?.id && (!session || s.date <= session.date))
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0]
+    const sheet = board.createEl('section', {
+      cls: 'fo-today-echo fo-today-span',
+    })
+    sheet.createEl('h2', { text: previous ? '上次课次' : '上次课次' })
+    const quote =
+      previous?.motor_note ||
+      previous?.scene_goal ||
+      previous?.ans_note ||
+      previous?.sets[0]?.detail ||
+      ''
+    sheet.createEl('p', {
+      cls: 'fo-today-echo-copy' + (quote ? '' : ' is-empty'),
+      text: previous
+        ? quote || `${previous.title} · ${previous.date}`
+        : '还没有上一次课次。',
+    })
+    if (previous && quote) {
+      sheet.createDiv({
+        cls: 'fo-today-echo-meta',
+        text: `${previous.title} · ${previous.date}`,
+      })
     }
   }
 
@@ -1716,22 +1870,18 @@ export class FreedivingMainView extends ItemView {
     const type = inferTrainingType(session)
     const panel = body.createDiv({
       cls: 'fo-dual-panel fo-plan-panel',
-      attr: { 'data-fo-session-plan': '1' },
+      attr: { 'data-fo-session-plan': '1', 'data-fo-plan-type': type },
     })
     panel.createDiv({ cls: 'fo-dual-panel-title', text: t('training.plan') })
-
-    const typeRow = panel.createDiv({ cls: 'fo-type-row' })
-    for (const tt of TRAINING_TYPES) {
-      const btn = typeRow.createEl('button', {
-        cls: 'fo-type-btn' + (tt === type ? ' is-active' : ''),
-        text: trainingTypeLabel(tt),
-        attr: { type: 'button', 'data-fo-training-type': tt },
-      })
-      btn.addEventListener('click', () =>
-        void this.switchTrainingType(session, tt),
-      )
-    }
-    panel.createDiv({ cls: 'fo-plan-hint', text: t('training.typeHint') })
+    panel.createDiv({
+      cls: 'fo-plan-hint',
+      text:
+        type === 'pool'
+          ? '泳池课只设池长和池深。'
+          : type === 'deep'
+            ? '深度课只设深度。'
+            : '陆地课只设场地、组数、每组时长和组间休息。',
+    })
 
     const grid = panel.createDiv({ cls: 'fo-plan-grid' })
     const inputs: Record<string, HTMLInputElement> = {}
@@ -1751,31 +1901,6 @@ export class FreedivingMainView extends ItemView {
         typeof cur === 'string' || typeof cur === 'number' ? String(cur) : ''
       inputs[key] = inp
     }
-    // 深度类型另设上限 —— 目标深度不能越过它。
-    if (type === 'deep') {
-      const wrap = grid.createDiv({ cls: 'fo-field' })
-      wrap.createDiv({ cls: 'fo-field-label', text: t('training.maxDepth') })
-      const inp = wrap.createEl('input', {
-        cls: 'fo-field-input',
-        attr: { type: 'number', 'data-fo-plan-field': 'max_depth' },
-      })
-      inp.value = session.max_depth == null ? '' : String(session.max_depth)
-      inputs.max_depth = inp
-    }
-
-    const noteEl = panel.createDiv({ cls: 'fo-plan-note' })
-    const refreshNote = () => {
-      const note = planSafetyNote(type, {
-        plan_target_depth_m: readPlanNumber(inputs.plan_target_depth_m),
-        max_depth: readPlanNumber(inputs.max_depth),
-      })
-      noteEl.setText(note ?? '')
-      noteEl.toggleClass('is-on', !!note)
-    }
-    for (const inp of Object.values(inputs)) {
-      inp.addEventListener('input', refreshNote)
-    }
-    refreshNote()
 
     const save = panel.createEl('button', {
       cls: 'fo-btn fo-btn-primary',
@@ -1785,41 +1910,6 @@ export class FreedivingMainView extends ItemView {
     save.addEventListener('click', () =>
       void this.saveSessionPlan(session, type, inputs),
     )
-  }
-
-  /** 换训练类型 —— 旧类型的计划细节清掉，新类型的空位补默认值 */
-  private async switchTrainingType(session: FoSession, type: TrainingType) {
-    const patch: Record<string, string | number | null | string[]> = {
-      training_type: type,
-    }
-    const keep = new Set<string>(TRAINING_PLAN_FIELDS[type])
-    for (const key of PLAN_FIELD_KEYS) {
-      if (!keep.has(key)) patch[key] = null
-    }
-    const merged: Record<string, unknown> = { ...session, training_type: type }
-    for (const [key, value] of Object.entries(defaultPlan(type))) {
-      if (merged[key] == null) {
-        patch[key] = value
-        merged[key] = value
-      }
-    }
-    // 组次类型跟着课次类型走 —— 深度课次里的水中组就是深度训练。
-    const newSets = assignSetTypes(session.sets, type)
-    const sections: { heading: string; content: string[] }[] = [
-      { heading: '## 训练计划', content: sessionPlanSection(merged) },
-    ]
-    if (newSets.length) {
-      patch.sets = setsYamlBlock(newSets)
-      sections.push({ heading: '## 组次卡', content: setsBodySection(newSets) })
-    }
-    const ok = await updateSessionMeta(this.app, session, patch, sections)
-    if (!ok) {
-      new Notice(t('training.saveFailed'))
-      return
-    }
-    await this.plugin.refreshFromVault()
-    new Notice(t('training.planSaved'))
-    this.plugin.rerenderOs()
   }
 
   /** 保存训练计划 —— 写回 frontmatter 与正文「训练计划」一节 */
@@ -1836,21 +1926,6 @@ export class FreedivingMainView extends ItemView {
       const value = readPlanValue(inputs[key], meta.kind)
       patch[key] = value == null ? null : value
     }
-    if (type === 'deep') {
-      const target = readPlanNumber(inputs.plan_target_depth_m)
-      const ceiling = readPlanNumber(inputs.max_depth)
-      if (target != null && ceiling == null) {
-        // 有目标深度就必须有上限 —— 目标深度不能没有天花板。
-        new Notice(t('training.depthNeedsCeiling'))
-        return
-      }
-      if (target != null && ceiling != null && target > ceiling) {
-        new Notice(t('training.depthOverCeiling', { target, ceiling }))
-        return
-      }
-      // 上限那格留空 = 没改，不许顺手把已有的天花板抹掉。
-      patch.max_depth = ceiling ?? session.max_depth ?? null
-    }
     const merged = {
       training_type: type,
       sets: session.sets,
@@ -1858,11 +1933,12 @@ export class FreedivingMainView extends ItemView {
       plan_rounds: asNumber(patch.plan_rounds),
       plan_work_sec: asNumber(patch.plan_work_sec),
       plan_rest_sec: asNumber(patch.plan_rest_sec),
+      plan_pool_length_m: asNumber(patch.plan_pool_length_m),
       plan_pool_depth_m: asNumber(patch.plan_pool_depth_m),
       plan_laps: asNumber(patch.plan_laps),
       plan_target_depth_m: asNumber(patch.plan_target_depth_m),
       plan_dives: asNumber(patch.plan_dives),
-      max_depth: type === 'deep' ? asNumber(patch.max_depth) : session.max_depth,
+      max_depth: session.max_depth,
     }
     const ok = await updateSessionMeta(this.app, session, patch, [
       { heading: '## 训练计划', content: sessionPlanSection(merged) },
@@ -3491,13 +3567,16 @@ export class FreedivingMainView extends ItemView {
 
   private renderBoard(main: HTMLElement) {
     const project = this.plugin.getActiveProject()
-    const span = this.plugin.boardSpan
     const multi = this.plugin.data.sidebarTab !== 'current'
-    const composed = composeBoardCards({
-      seeds: this.plugin.boardCards,
-      projects: this.plugin.projects
-        .filter((p) => p.status !== 'archived')
-        .map((p) => ({ id: p.id, title: p.title })),
+    const liveProjects = this.plugin.projects.filter((p) => p.status !== 'archived')
+    const board = sessionBoard({
+      projects: liveProjects.map((p) => ({
+        id: p.id,
+        title: p.title,
+        start_date: p.start_date,
+        end_date: p.end_date,
+        period_weeks: p.period_weeks,
+      })),
       sessions: this.plugin.sessions.map((s) => ({
         id: s.id,
         title: s.title,
@@ -3507,116 +3586,73 @@ export class FreedivingMainView extends ItemView {
         motor_goal: s.motor_goal,
         ans_goal: s.ans_goal,
       })),
-      span,
       scope: multi ? 'all' : 'active',
       activeProjectId: project?.id ?? null,
     })
-    const shown = visibleCards(composed, span)
-    const cols = columnsFor(span)
-    const projectCount = new Set(
-      shown.map((c) => c.projectId).filter(Boolean),
-    ).size
-    const { body, actions } = openPage(main, {
+    const projectCount = new Set(board.cards.map((c) => c.projectId)).size
+    const { body } = openPage(main, {
       room: 'board',
       eyebrow: multi
         ? `${roomLabel('board')} · ${t('overview.allProjectsBoard')}`
         : roomLabel('board'),
-      title: '拖拽课次，连线看负荷',
-      lede: `${multi ? t('overview.multiBoardLede') : t('overview.singleBoardLede')} · ${t('dual.boardHint')}`,
+      title: '拖到另一天，写回课次日期',
+      lede: multi ? t('overview.multiBoardLede') : t('overview.singleBoardLede'),
       stats: [
         {
           value: multi
-            ? String(projectCount || this.plugin.projects.length)
+            ? String(projectCount || liveProjects.length)
             : project?.title?.slice(0, 10) || '—',
           label: multi ? t('overview.allProjectsBoard') : '项目',
         },
-        { value: String(shown.length), label: '本面卡片' },
+        { value: String(board.cards.length), label: '课次' },
       ],
-      withActions: true,
     })
-
-    if (actions) {
-      const tools = actions.createDiv({ cls: 'fo-board-tools' })
-      const tog = tools.createDiv({
-        cls: 'fo-density-toggle',
-        attr: { role: 'group', 'aria-label': '时间跨度' },
-      })
-      for (const s of ['week', 'month'] as const) {
-        const btn = tog.createEl('button', {
-          text: s === 'week' ? '周' : '月',
-          attr: {
-            type: 'button',
-            'aria-pressed': String(span === s),
-            'data-fo-board-span': s,
-          },
-        })
-        if (span === s) btn.addClass('is-active')
-        btn.addEventListener('click', () => {
-          this.plugin.boardSpan = s
-          this.plugin.boardPickFrom = null
-          this.render()
-        })
-      }
-      const linkBtn = tools.createEl('button', {
-        cls:
-          'fo-btn fo-btn-ghost' +
-          (this.plugin.boardLinkMode ? ' is-accent' : ''),
-        text: this.plugin.boardLinkMode
-          ? this.plugin.boardPickFrom
-            ? '点选终点…'
-            : '连线中 · 点起点'
-          : '负荷连线',
-        attr: {
-          type: 'button',
-          'aria-pressed': String(this.plugin.boardLinkMode),
-          'data-fo-board-link': '1',
-        },
-      })
-      linkBtn.addEventListener('click', () => {
-        this.plugin.boardLinkMode = !this.plugin.boardLinkMode
-        this.plugin.boardPickFrom = null
-        this.render()
-      })
-    }
 
     const canvas = body.createDiv({
       cls: 'fo-board-canvas',
-      attr: { 'data-fo-board-canvas': '1' },
+      attr: {
+        'data-fo-board-canvas': '1',
+        'data-fo-board-scope': multi ? 'all' : 'active',
+        'data-fo-board-days': String(board.days.length),
+        'data-fo-board-first': board.days[0] || '',
+        'data-fo-board-last': board.days[board.days.length - 1] || '',
+      },
     })
-    // Static decorative load-link labels (SVG paths measured in demo; here show chip row)
-    if (span === 'week') {
-      const chips = canvas.createDiv({ cls: 'fo-board-link-chips' })
-      for (const l of this.plugin.boardLinks.filter((x) =>
-        ['l1', 'l2', 'l3'].includes(x.id),
-      )) {
-        chips.createSpan({ cls: 'fo-board-link-chip', text: l.label })
-      }
-    } else {
-      const chips = canvas.createDiv({ cls: 'fo-board-link-chips' })
-      for (const l of this.plugin.boardLinks.filter((x) =>
-        ['l4', 'l5', 'l6'].includes(x.id),
-      )) {
-        chips.createSpan({ cls: 'fo-board-link-chip', text: l.label })
+
+    const grid = canvas.createDiv({
+      cls: 'fo-board-calendar',
+      attr: { 'data-fo-board-calendar': '1' },
+    })
+    for (const name of ['一', '二', '三', '四', '五', '六', '日']) {
+      grid.createDiv({ cls: 'fo-board-weekday', text: name })
+    }
+
+    const first = board.days[0]
+    if (first) {
+      const lead = ['一', '二', '三', '四', '五', '六', '日'].indexOf(
+        weekdayLabel(first),
+      )
+      for (let i = 0; i < Math.max(0, lead); i++) {
+        grid.createDiv({ cls: 'fo-board-day fo-board-day--pad' })
       }
     }
 
-    const grid = canvas.createDiv({
-      cls: `fo-board-columns fo-board-columns--${span}`,
-      attr: { 'data-span': span },
-    })
     const loadClass = (load: LoadLevel) =>
       load === '轻' ? 'load-light' : load === '中' ? 'load-mid' : 'load-heavy'
 
-    for (const col of cols) {
+    for (const day of board.days) {
       const section = grid.createDiv({
-        cls: 'fo-board-col',
-        attr: { 'aria-label': col.label, 'data-fo-board-col': col.id },
+        cls: 'fo-board-col fo-board-day',
+        attr: {
+          'aria-label': day,
+          'data-fo-board-day': day,
+        },
       })
       const head = section.createDiv({ cls: 'fo-board-col-head' })
-      head.createSpan({ cls: 'en', text: col.en })
-      head.createSpan({ cls: 'label', text: col.label })
-      const colCards = shown.filter((c) => c.column === col.id)
-      head.createSpan({ cls: 'count', text: String(colCards.length) })
+      head.createSpan({ cls: 'en', text: day.slice(5) })
+      head.createSpan({ cls: 'label', text: `周${weekdayLabel(day)}` })
+      const dayCards = board.cards.filter((c) => c.date === day)
+      head.createSpan({ cls: 'count', text: String(dayCards.length) })
 
       const bodyCol = section.createDiv({ cls: 'fo-board-col-body' })
       bodyCol.addEventListener('dragover', (ev) => {
@@ -3629,40 +3665,29 @@ export class FreedivingMainView extends ItemView {
         section.removeClass('is-drop')
         const id = ev.dataTransfer?.getData('text/board-card')
         if (!id) return
-        this.plugin.boardCards = this.plugin.boardCards.map((c) =>
-          c.id === id ? { ...c, column: col.id } : c,
-        )
-        this.render()
+        void this.moveBoardSession(id, day)
       })
 
-      if (!colCards.length) {
+      if (!dayCards.length) {
         bodyCol.createDiv({ cls: 'fo-board-empty', text: '拖入课次' })
       }
-      for (const card of colCards) {
+      for (const card of dayCards) {
         const art = bodyCol.createDiv({
-          cls:
-            `fo-cycle-card ${loadClass(card.load)}` +
-            (this.plugin.boardPickFrom === card.id ? ' is-picked' : '') +
-            (this.plugin.boardLinkMode ? ' is-linkable' : ''),
+          cls: `fo-cycle-card ${loadClass('中')}`,
           attr: {
-            draggable: this.plugin.boardLinkMode ? 'false' : 'true',
+            draggable: 'true',
             'data-card-id': card.id,
+            'data-fo-session-date': card.date,
+            'data-fo-board-project': card.projectId,
           },
         })
         const top = art.createDiv({ cls: 'fo-cycle-card-top' })
-        top.createSpan({ cls: 'kind', text: card.kind })
-        if (card.track === 'motor' || card.track === 'ans') {
-          this.mountTrackPill(top, card.track)
-        }
-        top.createSpan({
-          cls: `load-pill ${loadClass(card.load)}`,
-          text: card.load,
-        })
-        if (card.projectTitle) {
+        top.createSpan({ cls: 'kind', text: '课次' })
+        if (multi) {
           art.createDiv({
             cls: 'fo-cycle-card-project',
             text: card.projectTitle,
-            attr: { 'data-fo-board-project': card.projectId || '' },
+            attr: { 'data-fo-board-project': card.projectId },
           })
         }
         art.createEl('h3', { text: card.title })
@@ -3671,65 +3696,61 @@ export class FreedivingMainView extends ItemView {
           ev.dataTransfer?.setData('text/board-card', card.id)
           if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move'
         })
-        // 触屏没有 HTML5 拖放 —— 拖不动的功能在手机上也得有等价路径。
-        // 按钮只在无 hover 的设备上出现（CSS 控制），桌面端继续用拖拽。
         const moveBtn = art.createEl('button', {
           cls: 'fo-cycle-card-move',
           text: '移动',
           attr: {
             type: 'button',
-            'aria-label': `把「${card.title}」移动到其他列`,
+            'aria-label': `把「${card.title}」移动到其他日期`,
           },
         })
         moveBtn.addEventListener('click', (ev) => {
           ev.stopPropagation()
           const menu = new Menu()
-          for (const col of cols) {
-            if (col.id === card.column) continue
+          for (const target of board.days) {
+            if (target === card.date) continue
             menu.addItem((item) =>
-              item.setTitle(col.label).onClick(() => {
-                this.plugin.boardCards = this.plugin.boardCards.map((c) =>
-                  c.id === card.id ? { ...c, column: col.id } : c,
-                )
-                this.render()
+              item.setTitle(target).onClick(() => {
+                void this.moveBoardSession(card.id, target)
               }),
             )
           }
           menu.showAtMouseEvent(ev)
         })
-        art.addEventListener('click', () => {
-          if (!this.plugin.boardLinkMode) return
-          if (!this.plugin.boardPickFrom) {
-            this.plugin.boardPickFrom = card.id
-            this.render()
-            return
-          }
-          if (this.plugin.boardPickFrom === card.id) {
-            this.plugin.boardPickFrom = null
-            this.render()
-            return
-          }
-          this.plugin.boardLinks = [
-            {
-              id: `l-${Date.now()}`,
-              from: this.plugin.boardPickFrom,
-              to: card.id,
-              label: '负荷连线',
-            },
-            ...this.plugin.boardLinks,
-          ]
-          this.plugin.boardPickFrom = null
-          this.plugin.boardLinkMode = false
-          new Notice('已连线 · 看负荷节奏')
-          this.render()
-        })
       }
+    }
+
+    if (!board.days.length) {
+      canvas.createDiv({
+        cls: 'fo-board-empty',
+        text: '还没有项目周期，也没有课次日期。',
+      })
     }
 
     body.createDiv({ cls: 'fo-pool-footnote' }).createDiv({
       cls: 'fo-pool-footnote-box',
-      text: '白板是计划密度；训练台是执行留白。连线看负荷节奏，不是甘特装饰。',
+      text: '白板上只有课次，按日期排。拖到另一天，日期写回课次本身。',
     })
+  }
+
+  private async moveBoardSession(sessionId: string, date: string) {
+    const session = this.plugin.sessions.find((s) => s.id === sessionId)
+    if (!session) return
+    const multi = this.plugin.data.sidebarTab !== 'current'
+    const active = this.plugin.getActiveProject()
+    if (!multi && session.project_id !== active?.id) return
+    if (session.date.slice(0, 10) === date) return
+    if (!licenseGate('writeSession')) return
+    const ok = await updateSessionMeta(this.app, session, {
+      date: yamlDate(date),
+    })
+    if (!ok) {
+      new Notice('课次日期没写上')
+      return
+    }
+    session.date = date
+    await this.plugin.refreshFromVault()
+    this.plugin.rerenderOs()
   }
 
   private async renderBookshelf(main: HTMLElement) {
@@ -5277,6 +5298,72 @@ export class FreedivingMainView extends ItemView {
     }
   }
 
+  private closeDictFullscreen() {
+    if (this.dictReaderKey) {
+      this.containerEl.ownerDocument.removeEventListener(
+        'keydown',
+        this.dictReaderKey,
+        true,
+      )
+      this.dictReaderKey = null
+    }
+    this.dictReaderEl?.remove()
+    this.dictReaderEl = null
+  }
+
+  /**
+   * 全屏阅读盖在当前页上。不改房间、不换标签、不打开笔记。
+   * 正文就是这条词条已经落在库里的那一篇 Markdown。
+   */
+  private async openDictFullscreen(node: WikiNode) {
+    let body = ''
+    if (node.slug) {
+      const note = await readDictNoteArticle(this.app, node.slug)
+      if (note && !note.treeOwned && note.body.trim()) body = note.body
+    }
+    if (!body.trim()) body = (node.body || '').trim()
+    if (!body.trim()) {
+      new Notice(t('resources.dictFullscreenEmpty'))
+      return
+    }
+    this.closeDictFullscreen()
+    const overlay = this.containerEl.createDiv({
+      cls: 'fo-dict-reader',
+      attr: { 'data-fo-dict-reader': '1' },
+    })
+    themeRoot(overlay, this.plugin)
+    this.dictReaderEl = overlay
+    const bar = overlay.createDiv({ cls: 'fo-dict-reader-bar' })
+    const titles = bar.createDiv({ cls: 'fo-dict-reader-titles' })
+    titles.createEl('strong', { text: node.title })
+    if (node.slug) titles.createEl('code', { text: node.slug })
+    bar
+      .createEl('button', {
+        text: t('resources.dictFullscreenClose'),
+        cls: 'fo-page-text-link',
+        attr: { type: 'button', 'data-fo-dict-reader-close': '1' },
+      })
+      .addEventListener('click', (ev) => {
+        ev.preventDefault()
+        ev.stopPropagation()
+        this.closeDictFullscreen()
+      })
+    const article = overlay
+      .createDiv({ cls: 'fo-dict-reader-scroll' })
+      .createDiv({ cls: 'fo-rl-md-body fo-dict-reader-body' })
+    await this.renderDictMarkdown(article, body, {
+      stillValid: () => this.dictReaderEl === overlay,
+    })
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return
+      ev.preventDefault()
+      ev.stopPropagation()
+      this.closeDictFullscreen()
+    }
+    this.dictReaderKey = onKey
+    overlay.ownerDocument.addEventListener('keydown', onKey, true)
+  }
+
   /** Right-pane wiki article (MarkdownRenderer + meta). */
   private renderCatalogueReaderContent(
     reader: HTMLElement,
@@ -5302,20 +5389,10 @@ export class FreedivingMainView extends ItemView {
           title: t('resources.dictFullscreenHint'),
         },
       })
-      .addEventListener('click', () => {
-        void openDictPageReader(this.plugin, {
-          slug: selected.slug,
-          title: selected.title,
-          entry: {
-            id: selected.id,
-            title: selected.title,
-            en: selected.slug,
-            category: selected.menuId,
-            tags: [],
-            scene: selected.menuId,
-            body: selected.body || selected.summary,
-          },
-        })
+      .addEventListener('click', (ev) => {
+        ev.preventDefault()
+        ev.stopPropagation()
+        void this.openDictFullscreen(selected)
       })
     const wantFull = needsFullWikiBody(selected)
     const article = reader.createDiv({
@@ -5341,10 +5418,16 @@ export class FreedivingMainView extends ItemView {
       void this.hydrateCatalogueNode(selected.id)
       return
     }
-    const bodyText =
-      selected.body || selected.summary || t('resources.catalogueHydrating')
     const nodeId = selected.id
     void (async () => {
+      const note = selected.slug
+        ? await readDictNoteArticle(this.app, selected.slug)
+        : null
+      const bodyText =
+        (note && !note.treeOwned && note.body) ||
+        selected.body ||
+        selected.summary ||
+        t('resources.catalogueHydrating')
       await this.renderCatalogueMarkdown(article, bodyText, nodeId)
       if (this.plugin.resourceCatalogueNodeId !== nodeId) return
       this.appendCatalogueMeta(reader, selected)
@@ -5436,7 +5519,7 @@ export class FreedivingMainView extends ItemView {
       node.id.startsWith('mcp:wiki:') ||
       node.id.startsWith('mcp:doc:') ||
       !!node.slug
-    // Always run hydrate for wiki/docs: local pages/<slug>.json first, MCP only if missing.
+    // Always run hydrate for wiki/docs: the Markdown note first, MCP only if missing.
     if (!isWikiOrDoc && !needsFullWikiBody(node)) return
     const entry = {
       id: node.id,
@@ -5615,11 +5698,9 @@ export class FreedivingMainView extends ItemView {
       ],
     })
 
-    // ── 02 词典抽屉 = 一息 usage: tabs · 3-col category drawers · 抽取词卡 · 查看本类 ──
+    // ── 词典抽屉：只放计数最高的三张分类卡。没有说明，词卡上没有操作按钮。 ──
     // Taxonomy: concept category_path subcats (not wiki-type 概念/实体/文献摘要 roots).
-    const DRAWER_PREVIEW = 16 // 一息-like 3 cols × rows
-    const NATIVE_SLOTS = 8
-    const dictGroup = this.plugin.resourceDictGroup
+    const DRAWER_LIMIT = 3
     const allWikiNodes = activeDictNodes(this.plugin, '全部')
     const useConceptCats =
       (dictSource === 'mcp' || dictSource === 'cache') &&
@@ -5632,12 +5713,6 @@ export class FreedivingMainView extends ItemView {
       count: number
       kind: 'cat'
     }
-    const entryCountForMenu = (menuId: string) => {
-      const menu = dictMenus.find((m) => m.id === menuId)
-      if (menu) return menuEntryCount(menu, allWikiNodes)
-      return nodesForDictFacet(allWikiNodes, menuId).length
-    }
-
     const allFacets: DrawerFacet[] = (
       useConceptCats
         ? buildConceptDrawerFacets(allWikiNodes, dictMenus, '全部').map(
@@ -5652,33 +5727,12 @@ export class FreedivingMainView extends ItemView {
           }))
     ).filter((f) => f.count > 0)
 
-    const countInMenu = (menuId: string) => {
-      if (menuId === '全部') {
-        if (useConceptCats) {
-          const summed = dictMenus.reduce(
-            (n, m) => n + menuEntryCount(m, allWikiNodes),
-            0,
-          )
-          // Prefer wiki directory total when cache is still catching up (uncapped)
-          const dirConcept = this.plugin.dictCatalog.directoryTotals?.concept
-          if (typeof dirConcept === 'number' && dirConcept > summed) {
-            return dirConcept
-          }
-          return summed
-        }
-        return allFacets.reduce((n, f) => n + f.count, 0)
-      }
-      return entryCountForMenu(menuId)
-    }
-
-    // 全部 → L1 drawers; tab G → L2 under G (一息 group→category)
+    // Category chips are gone. The drawer grid always lists the top categories.
     const facets: DrawerFacet[] = useConceptCats
-      ? buildConceptDrawerFacets(allWikiNodes, dictMenus, dictGroup).map(
+      ? buildConceptDrawerFacets(allWikiNodes, dictMenus, '全部').map(
           (f) => ({ ...f, kind: 'cat' as const }),
         )
-      : dictGroup === '全部'
-        ? allFacets
-        : allFacets.filter((f) => f.groupId === dictGroup || f.id === dictGroup)
+      : allFacets
 
     const dictOpened = openSection(body, {
       no: '01',
@@ -5708,9 +5762,54 @@ export class FreedivingMainView extends ItemView {
         this.plugin.resourceDictCardHidden = false
         this.refreshResourcesInPlace()
       })
-    // 「同步词库」已下线：服务端分类树合并那条路走的是 syncDictKeywordTree，
-    // 它会把整页推进无上限重绘（2026-12-16 实机故障）。现在只保留「资料目录 →
-    // 资料分类」这一条更新入口。
+    const syncing = !!this.plugin.dictKeywordSyncPromise
+    const syncBtn = dictActs.createEl('button', {
+      cls: 'fo-page-text-link fo-rl-text-link',
+      text: syncing
+        ? `${t('resources.dictKeywordSyncing')} ↗`
+        : `${t('resources.dictKeywordSync')} ↗`,
+      attr: {
+        type: 'button',
+        'data-fo-dict-sync': '1',
+        title: t('resources.dictKeywordSync'),
+      },
+    })
+    if (syncing) syncBtn.disabled = true
+    syncBtn.addEventListener('click', () => {
+      if (this.plugin.dictKeywordSyncPromise) return
+      syncBtn.disabled = true
+      syncBtn.textContent = `${t('resources.dictKeywordSyncing')} ↗`
+      const job = syncDictKeywordNotes(this.plugin, {
+        onPage: (page) => {
+          syncBtn.textContent = `${t('resources.dictKeywordSyncPage', { page })} ↗`
+        },
+        onNotes: (done, total) => {
+          syncBtn.textContent = `${t('resources.dictKeywordSyncNotes', { done, total })} ↗`
+        },
+      })
+      this.plugin.dictKeywordSyncPromise = job
+      void job
+        .then((result) => {
+          new Notice(
+            t('resources.dictKeywordSynced', { n: result.notes }),
+          )
+        })
+        .catch((e) => {
+          new Notice(
+            isUnauthorizedError(e) || (e instanceof Error && e.message === '未授权')
+              ? t('resources.dictSyncUnauthorized')
+              : t('resources.dictKeywordSyncFail', {
+                  err: e instanceof Error ? e.message : String(e),
+                }),
+          )
+        })
+        .finally(() => {
+          if (this.plugin.dictKeywordSyncPromise === job) {
+            this.plugin.dictKeywordSyncPromise = null
+          }
+          if (this.plugin.data.room === 'dict') this.refreshResourcesInPlace()
+        })
+    })
     dictActs
       .createEl('button', {
         cls: 'fo-page-text-link fo-rl-text-link fo-rl-catalogue-link',
@@ -5740,40 +5839,6 @@ export class FreedivingMainView extends ItemView {
       })
 
     const dictSec = dictOpened.body
-    const groupIndex = dictSec.createDiv({
-      cls: 'fo-rl-group-index',
-      attr: {
-        'aria-label': t('resources.catsAria'),
-        'data-fo-dict-tabs': '1',
-      },
-    })
-    const mkMenu = (menuId: string, label: string, showCount: boolean) => {
-      const btn = groupIndex.createEl('button', {
-        cls: 'fo-rl-group-tab',
-        attr: {
-          type: 'button',
-          'aria-pressed': String(dictGroup === menuId),
-          'data-fo-wiki-menu': menuId,
-        },
-      })
-      btn.createSpan({ text: label })
-      if (showCount) {
-        btn.createEl('small', { text: String(countInMenu(menuId)) })
-      }
-      btn.addEventListener('click', () => {
-        this.plugin.resourceDictGroup = menuId
-        this.plugin.resourceDictCardHidden = true
-        this.plugin.resourceDrawersExpanded = false
-        this.refreshResourcesInPlace()
-      })
-    }
-    mkMenu('全部', t('resources.catAll'), false)
-    if (useConceptCats) {
-      for (const m of dictMenus) mkMenu(m.id, m.title, true)
-    } else {
-      for (const cat of DICT_CATEGORIES) mkMenu(cat, cat, true)
-    }
-
     const drawerGrid = dictSec.createDiv({
       cls: 'fo-rl-drawer-grid',
       attr: {
@@ -5781,9 +5846,12 @@ export class FreedivingMainView extends ItemView {
         'data-fo-drawer-grid': '1',
       },
     })
-    const shown = this.plugin.resourceDrawersExpanded
-      ? facets
-      : facets.slice(0, DRAWER_PREVIEW)
+    const shown = [...facets]
+      .sort(
+        (a, b) =>
+          b.count - a.count || a.label.localeCompare(b.label, 'zh'),
+      )
+      .slice(0, DRAWER_LIMIT)
 
     shown.forEach((facet, position) => {
       const drawer = drawerGrid.createEl('button', {
@@ -5856,44 +5924,11 @@ export class FreedivingMainView extends ItemView {
       })
     })
 
-    // Native empty slots when viewing 全部 and few facets (一息)
-    if (dictGroup === '全部') {
-      const nativeN = Math.max(0, NATIVE_SLOTS - facets.length)
-      for (let i = 0; i < nativeN; i++) {
-        const native = drawerGrid.createSpan({
-          cls: 'fo-rl-drawer is-native',
-          attr: { 'aria-hidden': 'true', 'data-fo-drawer-native': '1' },
-        })
-        native.createSpan({ cls: 'fo-rl-drawer-label' })
-        native.createSpan({ cls: 'fo-rl-drawer-handle' })
-      }
-    }
-
-    const drawerMore = dictSec.createDiv({ cls: 'fo-rl-drawer-more' })
-    if (!facets.length) {
-      drawerMore.createDiv({
+    if (!shown.length) {
+      dictSec.createDiv({ cls: 'fo-rl-drawer-more' }).createDiv({
         cls: 'fo-rl-empty',
         text: t('resources.drawerNone'),
       })
-    } else if (facets.length > DRAWER_PREVIEW) {
-      const rest = facets.length - DRAWER_PREVIEW
-      drawerMore
-        .createEl('button', {
-          cls: 'fo-page-text-link fo-rl-text-link',
-          text: this.plugin.resourceDrawersExpanded
-            ? t('resources.drawerCollapse')
-            : t('resources.drawerExpand', { n: String(rest) }),
-          attr: {
-            type: 'button',
-            'aria-expanded': String(this.plugin.resourceDrawersExpanded),
-            'data-fo-drawer-more': '1',
-          },
-        })
-        .addEventListener('click', () => {
-          this.plugin.resourceDrawersExpanded =
-            !this.plugin.resourceDrawersExpanded
-          this.refreshResourcesInPlace()
-        })
     }
 
     // Word / wiki detail card
@@ -5956,71 +5991,19 @@ export class FreedivingMainView extends ItemView {
         },
       })
       const cardId = cardNode?.id || cardEntry.id
-      // Prefer hydrated / local pages/*.json body when available
-      void this.renderDictMarkdown(bodyHost, body || '', {
-        stillValid: () =>
-          this.plugin.resourceSelectedId === cardId &&
-          !this.plugin.resourceDictCardHidden,
-      })
+      const slug = cardNode?.slug || ''
+      void (async () => {
+        const note = slug ? await readDictNoteArticle(this.app, slug) : null
+        const text =
+          (note && !note.treeOwned && note.body) || body || ''
+        await this.renderDictMarkdown(bodyHost, text, {
+          stillValid: () =>
+            this.plugin.resourceSelectedId === cardId &&
+            !this.plugin.resourceDictCardHidden,
+        })
+      })()
       void this.hydrateSelectedDict()
-      const cardActs = card.createDiv({ cls: 'fo-rl-drawn-actions' })
-      cardActs
-        .createEl('button', {
-          cls: 'fo-page-text-link fo-rl-fullscreen-link',
-          text: `${t('resources.dictFullscreen')} ↗`,
-          attr: {
-            type: 'button',
-            'data-fo-dict-fullscreen': '1',
-            title: t('resources.dictFullscreenHint'),
-          },
-        })
-        .addEventListener('click', () => {
-          void openDictPageReader(this.plugin, {
-            slug: cardNode?.slug || '',
-            title,
-            entry: cardEntry,
-          })
-        })
-      cardActs
-        .createEl('button', {
-          cls: 'fo-page-text-link',
-          text: t('resources.redraw'),
-          attr: { type: 'button' },
-        })
-        .addEventListener('click', () => {
-          const mid = cardNode?.menuId || cardEntry.category
-          const pool = dictAll.filter(
-            (e) => e.category === mid || e.scene === mid,
-          )
-          const pick = (pool.length ? pool : dictAll)[
-            Math.floor(Math.random() * (pool.length ? pool.length : dictAll.length))
-          ]
-          this.plugin.resourceSelectedId = pick.id
-          this.plugin.resourceDictCardHidden = false
-          void this.hydrateSelectedDict()
-          this.refreshResourcesInPlace()
-        })
-      cardActs
-        .createEl('button', {
-          cls: 'fo-page-text-link fo-rl-browse-drawer',
-          text: t('resources.browseCat'),
-          attr: { type: 'button' },
-        })
-        .addEventListener('click', () => {
-          const mid = cardNode?.menuId || cardEntry.category
-          this.plugin.resourceDictGroup = mid
-          this.plugin.resourceDictCardHidden = true
-          this.refreshResourcesInPlace()
-        })
     }
-
-    body.createDiv({ cls: 'fo-pool-footnote' }).createDiv({
-      cls: 'fo-pool-footnote-box',
-      text:
-        dictSource === 'mcp' || dictSource === 'cache'
-          ? t('resources.footnoteMcp')
-          : t('resources.footnote'),
-    })
   }
 
   private renderResources(main: HTMLElement) {

@@ -7,8 +7,8 @@ import { TRAINING_TYPES, type FoSession, type FoSetCard, type TrainingType } fro
  * 这三种训练不是同一件事换皮：场地、计时、组次单位、安全门都不一样，
  * 所以每种类型只问自己该问的问题。
  * - 陆地：场地 + 组数 + 每组时长 + 组间休息（挂计时器）
- * - 泳池：池深 + 趟次 + 组间休息（不挂深度计时）
- * - 深度：目标深度 + 下潜次数（深度上限走课次的 max_depth）
+ * - 泳池：池长 + 池深
+ * - 深度：深度
  */
 
 /** 计划细节字段键 —— 课次 frontmatter 里的 `plan_*` */
@@ -17,6 +17,7 @@ export type PlanFieldKey =
   | 'plan_rounds'
   | 'plan_work_sec'
   | 'plan_rest_sec'
+  | 'plan_pool_length_m'
   | 'plan_pool_depth_m'
   | 'plan_laps'
   | 'plan_target_depth_m'
@@ -25,8 +26,8 @@ export type PlanFieldKey =
 /** 每种训练类型要设哪些计划细节（顺序即表单顺序） */
 export const TRAINING_PLAN_FIELDS: Record<TrainingType, PlanFieldKey[]> = {
   land: ['plan_venue', 'plan_rounds', 'plan_work_sec', 'plan_rest_sec'],
-  pool: ['plan_pool_depth_m', 'plan_laps', 'plan_rest_sec'],
-  deep: ['plan_target_depth_m', 'plan_dives'],
+  pool: ['plan_pool_length_m', 'plan_pool_depth_m'],
+  deep: ['plan_target_depth_m'],
 }
 
 /** 全部计划字段键 —— 换训练类型时把不属于新类型的字段清掉 */
@@ -35,6 +36,7 @@ export const PLAN_FIELD_KEYS: PlanFieldKey[] = [
   'plan_rounds',
   'plan_work_sec',
   'plan_rest_sec',
+  'plan_pool_length_m',
   'plan_pool_depth_m',
   'plan_laps',
   'plan_target_depth_m',
@@ -50,6 +52,7 @@ export const PLAN_FIELD_META: Record<
   plan_rounds: { labelKey: 'training.rounds', kind: 'number' },
   plan_work_sec: { labelKey: 'training.workSec', kind: 'number' },
   plan_rest_sec: { labelKey: 'training.restSec', kind: 'number' },
+  plan_pool_length_m: { labelKey: 'training.poolLength', kind: 'number' },
   plan_pool_depth_m: { labelKey: 'training.poolDepth', kind: 'number' },
   plan_laps: { labelKey: 'training.laps', kind: 'number' },
   plan_target_depth_m: { labelKey: 'training.targetDepth', kind: 'number' },
@@ -82,6 +85,7 @@ export function planSummaryLines(session: {
   plan_rounds?: number
   plan_work_sec?: number
   plan_rest_sec?: number
+  plan_pool_length_m?: number
   plan_pool_depth_m?: number
   plan_laps?: number
   plan_target_depth_m?: number
@@ -102,16 +106,16 @@ export function planSummaryLines(session: {
     out.push(`每组 ${session.plan_work_sec}s`)
   if (fields.has('plan_rest_sec') && session.plan_rest_sec != null)
     out.push(`组间休息 ${session.plan_rest_sec}s`)
+  if (fields.has('plan_pool_length_m') && session.plan_pool_length_m != null)
+    out.push(`池长 ${session.plan_pool_length_m}m`)
   if (fields.has('plan_pool_depth_m') && session.plan_pool_depth_m != null)
     out.push(`池深 ${session.plan_pool_depth_m}m`)
   if (fields.has('plan_laps') && session.plan_laps != null)
     out.push(`趟次 ${session.plan_laps}`)
   if (fields.has('plan_target_depth_m') && session.plan_target_depth_m != null)
-    out.push(`目标深度 ${session.plan_target_depth_m}m`)
+    out.push(`深度 ${session.plan_target_depth_m}m`)
   if (fields.has('plan_dives') && session.plan_dives != null)
     out.push(`下潜 ${session.plan_dives} 次`)
-  if (type === 'deep' && session.max_depth != null)
-    out.push(`深度上限 ${session.max_depth}m`)
   return out
 }
 
@@ -190,8 +194,7 @@ export function assignSetTypes(
 export function defaultPlan(
   type: TrainingType
 ): Partial<Record<PlanFieldKey, string | number>> {
-  if (type === 'pool') return { plan_laps: 8, plan_rest_sec: 90 }
-  if (type === 'deep') return { plan_dives: 5 }
+  if (type === 'pool' || type === 'deep') return {}
   return { plan_rounds: 4, plan_work_sec: 180, plan_rest_sec: 120 }
 }
 

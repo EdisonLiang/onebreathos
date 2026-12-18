@@ -1,7 +1,11 @@
 import { Notice, TFile, type App } from 'obsidian'
 import type FreedivingOsPlugin from './main'
 import { FOLDERS, sanitizeFileName } from './paths'
-import { hydrateDictEntry, needsFullWikiBody } from './dictMcp'
+import {
+  dictKeywordNotePath,
+  hydrateDictEntry,
+  needsFullWikiBody,
+} from './dictMcp'
 import type { DictEntry } from './resourcesRoom'
 import { t } from './i18n'
 
@@ -150,7 +154,7 @@ export async function writeDictReaderNote(
 /**
  * 打开一条词条的全屏阅读。
  *
- * 正文还没落地时先补全（顺带把 pages/<slug>.json 缓存写好），再落副本、开阅读器。
+ * 读的是词典抽屉和资料目录同一篇笔记，不再另存一份副本。
  */
 export async function openDictPageReader(
   plugin: FreedivingOsPlugin,
@@ -158,35 +162,23 @@ export async function openDictPageReader(
 ): Promise<boolean> {
   const node =
     plugin.dictCatalog.nodes.find((n) => n.id === opts.entry.id) ?? null
-  let body = node?.body || opts.entry.body || ''
-  // 正文只是摘要、或者关系字段还没读全 → 先联网补全
-  // （顺带把 pages/<slug>.json 缓存写好，下次打开就是完整的）。
+  if (!opts.slug) {
+    new Notice(t('resources.dictFullscreenEmpty'))
+    return false
+  }
   if (needsFullWikiBody(node)) {
     try {
-      const next = await hydrateDictEntry(plugin, opts.entry)
-      body = next.body || body
+      await hydrateDictEntry(plugin, opts.entry)
     } catch {
       /* 离线：手上有什么算什么 */
     }
   }
-  if (!body.trim()) {
+  const path = dictKeywordNotePath(opts.slug)
+  const file = plugin.app.vault.getAbstractFileByPath(path)
+  if (!(file instanceof TFile)) {
     new Notice(t('resources.dictFullscreenEmpty'))
     return false
   }
-  try {
-    const path = await writeDictReaderNote(plugin.app, {
-      slug: opts.slug,
-      title: opts.title,
-      body,
-    })
-    await plugin.openBookshelfReader(path)
-    return true
-  } catch (e) {
-    new Notice(
-      t('resources.dictFullscreenFail', {
-        err: e instanceof Error ? e.message : String(e),
-      }),
-    )
-    return false
-  }
+  // 全屏阅读由词典页自己盖一层，不打开书架阅读器，也不切走当前笔记。
+  return true
 }

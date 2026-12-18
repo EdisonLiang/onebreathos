@@ -1,3 +1,114 @@
+/* 新建课卡 — warm paper, same column rhythm as a compact task form */
+.modal.fo-new-card-modal {
+  width: min(460px, calc(100vw - 28px));
+  max-width: 460px;
+  background: #fff9ef;
+  color: #433721;
+  border: 1.5px solid #433721;
+  box-shadow: 5px 5px 0 rgb(67 55 33 / 18%);
+}
+
+.modal.fo-new-card-modal .modal-header,
+.modal.fo-new-card-modal .modal-content,
+.modal.fo-new-card-modal .modal-title {
+  background: #fff9ef;
+  color: #433721;
+}
+
+body.theme-dark .modal.fo-new-card-modal,
+body.theme-dark .modal.fo-new-card-modal :is(.modal-header, .modal-content, .modal-title, label, span) {
+  color: #433721;
+  background: #fff9ef;
+}
+
+body.theme-dark .modal.fo-new-card-modal .clickable-icon {
+  color: #433721;
+}
+
+.fo-new-card-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+  margin-top: 4px;
+}
+
+.fo-new-card-form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fo-new-card-form label.is-wide,
+.fo-new-card-form .is-wide {
+  grid-column: 1 / -1;
+}
+
+.fo-new-card-form label > span {
+  color: #2c455f;
+  font: 600 11px/1.4 "Songti SC", Palatino, serif;
+}
+
+.modal.fo-new-card-modal .fo-new-card-form :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  height: auto;
+  margin: 0;
+  padding: 6px 2px;
+  border: 0;
+  border-bottom: 1px solid #b1b1b1;
+  border-radius: 0;
+  background: #fff9ef;
+  box-shadow: none;
+  color: #433721;
+  font: 400 13px/1.4 "Songti SC", Palatino, serif;
+  color-scheme: light;
+}
+
+.modal.fo-new-card-modal .fo-new-card-name input {
+  font-size: 19px;
+  min-height: 38px;
+}
+
+.modal.fo-new-card-modal .fo-new-card-form textarea {
+  min-height: 85px;
+  padding: 9px;
+  border: 1px solid #b1b1b1;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.modal.fo-new-card-modal .fo-new-card-form select {
+  padding-right: 22px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #433721 50%),
+    linear-gradient(135deg, #433721 50%, transparent 50%);
+  background-position:
+    calc(100% - 12px) 55%,
+    calc(100% - 8px) 55%;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+  appearance: none;
+}
+
+.fo-new-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.modal.fo-new-card-modal button.fo-new-card-create {
+  height: auto;
+  min-height: 36px;
+  padding: 8px 16px;
+  border: 1px solid #433721;
+  background: #433721;
+  color: #fdf6ea;
+  font: 650 13px/1 "Songti SC", Palatino, serif;
+  cursor: pointer;
+}
+
 /* 一息 · 课卡模版 — Obsidian modal */
 
 .fo-lesson-card-modal {
@@ -5,8 +116,342 @@
   max-width: 960px;
 }
 
+.fo-lesson-card-modal--apply {
+  width: min(520px, 94vw);
+  max-width: 520px;
+  max-height: min(760px, 88vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #e3d5b8;
+  color: #433721;
+  border-color: #b1b1b1;
+}
+
+.fo-lesson-card-modal--apply .modal-content.fo-lesson-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.fo-lesson-card-modal--apply .fo-apply-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.fo-lesson-card-modal--apply .fo-modal-foot {
+  flex: 0 0 auto;
+  margin-top: 0;
+  background: linear-gradient(180deg, transparent, #dbc7ab 18%);
+}
+
 .fo-lesson-card-modal .modal-content {
   padding: 0;
+}
+
+.fo-lesson-card-modal--apply .modal-header,
+.fo-lesson-card-modal--apply .modal-header-button {
+  display: none;
+}
+
+/* 套用弹层固定暖纸，不继承外壳夜间的纸纹停靠色。 */
+.fo-lesson-card-modal--apply .fo-lesson-card {
+  --fo-ink: #433721;
+  --fo-muted: #2c455f;
+  --fo-paper: #dbc7ab;
+  --fo-line: #b1b1b1;
+  --fo-skill: #154371;
+  --fo-skill-bg: #d9dde6;
+  --fo-assess: #5e4a1a;
+  --fo-assess-bg: #e8dcc4;
+  --fo-accent: #7a2e16;
+  --fo-surface: #fff9ef;
+  --fo-on-accent: #fdf6ea;
+  --fo-card-hi: #efe3cb;
+  --fo-card-top: #e3d5b8;
+  color: #433721;
+  background:
+    radial-gradient(1200px 400px at 10% -10%, #efe3cb 0%, transparent 55%),
+    linear-gradient(180deg, #e3d5b8 0%, #dbc7ab 100%);
+}
+
+body.theme-dark .fo-lesson-card-modal--apply,
+body.theme-dark .fo-lesson-card-modal--apply .fo-lesson-card,
+body.theme-dark .fo-lesson-card-modal--apply .fo-lesson-card h2,
+body.theme-dark .fo-lesson-card-modal--apply .fo-lesson-card .fo-label,
+body.theme-dark .fo-lesson-card-modal--apply .fo-preview-head strong {
+  color: #433721;
+}
+
+body.theme-dark .fo-lesson-card-modal--apply .fo-eyebrow,
+body.theme-dark .fo-lesson-card-modal--apply .fo-lede,
+body.theme-dark .fo-lesson-card-modal--apply .fo-apply-kicker,
+body.theme-dark .fo-lesson-card-modal--apply .fo-blurb,
+body.theme-dark .fo-lesson-card-modal--apply .fo-preview-head span,
+body.theme-dark .fo-lesson-card-modal--apply .fo-preview-count,
+body.theme-dark .fo-lesson-card-modal--apply .fo-mod {
+  color: #2c455f;
+}
+
+body.theme-dark .fo-lesson-card-modal--apply button.fo-btn-ghost {
+  color: #433721;
+  background: transparent;
+  border-color: #b1b1b1;
+}
+
+body.theme-dark .fo-lesson-card-modal--apply button.fo-btn-primary {
+  color: #fdf6ea;
+  background: #433721;
+  border-color: #433721;
+}
+
+/* 组合能力点：技巧点 / 考核点 / 已加入 三列并排，暖纸 */
+.fo-lesson-card-modal--create {
+  width: min(980px, 96vw);
+  max-width: 980px;
+  max-height: min(820px, 90vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #e3d5b8;
+  color: #433721;
+  border-color: #b1b1b1;
+}
+
+.fo-lesson-card-modal--create .modal-content.fo-lesson-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.fo-lesson-card-modal--create .fo-lesson-card {
+  --fo-ink: #433721;
+  --fo-muted: #2c455f;
+  --fo-paper: #dbc7ab;
+  --fo-line: #b1b1b1;
+  --fo-skill: #154371;
+  --fo-skill-bg: #d9dde6;
+  --fo-assess: #5e4a1a;
+  --fo-assess-bg: #e8dcc4;
+  --fo-accent: #7a2e16;
+  --fo-surface: #fff9ef;
+  --fo-on-accent: #fdf6ea;
+  color: #433721;
+  background:
+    radial-gradient(1200px 400px at 10% -10%, #efe3cb 0%, transparent 55%),
+    linear-gradient(180deg, #e3d5b8 0%, #dbc7ab 100%);
+}
+
+body.theme-dark .fo-lesson-card-modal--create,
+body.theme-dark .fo-lesson-card-modal--create .fo-lesson-card,
+body.theme-dark .fo-lesson-card-modal--create h2,
+body.theme-dark .fo-lesson-card-modal--create h3 {
+  color: #433721;
+}
+
+.fo-lesson-card-modal--create .fo-compose {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.fo-lesson-card-modal--create .fo-lib,
+.fo-lesson-card-modal--create .fo-draft {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fo-lesson-card-modal--create .fo-lib-list,
+.fo-lesson-card-modal--create .fo-draft {
+  overflow: auto;
+}
+
+.fo-lesson-card-modal--create .fo-modal-foot {
+  flex: 0 0 auto;
+}
+
+.fo-lesson-card-modal--create .fo-libraries {
+  display: contents;
+}
+
+.fo-lesson-card-modal--create .fo-lib,
+.fo-lesson-card-modal--create .fo-draft {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.fo-lesson-card-modal--create .fo-lib-title {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.fo-lesson-card-modal--create .fo-lib-sub,
+.fo-lesson-card-modal--create .fo-lib-card-title,
+.fo-lesson-card-modal--create .fo-lib-card-detail,
+.fo-lesson-card-modal--create .fo-draft-head,
+.fo-lesson-card-modal--create .fo-draft-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.fo-lesson-card-modal--create button.fo-lib-card,
+.fo-lesson-card-modal--create button.fo-lib-new,
+.fo-lesson-card-modal--create button.fo-btn,
+.fo-lesson-card-modal--create .fo-field-input,
+body.theme-dark .fo-lesson-card-modal--create button.fo-lib-card,
+body.theme-dark .fo-lesson-card-modal--create .fo-field-input {
+  height: auto;
+  white-space: normal;
+  background: #fff9ef;
+  color: #433721;
+  -webkit-text-fill-color: #433721;
+  border-color: #b1b1b1;
+}
+
+.fo-lesson-card-modal--create .fo-lib-card-detail,
+.fo-lesson-card-modal--create .fo-lib-card-meta,
+.fo-lesson-card-modal--create .fo-empty,
+body.theme-dark .fo-lesson-card-modal--create .fo-lib-card-detail,
+body.theme-dark .fo-lesson-card-modal--create .fo-lib-card-meta,
+body.theme-dark .fo-lesson-card-modal--create .fo-empty {
+  color: #2c455f;
+}
+
+.fo-lesson-card-modal--create .fo-draft {
+  background: #efe3cb;
+}
+
+.fo-lesson-card-modal--create .fo-level-school,
+.fo-lesson-card-modal--create .fo-level-name,
+.fo-lesson-card-modal--create .fo-level-family {
+  margin: 8px 0 4px;
+  color: #2c455f;
+  font: 650 12px/1.3 "Songti SC", Palatino, serif;
+}
+
+.fo-lesson-card-modal--create .fo-level-school {
+  margin-top: 12px;
+  color: #433721;
+  letter-spacing: 0.04em;
+}
+
+.fo-lesson-card-modal--create .fo-level-family {
+  font-weight: 500;
+}
+
+.fo-lesson-card-modal--create .fo-level-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 4px;
+}
+
+.fo-lesson-card-modal--create .fo-level-row.fo-level-school {
+  margin-top: 12px;
+}
+
+.fo-lesson-card-modal--create button.fo-level-caret-btn,
+.fo-lesson-card-modal--create button.fo-level-add,
+body.theme-dark .fo-lesson-card-modal--create button.fo-level-caret-btn,
+body.theme-dark .fo-lesson-card-modal--create button.fo-level-add {
+  display: flex;
+  align-items: center;
+  height: auto;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #2c455f;
+  -webkit-text-fill-color: #2c455f;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fo-lesson-card-modal--create button.fo-level-caret-btn {
+  flex: 0 0 auto;
+  width: 1.1em;
+  justify-content: center;
+  color: #7a2e16;
+  -webkit-text-fill-color: #7a2e16;
+}
+
+.fo-lesson-card-modal--create button.fo-level-add {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.fo-lesson-card-modal--create .fo-level-add-hint {
+  color: #7a2e16;
+  -webkit-text-fill-color: #7a2e16;
+  font-weight: 500;
+}
+
+.fo-lesson-card-modal--create .fo-skill-add {
+  width: 100%;
+  margin: 0 0 8px;
+  justify-content: center;
+}
+
+.fo-lesson-card-modal--create button.fo-lib-card.is-picked,
+body.theme-dark .fo-lesson-card-modal--create button.fo-lib-card.is-picked {
+  background: #efe3cb;
+  border-color: #7a2e16;
+}
+
+.fo-lesson-card-modal--create .fo-lib-new {
+  width: 100%;
+  margin: 0 0 8px;
+  justify-content: center;
+}
+
+.fo-lesson-card-modal--create .fo-lib-new-form {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.fo-lesson-card-modal--create .fo-lib-new-form :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  color: #433721;
+  -webkit-text-fill-color: #433721;
+  background: #fff9ef;
+  border: 1px solid #b1b1b1;
+}
+
+.fo-lesson-card-modal--create .fo-lib-new-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+body.theme-dark .fo-lesson-card-modal--create button.fo-btn-ghost {
+  color: #433721;
+  background: #fff9ef;
+  border-color: #b1b1b1;
+}
+
+.fo-lesson-card-modal--create button.fo-btn-primary,
+body.theme-dark .fo-lesson-card-modal--create button.fo-btn-primary {
+  color: #fdf6ea;
+  -webkit-text-fill-color: #fdf6ea;
+  background: #433721;
+  border-color: #433721;
 }
 
 .fo-lesson-card {
@@ -57,6 +502,23 @@
   align-items: flex-start;
   gap: 1rem;
   margin-bottom: 0.85rem;
+}
+
+.fo-modal-head .fo-btn {
+  flex: 0 0 auto;
+}
+
+.fo-modal-titles {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.fo-lesson-card button.fo-btn,
+.fo-lesson-card button.fo-template-card {
+  height: auto;
+  min-height: 0;
+  box-shadow: none;
+  white-space: normal;
 }
 
 .fo-eyebrow {
@@ -149,60 +611,70 @@
   padding: 0.75rem 0;
 }
 
-.fo-template-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 0.65rem;
-  margin-bottom: 0.9rem;
+.fo-apply-kicker {
+  margin: 0 0 0.45rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--fo-muted);
 }
 
-.fo-template-card {
+.fo-template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.95rem;
+}
+
+.fo-lesson-card button.fo-template-card {
+  appearance: none;
+  width: 100%;
   text-align: left;
   border: 1px solid var(--fo-line);
-  background: rgb(var(--fo-glass-rgb, 255 255 255) / 0.72);
+  background: rgb(255 249 239 / 0.78);
   border-radius: 6px;
-  padding: 0.75rem 0.8rem;
+  padding: 0.7rem 0.85rem;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.18rem;
   font: inherit;
   color: inherit;
 }
 
-.fo-template-card.is-selected {
+.fo-lesson-card button.fo-template-card.is-selected {
   border-color: var(--fo-ink);
   box-shadow: inset 3px 0 0 var(--fo-accent);
-  background: var(--fo-surface-hi, #fff9ef);
-}
-
-.fo-en {
-  font-size: 0.68rem;
-  letter-spacing: 0.12em;
-  color: var(--fo-muted);
+  background: #fff9ef;
 }
 
 .fo-label {
+  display: block;
   font-weight: 650;
   font-size: 1rem;
+  line-height: 1.3;
 }
 
 .fo-depth {
+  display: block;
   font-size: 0.78rem;
   color: var(--fo-skill);
+  line-height: 1.35;
 }
 
 .fo-blurb {
+  display: block;
   font-size: 0.8rem;
   color: var(--fo-muted);
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .fo-preview {
   border: 1px solid var(--fo-line);
   border-radius: 6px;
-  background: rgb(var(--fo-glass-rgb, 255 255 255) / 0.55);
-  padding: 0.75rem 0.85rem;
+  background: rgb(255 249 239 / 0.62);
+  padding: 0.8rem 0.9rem;
   margin-bottom: 0.85rem;
 }
 
@@ -210,12 +682,29 @@
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  margin-bottom: 0.55rem;
+  margin-bottom: 0.7rem;
 }
 
 .fo-preview-head span {
   color: var(--fo-muted);
   font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.fo-preview-group + .fo-preview-group {
+  margin-top: 0.7rem;
+}
+
+.fo-preview-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.fo-preview-count {
+  color: var(--fo-muted);
+  font-size: 0.75rem;
 }
 
 .fo-preview-cards {
@@ -224,30 +713,34 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.4rem;
 }
 
 .fo-preview-cards li {
-  display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  gap: 0.45rem;
-  align-items: center;
-  font-size: 0.84rem;
+  display: block;
+  padding: 0.4rem 0.5rem;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.45);
+}
+
+.fo-preview-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
 }
 
 .fo-mod {
+  display: block;
   color: var(--fo-muted);
   font-size: 0.75rem;
+  line-height: 1.35;
 }
 
 .fo-ttl {
+  display: block;
   font-weight: 600;
-}
-
-.fo-tgt {
-  color: var(--fo-muted);
-  font-size: 0.78rem;
-  text-align: right;
+  line-height: 1.3;
 }
 
 .fo-pill {
@@ -467,10 +960,15 @@
 .fo-modal-foot {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: 0.5rem;
   margin-top: 0.85rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--fo-line);
+}
+
+.fo-lesson-card-modal--apply .fo-modal-foot .fo-btn {
+  min-width: 4.5rem;
 }
 
 /* ===== Full Freediving OS · 一息 layout · Dune 日间色板 (wood-sand) =====
@@ -1128,49 +1626,6 @@ button.fo-room-btn,
   display: none;
 }
 
-/* Tool grid — 一息 2-col icon+label, no card chrome */
-.fo-tool-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0;
-  margin: 0;
-  padding: 4px 7px 8px;
-  border-bottom: 1px solid var(--fo-ink-12);
-}
-
-.fo-tool {
-  border: 0;
-  background: transparent;
-  border-radius: 0;
-  padding: 10px 8px;
-  font: 650 12px / 1.2 var(--fo-font-sans);
-  cursor: pointer;
-  color: inherit;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  text-align: left;
-}
-
-.fo-tool:hover {
-  background: var(--fo-hover);
-}
-
-.fo-tool-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--fo-ink);
-  display: inline-flex;
-  flex-shrink: 0;
-}
-
-.fo-tool-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
 .fo-tree-actions {
   display: flex;
   align-items: center;
@@ -1460,43 +1915,6 @@ button.fo-room-btn,
   border: 1px solid var(--fo-ink-18, rgb(67 55 33 / 18%));
   background: var(--fo-paper);
   box-shadow: 3px 3px 0 var(--fo-ink-12, rgb(67 55 33 / 12%));
-}
-
-.fo-page-tool {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 2.75rem;
-  padding: 0.55rem 1rem;
-  border: 0;
-  border-right: 1px solid var(--fo-ink-18, rgb(67 55 33 / 18%));
-  border-radius: 0;
-  background: transparent;
-  color: var(--fo-ink);
-  font: 650 0.8rem / 1 var(--fo-font-sans);
-  letter-spacing: 0.02em;
-  cursor: pointer;
-}
-
-.fo-page-tool:last-child {
-  border-right: 0;
-}
-
-.fo-page-tool:hover {
-  background: var(--fo-blush, rgb(122 46 22 / 10%));
-}
-
-.fo-page-tool-icon {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-  color: var(--fo-muted);
-}
-
-.fo-page-tool-icon svg {
-  width: 16px;
-  height: 16px;
 }
 
 /* Numbered sections — shared across home / jinang / ability / … */
@@ -3366,6 +3784,12 @@ body.fo-plain-paper .fo-flow-paper-canvas {
   background: var(--fo-side, #d9b98c);
   font: 12px/1.6 "SFMono-Regular", Consolas, monospace;
   color: var(--fo-ink, #433721);
+}
+
+.fo-plugin-settings-panel button.fo-update-install:disabled,
+.fo-settings-modal button.fo-update-install:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .fo-update-notice__go {
@@ -7405,31 +7829,6 @@ button.fo-wiki-link:hover {
   margin-top: 0.12rem;
   white-space: nowrap;
 }
-.fo-type-row {
-  display: flex;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.4rem;
-}
-.fo-type-btn {
-  appearance: none;
-  border: 1px solid var(--fo-ink-30);
-  background: transparent;
-  color: var(--fo-muted);
-  font: 700 0.74rem/1 var(--fo-font-sans);
-  letter-spacing: 0.06em;
-  padding: 0.42rem 0.75rem;
-  cursor: pointer;
-}
-.fo-type-btn:hover {
-  background: var(--fo-ink-04);
-  color: var(--fo-ink);
-}
-.fo-type-btn.is-active {
-  background: var(--fo-accent);
-  border-color: var(--fo-accent);
-  color: var(--fo-on-accent, #fdf6ea);
-}
 .fo-plan-hint {
   color: var(--fo-muted);
   font-size: 0.76rem;
@@ -8734,4 +9133,561 @@ img.leaflet-tile {
 .fo-license-notice__go:hover {
   background: var(--fo-paper, #dbc7ab);
   background: color-mix(in srgb, var(--fo-paper, #dbc7ab) 88%, #fff);
+}
+
+
+/* 词典全屏阅读：盖住当前页，不另开标签或笔记 */
+.workspace-leaf-content[data-type='freediving-os-main'] {
+  position: relative;
+}
+.fo-dict-reader {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--fo-paper, #dbc7ab);
+  color: var(--fo-ink, #433721);
+}
+.fo-dict-reader-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--fo-line, #b1b1b1);
+}
+.fo-dict-reader-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.fo-dict-reader-titles strong {
+  font: 600 1.05rem/1.3 var(--fo-font-serif, serif);
+}
+.fo-dict-reader-titles code {
+  color: var(--fo-ink-62, rgb(67 55 33 / 62%));
+  font: 400 0.72rem/1.3 Menlo, var(--fo-font-mono, sans-serif);
+}
+.fo-dict-reader-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 28px 12%;
+}
+.fo-dict-reader-body {
+  max-width: 42rem;
+  margin: 0 auto;
+}
+
+
+/* 周期白板：按日的日历格 */
+.fo-board-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(112px, 1fr));
+  gap: 0.4rem;
+}
+.fo-board-weekday {
+  font: 700 0.72rem/1.2 var(--fo-font-sans);
+  color: var(--fo-muted);
+  text-align: center;
+  padding: 0.15rem 0;
+}
+.fo-board-day--pad {
+  min-height: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+.fo-board-day .fo-board-col-body {
+  min-height: 72px;
+}
+
+/* 今日训练：今日书桌的栏目（暖纸，不跟外壳夜间走） */
+.fo-page[data-fo-room="desk"] {
+  --fo-ink: #433721;
+  --fo-muted: #2c455f;
+  --fo-paper: #dbc7ab;
+  --fo-line: #b1b1b1;
+  --fo-accent: #7a2e16;
+  --fo-surface: #fff9ef;
+  --fo-ink-12: rgb(67 55 33 / 12%);
+  color: #433721;
+  background:
+    radial-gradient(900px 280px at 8% -10%, #efe3cb 0%, transparent 55%),
+    linear-gradient(180deg, #e3d5b8 0%, #dbc7ab 100%);
+}
+
+body.theme-dark .fo-page[data-fo-room="desk"],
+body.theme-dark .fo-page[data-fo-room="desk"] :is(h1, h2, h3, p) {
+  color: #433721;
+}
+
+body.theme-dark .fo-page[data-fo-room="desk"] button.fo-today-btn.is-primary {
+  color: #fdf6ea;
+  background: #433721;
+}
+
+.fo-today {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 22px;
+  padding: 4px 2px 32px;
+}
+
+.fo-today-span {
+  grid-column: 1 / -1;
+}
+
+.fo-today-sheet {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1.5px solid #433721;
+  background: #fff9ef;
+  box-shadow: 5px 5px 0 rgb(67 55 33 / 18%);
+}
+
+.fo-today-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #b1b1b1;
+}
+
+.fo-today-head h2 {
+  margin: 0;
+  font: 650 13px/1.3 "Iowan Old Style", Palatino, "Songti SC", serif;
+  letter-spacing: 0.08em;
+}
+
+.fo-today-head span {
+  color: #2c455f;
+  font-size: 12px;
+}
+
+.fo-today-quick {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+
+.fo-today-quick .fo-today-head {
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fo-today-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fo-page[data-fo-room="desk"] button.fo-today-quick-btn,
+.fo-page[data-fo-room="desk"] button.fo-today-btn,
+.fo-page[data-fo-room="desk"] button.fo-today-set-open,
+.fo-page[data-fo-room="desk"] button.fo-today-strip-item,
+.fo-page[data-fo-room="desk"] button.fo-today-block,
+.fo-page[data-fo-room="desk"] button.fo-today-link {
+  height: auto;
+  min-height: 0;
+  white-space: normal;
+  box-shadow: none;
+}
+
+.fo-page[data-fo-room="desk"] button.fo-today-quick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 4px;
+  border: 1px solid #b1b1b1;
+  background: #fff9ef;
+  color: #433721;
+  font: 650 12px/1.3 "Songti SC", Palatino, serif;
+  cursor: pointer;
+}
+
+.fo-today-quick-icon {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+}
+
+.fo-today-quick-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.fo-today-session {
+  grid-column: span 7;
+  display: flex;
+  flex-direction: column;
+}
+
+.fo-today-session-title {
+  margin: 4px 0 10px;
+  font: 650 28px/1.3 "Iowan Old Style", Palatino, "Songti SC", serif;
+}
+
+.fo-today-abstract {
+  flex: 1 1 auto;
+  margin: 0 0 14px;
+  color: #2c455f;
+  font: 400 16px/1.7 "Iowan Old Style", Palatino, "Songti SC", serif;
+}
+
+.fo-today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.fo-page[data-fo-room="desk"] button.fo-today-btn {
+  padding: 8px 14px;
+  border: 1px solid #433721;
+  background: transparent;
+  color: #433721;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fo-page[data-fo-room="desk"] button.fo-today-btn.is-primary {
+  flex: 1 1 auto;
+  background: #433721;
+  color: #fdf6ea;
+}
+
+.fo-today-info {
+  grid-column: span 5;
+}
+
+.fo-today-attrs {
+  border: 1px solid #b1b1b1;
+  border-bottom: 0;
+  margin-bottom: 14px;
+}
+
+.fo-today-attr {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  border-bottom: 1px solid #b1b1b1;
+}
+
+.fo-today-attr-label,
+.fo-today-attr-value {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.fo-today-attr-label {
+  color: #2c455f;
+  background: #efe3cb;
+  border-right: 1px solid #b1b1b1;
+}
+
+.fo-today-attr-value {
+  font-weight: 650;
+}
+
+.fo-today-ruler {
+  position: relative;
+  margin: 8px 0 4px;
+}
+
+.fo-today-ruler-track {
+  position: relative;
+  height: 22px;
+  border: 1px solid #433721;
+  background: repeating-linear-gradient(
+    to right,
+    transparent,
+    transparent 9px,
+    #433721 9px,
+    #433721 10px
+  );
+}
+
+.fo-today-ruler-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgb(122 46 22 / 28%);
+  border-right: 2px solid #433721;
+}
+
+.fo-today-marker {
+  position: absolute;
+  top: -8px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid #433721;
+  border-right: 5px solid transparent;
+  border-left: 5px solid transparent;
+  transform: translateX(-50%);
+}
+
+.fo-today-ruler-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: #2c455f;
+  font-size: 11px;
+}
+
+.fo-today-progress-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+
+.fo-today-progress-foot strong {
+  font-size: 22px;
+}
+
+.fo-today-progress-links {
+  display: flex;
+  gap: 12px;
+}
+
+.fo-page[data-fo-room="desk"] button.fo-today-link {
+  border: 0;
+  background: transparent;
+  color: #2c455f;
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.fo-today-set-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fo-today-set {
+  border-bottom: 1px solid #b1b1b1;
+}
+
+.fo-page[data-fo-room="desk"] button.fo-today-set-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: #433721;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fo-today-set-title {
+  font: 600 17px/1.4 "Iowan Old Style", Palatino, "Songti SC", serif;
+}
+
+.fo-today-set-notes,
+.fo-today-set-empty {
+  color: #2c455f;
+  font-size: 12px;
+}
+
+.fo-today-set.is-current .fo-today-set-title {
+  color: #7a2e16;
+}
+
+.fo-today-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #433721;
+}
+
+.fo-page[data-fo-room="desk"] button.fo-today-strip-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #433721;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fo-today-strip-item span {
+  color: #2c455f;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.fo-today-graph {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 4px 42px;
+}
+
+.fo-today-lane {
+  position: relative;
+  min-height: 42px;
+  border-bottom: 1px solid #b1b1b1;
+}
+
+.fo-today-lane-name {
+  position: absolute;
+  left: -42px;
+  top: 12px;
+  color: #2c455f;
+  font-size: 12px;
+}
+
+.fo-today-lane-empty {
+  display: block;
+  padding: 10px 0;
+  color: #2c455f;
+  font-size: 13px;
+}
+
+.fo-page[data-fo-room="desk"] button.fo-today-block {
+  position: absolute;
+  bottom: 8px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #433721;
+  background: repeating-linear-gradient(
+    45deg,
+    #433721,
+    #433721 2px,
+    transparent 2px,
+    transparent 4px
+  );
+  cursor: pointer;
+}
+
+.fo-today-block-tip {
+  position: absolute;
+  left: 0;
+  bottom: 22px;
+  padding: 4px 6px;
+  border: 1px solid #433721;
+  background: #fff9ef;
+  color: #433721;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fo-today-block:hover .fo-today-block-tip,
+.fo-today-block:focus-visible .fo-today-block-tip {
+  opacity: 1;
+}
+
+.fo-today-echo {
+  min-height: 140px;
+  padding: 22px 18px;
+  border: 1px solid #b1b1b1;
+  background: #fff9ef;
+  text-align: center;
+}
+
+.fo-today-echo h2 {
+  margin: 0 0 12px;
+  font: 650 14px/1.4 "Iowan Old Style", Palatino, "Songti SC", serif;
+}
+
+.fo-today-echo-copy {
+  margin: 0;
+  font: 400 18px/1.7 "Iowan Old Style", Palatino, "Songti SC", serif;
+}
+
+.fo-today-echo-copy.is-empty,
+.fo-today-echo-meta {
+  color: #2c455f;
+  font-size: 14px;
+}
+
+.fo-today .fo-dual-panel {
+  margin-top: 12px;
+  background: transparent;
+}
+
+/* 课次信息 · 计划细节跟课次类型走，暖纸上只留这一类的设定 */
+.fo-page[data-fo-room="desk"] .fo-today-info .fo-plan-panel {
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.fo-page[data-fo-room="desk"] .fo-today-info .fo-plan-grid {
+  grid-template-columns: 1fr;
+}
+
+.fo-page[data-fo-room="desk"] .fo-today-info .fo-plan-hint,
+.fo-page[data-fo-room="desk"] .fo-today-info .fo-field-label,
+.fo-page[data-fo-room="desk"] .fo-today-info .fo-dual-panel-title {
+  color: #2c455f;
+}
+
+.fo-page[data-fo-room="desk"] .fo-today-info button.fo-btn-primary {
+  height: auto;
+  min-height: 32px;
+  padding: 7px 12px;
+}
+
+.fo-page[data-fo-room="desk"] .fo-today-info input.fo-field-input,
+body.theme-dark .fo-page[data-fo-room="desk"] .fo-today-info input.fo-field-input {
+  height: auto;
+  min-height: 34px;
+  border: 1px solid #b1b1b1;
+  background: #fff9ef;
+  color: #433721;
+  -webkit-text-fill-color: #433721;
+  box-shadow: none;
+}
+
+.fo-page[data-fo-room="desk"] .fo-today-info button.fo-btn-primary,
+body.theme-dark .fo-page[data-fo-room="desk"] .fo-today-info button.fo-btn-primary {
+  margin-top: 10px;
+  border: 1px solid #433721;
+  background: #433721;
+  color: #fdf6ea;
+}
+
+@media (max-width: 980px) {
+  .fo-today-quick,
+  .fo-today-session,
+  .fo-today-info {
+    grid-column: 1 / -1;
+  }
+  .fo-today-quick {
+    grid-template-columns: 1fr;
+  }
+  .fo-today-quick-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

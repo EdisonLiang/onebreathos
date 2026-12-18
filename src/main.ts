@@ -40,6 +40,7 @@ import {
 import {
   emptyDictCatalog,
   type DictCatalogState,
+  type DictKeywordSyncResult,
 } from './dictMcp'
 import {
   ensureReviewFolders,
@@ -142,6 +143,8 @@ export default class FreedivingOsPlugin extends Plugin {
   dictCatalog: DictCatalogState = emptyDictCatalog()
   /** In-flight MCP dict ensure — coalesce refreshes */
   dictEnsurePromise: Promise<DictCatalogState> | null = null
+  /** 词典抽屉「同步词库」进行中。打开页面不会启动它。 */
+  dictKeywordSyncPromise: Promise<DictKeywordSyncResult> | null = null
   /** 资料目录 · 一息 mid layout (index cards → entries → reader) */
   resourceCatalogueOpen = false
   resourceCatalogueNodeId: string | null = null
@@ -346,6 +349,12 @@ export default class FreedivingOsPlugin extends Plugin {
     }
     this.vaultRefreshTimer = window.setTimeout(() => {
       this.vaultRefreshTimer = null
+      // Keyword notes land as a batch. Refreshing the whole shell per file
+      // would keep the drawer redrawing while the sync button is still running.
+      if (this.dictKeywordSyncPromise) {
+        this.scheduleVaultRefresh()
+        return
+      }
       void this.refreshFromVault().then(() => this.rerenderOs())
     }, 200)
   }

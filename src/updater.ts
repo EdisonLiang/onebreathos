@@ -14,6 +14,8 @@ export type FoUpdateState =
   | { kind: 'checking'; message: string }
   | { kind: 'current'; message: string }
   | { kind: 'available'; message: string; release: FoReleaseInfo }
+  | { kind: 'downloading'; message: string; release: FoReleaseInfo }
+  | { kind: 'installing'; message: string; release: FoReleaseInfo }
   | { kind: 'error'; message: string }
 
 type Listener = (state: FoUpdateState) => void
@@ -49,6 +51,7 @@ export class FoUpdater {
   private notice: Notice | null = null
   /** Canonical newer release — ONLY source for Notice + 更新 tab. */
   private available: FoReleaseInfo | null = null
+  private installing = false
 
   constructor(private plugin: FreedivingOsPlugin) {}
 
@@ -207,7 +210,7 @@ export class FoUpdater {
     })
     const go = createEl('button', {
       cls: 'fo-update-notice__go',
-      text: t('updates.goUpdate'),
+      text: t('updates.install'),
       attr: { type: 'button' },
     })
     message.append(text, go)
@@ -215,9 +218,61 @@ export class FoUpdater {
     this.notice = notice
     go.addEventListener('click', () => {
       notice.hide()
-      this.plugin.openUpdateSettings()
+      void this.install()
     })
     return notice
+  }
+
+  /**
+   * Download the newer feed release into this vault's plugin folder and reload.
+   * Stays on the 版本更新 page — no browser, no external installer.
+   */
+  async install(release?: FoReleaseInfo | null): Promise<boolean> {
+    const canon = release ?? this.available
+    if (!canon?.version || this.installing) return false
+    if (compareVersions(canon.version, this.runningVersion) <= 0) {
+      this.setState({
+        kind: 'current',
+        message: `已是最新版本（${this.runningVersion}）`,
+      })
+      return false
+    }
+    const dir = this.plugin.manifest.dir
+    if (!dir) {
+      this.setState({ kind: 'error', message: '找不到插件目录' })
+      return false
+    }
+    this.installing = true
+    this.hideNotice()
+    this.setState({
+      kind: 'downloading',
+      message: `正在下载 ${canon.version}…`,
+      release: canon,
+    })
+    try {
+      const files = await this.downloadRelease(canon)
+      this.setState({
+        kind: 'installing',
+        message: `正在安装 ${canon.version}…`,
+        release: canon,
+      })
+      const adapter = this.plugin.app.vault.adapter
+      for (const [name, data] of files) {
+        const path = `${dir}/${name}`
+        if (typeof data === 'string') await adapter.write(path, data)
+        else await adapter.writeBinary(path, data)
+      }
+      await this.writeFeedIfOlder(dir, canon)
+      await this.reloadPlugin()
+      return true
+    } catch (error) {
+      const message = error instanceof Error ? error.message : fmStr(error || '安装失败')
+      this.setState({ kind: 'error', message: `安装失败：${message}` })
+      new Notice(`安装失败：${message}`)
+      return false
+    } finally {
+      this.installing = false
+    }
   }
 
   /** Restore banner state from saved updateAvailable after reload. */
@@ -291,5 +346,109 @@ export class FoUpdater {
     }
 
     return { version: this.runningVersion }
+  }
+
+  /** Release asset root. Feed `url` wins; otherwise the published GitHub release. */
+  private releaseBase(release: FoReleaseInfo): string {
+    const raw = (release.url || '').trim()
+    const fallback = `https://github.com/EdisonLiang/onebreathos/releases/download/${encodeURIComponent(release.version)}`
+    if (!raw) return fallback
+    const tagPage = raw.match(/^(https?:\/\/[^/]+\/[^/]+\/[^/]+)\/releases\/tag\/([^/]+)\/?$/)
+    if (tagPage) return `${tagPage[1]}/releases/download/${tagPage[2]}`
+    if (/\/releases\/download\/[^/]+\/?$/.test(raw)) return raw.replace(/\/$/, '')
+    if (/\/[^/]+\.(js|css|json)$/i.test(raw)) return raw.replace(/\/[^/]+$/, '')
+    return raw.replace(/\/$/, '')
+  }
+
+  private async downloadRelease(
+    release: FoReleaseInfo,
+  ): Promise<Map<string, ArrayBuffer | string>> {
+    const base = this.releaseBase(release)
+    const out = new Map<string, ArrayBuffer | string>()
+    for (const name of ['manifest.json', 'main.js', 'styles.css'] as const) {
+      const res = await requestUrl({ url: `${base}/${name}`, throw: false })
+      if (res.status < 200 || res.status >= 300) {
+        throw new Error(`${name} HTTP ${res.status}`)
+      }
+      if (name === 'manifest.json') {
+        let parsed: { version?: string }
+        try {
+          parsed = JSON.parse(res.text) as { version?: string }
+        } catch {
+          throw new Error('manifest.json 不是版本清单')
+        }
+        const got = String(parsed.version || '').trim()
+        if (got !== release.version) {
+          throw new Error(`下载到的版本是 ${got || '空'}，feed 是 ${release.version}`)
+        }
+        if (!res.text.includes('"version"')) throw new Error('manifest.json 缺少版本')
+        out.set(name, res.text)
+      } else if (!res.arrayBuffer?.byteLength) {
+        throw new Error(`${name} 是空文件`)
+      } else {
+        out.set(name, res.arrayBuffer)
+      }
+    }
+    const feed = await requestUrl({
+      url: `${base}/update-feed.json`,
+      throw: false,
+    })
+    if (feed.status >= 200 && feed.status < 300 && feed.text) {
+      try {
+        const parsed = JSON.parse(feed.text) as { version?: string }
+        if (String(parsed.version || '').trim() === release.version) {
+          out.set('update-feed.json', feed.text)
+        }
+      } catch {
+        /* release feed is optional */
+      }
+    }
+    return out
+  }
+
+  /** Keep the local feed from looking newer than the files just written. */
+  private async writeFeedIfOlder(dir: string, release: FoReleaseInfo) {
+    const path = `${dir}/update-feed.json`
+    const adapter = this.plugin.app.vault.adapter
+    try {
+      const raw = await adapter.read(path)
+      const current = String((JSON.parse(raw) as { version?: string }).version || '').trim()
+      if (current && compareVersions(current, release.version) >= 0) return
+    } catch {
+      /* missing feed */
+    }
+    await adapter.write(
+      path,
+      `${JSON.stringify(
+        {
+          version: release.version,
+          notes: release.notes || '',
+          url: release.url || '',
+        },
+        null,
+        2,
+      )}\n`,
+    )
+  }
+
+  private async reloadPlugin() {
+    const id = this.plugin.manifest.id
+    const onUpdates = !!activeDocument.querySelector(
+      '.modal.mod-settings .fo-settings-page[data-page="updates"]',
+    )
+    const plugins = (
+      this.plugin.app as unknown as {
+        plugins: {
+          disablePlugin: (pluginId: string) => Promise<void>
+          loadManifests: () => Promise<void>
+          enablePluginAndSave: (pluginId: string) => Promise<boolean>
+          plugins: Record<string, { openUpdateSettings?: () => boolean }>
+        }
+      }
+    ).plugins
+    await plugins.disablePlugin(id)
+    await plugins.loadManifests()
+    await plugins.enablePluginAndSave(id)
+    if (onUpdates) plugins.plugins[id]?.openUpdateSettings?.()
   }
 }

@@ -116,6 +116,7 @@ function abilityNoteContent(ap: AbilityPoint): string {
     `safety: ${yamlEscape(ap.safety)}`,
     `duration: ${yamlEscape(ap.duration)}`,
     `track: ${ap.track}`,
+    ap.detail ? `detail: ${yamlEscape(ap.detail)}` : null,
     ap.state_criterion ? `state_criterion: ${yamlEscape(ap.state_criterion)}` : null,
     'tags:',
     '  - fo/ability',
@@ -131,6 +132,36 @@ function abilityNoteContent(ap: AbilityPoint): string {
   ]
     .filter((line) => line !== null)
     .join('\n')
+}
+
+/** 从组合课卡里新建一个技巧点或考核点，落在 `20-能力点/` 的对应目录。 */
+export async function createAbilityNote(
+  app: App,
+  input: { kind: 'skill' | 'assess'; title: string; detail?: string },
+): Promise<AbilityPoint | null> {
+  if (!licenseGate('newTemplate')) return null
+  const title = input.title.trim()
+  if (!title) return null
+  const ap: AbilityPoint = {
+    id: newId('ap'),
+    kind: input.kind,
+    title,
+    detail: input.detail?.trim() || '',
+    modality: '',
+    location: 'water',
+    target: input.kind === 'skill' ? '技巧点' : '考核点',
+    safety: '',
+    duration: '',
+    track: input.kind === 'skill' ? 'motor' : 'ans',
+  }
+  const folder = input.kind === 'skill' ? FOLDERS.skill : FOLDERS.assess
+  await ensureFolder(app, folder)
+  let path = `${folder}/${sanitizeFileName(title)}.md`
+  if (app.vault.getAbstractFileByPath(path)) {
+    path = `${folder}/${sanitizeFileName(title)}-${ap.id.slice(-4)}.md`
+  }
+  await withCacheSettled(app, path, () => app.vault.create(path, abilityNoteContent(ap)))
+  return ap
 }
 
 export async function seedAbilityNotes(app: App): Promise<void> {
@@ -419,6 +450,7 @@ function sessionNoteContent(s: {
   plan_rounds?: number
   plan_work_sec?: number
   plan_rest_sec?: number
+  plan_pool_length_m?: number
   plan_pool_depth_m?: number
   plan_laps?: number
   plan_target_depth_m?: number
@@ -453,6 +485,9 @@ function sessionNoteContent(s: {
     s.plan_rounds != null ? `plan_rounds: ${s.plan_rounds}` : null,
     s.plan_work_sec != null ? `plan_work_sec: ${s.plan_work_sec}` : null,
     s.plan_rest_sec != null ? `plan_rest_sec: ${s.plan_rest_sec}` : null,
+    s.plan_pool_length_m != null
+      ? `plan_pool_length_m: ${s.plan_pool_length_m}`
+      : null,
     s.plan_pool_depth_m != null ? `plan_pool_depth_m: ${s.plan_pool_depth_m}` : null,
     s.plan_laps != null ? `plan_laps: ${s.plan_laps}` : null,
     s.plan_target_depth_m != null
@@ -490,6 +525,7 @@ function sessionBody(s: {
   plan_rounds?: number
   plan_work_sec?: number
   plan_rest_sec?: number
+  plan_pool_length_m?: number
   plan_pool_depth_m?: number
   plan_laps?: number
   plan_target_depth_m?: number
@@ -554,6 +590,7 @@ export function sessionPlanSection(s: {
   plan_rounds?: number
   plan_work_sec?: number
   plan_rest_sec?: number
+  plan_pool_length_m?: number
   plan_pool_depth_m?: number
   plan_laps?: number
   plan_target_depth_m?: number
@@ -571,7 +608,7 @@ export function sessionPlanSection(s: {
     lines.push(`- ${line}`)
   }
   if (type === 'deep') {
-    lines.push('- **安全** 深度训练须有看护 · 不独潜 · 以课次深度上限为准')
+    lines.push('- **安全** 深度训练须有看护 · 不独潜')
   }
   lines.push('')
   return lines
@@ -709,6 +746,10 @@ export function loadSessions(app: App, project?: FoProject | null): FoSession[] 
         meta.plan_work_sec != null ? Number(meta.plan_work_sec) : undefined,
       plan_rest_sec:
         meta.plan_rest_sec != null ? Number(meta.plan_rest_sec) : undefined,
+      plan_pool_length_m:
+        meta.plan_pool_length_m != null
+          ? Number(meta.plan_pool_length_m)
+          : undefined,
       plan_pool_depth_m:
         meta.plan_pool_depth_m != null ? Number(meta.plan_pool_depth_m) : undefined,
       plan_laps: meta.plan_laps != null ? Number(meta.plan_laps) : undefined,
@@ -1028,6 +1069,7 @@ export async function createSessionNote(
   project: FoProject | null,
   input: {
     title: string
+    date?: string
     protocol?: string
     sets?: FoSetCard[]
     scene_goal?: string
@@ -1039,7 +1081,9 @@ export async function createSessionNote(
   if (!licenseGate('newSession')) return null
   const folder = project ? `${project.folder}/课次` : FOLDERS.notebook
   await ensureFolder(app, folder)
-  const date = localDateKey()
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(input.date || '')
+    ? (input.date as string)
+    : localDateKey()
   const id = newId('sess')
   const title = input.title.trim() || `课次 ${date}`
   let path = `${folder}/${sanitizeFileName(title)}.md`
@@ -1070,6 +1114,10 @@ export async function createSessionNote(
           plan.plan_work_sec != null ? Number(plan.plan_work_sec) : undefined,
         plan_rest_sec:
           plan.plan_rest_sec != null ? Number(plan.plan_rest_sec) : undefined,
+        plan_pool_length_m:
+          plan.plan_pool_length_m != null
+            ? Number(plan.plan_pool_length_m)
+            : undefined,
         plan_pool_depth_m:
           plan.plan_pool_depth_m != null
             ? Number(plan.plan_pool_depth_m)

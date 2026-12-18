@@ -8,6 +8,8 @@ export const FOLDERS = {
   resources: '60-资源',
   /** DiveBuddy wiki/dict MCP cache (menus · nodes · bodies) */
   dictCache: '60-资源/词典缓存',
+  /** One Obsidian note per dictionary page. Drawer and 资料目录 read this file. */
+  dictNotes: '60-资源/词典',
   /** Local reading shelf (overview 本地书架) */
   bookshelf: '65-书架',
   /** Training notebook (一息笔记本 port under 周期工具) */

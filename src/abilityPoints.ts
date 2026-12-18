@@ -138,6 +138,113 @@ export const SEED_TEMPLATE_CARD_IDS = [
   'ap-assess-exit',
 ] as const
 
+export type SkillSchool = 'AIDA' | 'Molchanovs'
+export type SkillFamily = 'motor' | 'mental'
+
+export type LevelSkillPoint = AbilityPoint & {
+  school: SkillSchool
+  /** 级别名，如 AIDA2、Wave 1 */
+  level: string
+  family: SkillFamily
+}
+
+const LEVEL_SKILL_ROWS: Array<{
+  school: SkillSchool
+  level: string
+  family: SkillFamily
+  id: string
+  title: string
+  detail: string
+  location: 'land' | 'water'
+}> = [
+  // AIDA1 · 入门课写明的水中技术
+  { school: 'AIDA', level: 'AIDA1', family: 'motor', id: 'aida1-hold', title: '屏气', detail: '入门课的屏气：脸浸水，到想呼吸就起身。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA1', family: 'motor', id: 'aida1-eq', title: '均衡', detail: '下潜时给耳和鼻窦补气，痛就停。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA1', family: 'motor', id: 'aida1-duck', title: '鸭式下潜', detail: '从水面折髋入水，开始下潜。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA1', family: 'motor', id: 'aida1-swim', title: '水下游进', detail: '屏气后在水下把身体拉直往前游。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA1', family: 'motor', id: 'aida1-rescue', title: '救护', detail: '同伴不适时把人托到水面并看住。', location: 'water' },
+  // AIDA2
+  { school: 'AIDA', level: 'AIDA2', family: 'motor', id: 'aida2-dyn', title: '双蹼动态', detail: '泳池双蹼动态：身体拉直，踢腿不断节奏。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA2', family: 'motor', id: 'aida2-eq', title: '深度均衡', detail: '深度课的均衡：下潜全程给耳补气。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA2', family: 'motor', id: 'aida2-duck', title: '鸭式下潜', detail: '从水面干净入水，再接垂直下潜。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA2', family: 'motor', id: 'aida2-fin', title: '垂直双蹼', detail: '沿绳垂直打双蹼，头领身体，不甩膝。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA2', family: 'motor', id: 'aida2-buoy', title: '浮力控制', detail: '配重让自己在目标深度附近能停、能升。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA2', family: 'motor', id: 'aida2-buddy', title: '结伴', detail: '开放水域结伴下潜，视线不离开同伴。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA2', family: 'motor', id: 'aida2-rescue', title: '救护', detail: '从浅深度把失去动作控制的同伴带到水面。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA2', family: 'mental', id: 'aida2-relax', title: '放松', detail: '泳池课的放松：屏气前把肩和脸松开。', location: 'land' },
+  { school: 'AIDA', level: 'AIDA2', family: 'mental', id: 'aida2-breath', title: '呼吸循环', detail: '准备呼吸、屏气、恢复呼吸，三段分开做。', location: 'land' },
+  // AIDA3
+  { school: 'AIDA', level: 'AIDA3', family: 'motor', id: 'aida3-frenzel', title: 'Frenzel 均衡', detail: '用舌根和软腭做 Frenzel，比捏鼻吞气更深。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA3', family: 'motor', id: 'aida3-line', title: '流线', detail: '头、臂、髋成一条线，减少下潜阻力。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA3', family: 'motor', id: 'aida3-fall', title: '自由落体', detail: '过中性浮力后收腿，让重力带下去。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA3', family: 'motor', id: 'aida3-neutral', title: '中性浮力', detail: '在泳池把配重调到能悬住，再练踢腿。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA3', family: 'motor', id: 'aida3-buddy', title: '结伴', detail: '更深的结伴：下潜、停留、一起上升。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA3', family: 'motor', id: 'aida3-rescue', title: '深度救护', detail: '从深度带回同伴，出水后拖带。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA3', family: 'motor', id: 'aida3-cramp', title: '抽筋自救', detail: '腿抽筋时自己处理并安全上升。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA3', family: 'motor', id: 'aida3-mask', title: '面镜进水自救', detail: '面镜进水后保持气道，完成上升。', location: 'water' },
+  // AIDA4
+  { school: 'AIDA', level: 'AIDA4', family: 'motor', id: 'aida4-mouthfill', title: '口充气均衡', detail: '在恒重双蹼和自由潜降里用口充气补气。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA4', family: 'motor', id: 'aida4-frc', title: '残气量下潜', detail: '以功能残气量下潜，模拟更深的胸腔压力。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA4', family: 'motor', id: 'aida4-fim', title: '自由潜降', detail: '沿绳拉下降、再拉上升，和双蹼分开练。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA4', family: 'motor', id: 'aida4-pack', title: '打包与反向打包', detail: '在肺活量以内做打包和反向打包。', location: 'land' },
+  { school: 'AIDA', level: 'AIDA4', family: 'motor', id: 'aida4-bo', title: '黑视救护', detail: '从深度带回黑视同伴，出水后拖带并看护。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA4', family: 'motor', id: 'aida4-mask', title: '面镜进水自救', detail: '更深的面镜进水自救，气道始终不断。', location: 'water' },
+  { school: 'AIDA', level: 'AIDA4', family: 'motor', id: 'aida4-cramp', title: '抽筋自救', detail: '抽筋模拟里自己处理并完成上升。', location: 'water' },
+  // Molchanovs Wave 1
+  { school: 'Molchanovs', level: 'Wave 1', family: 'motor', id: 'w1-dyn', title: '双蹼动态', detail: '泳池双蹼把身体放平，踢腿效率优先。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 1', family: 'motor', id: 'w1-dnf', title: '无蹼游进', detail: '不用蹼做水平距离，先把手臂和滑行对齐。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 1', family: 'motor', id: 'w1-duck', title: '鸭式下潜', detail: '从水面高效入水，再开始下潜。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 1', family: 'motor', id: 'w1-eq', title: '耳压均衡', detail: '开放水域下潜时给耳朵均衡。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 1', family: 'motor', id: 'w1-fim', title: '拉绳下潜', detail: '沿绳下拉、上拉，和双蹼恒重分开练。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 1', family: 'motor', id: 'w1-buddy', title: '结伴', detail: '开放水域双蹼结伴，深度留在课程范围内。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 1', family: 'motor', id: 'w1-rescue', title: '黑视救护', detail: '水面静态、水平动态，以及深度黑视的救护。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 1', family: 'mental', id: 'w1-relax', title: '放松', detail: '用放松把屏气和动作做长，而不是加力。', location: 'land' },
+  { school: 'Molchanovs', level: 'Wave 1', family: 'mental', id: 'w1-visual', title: '下潜想象', detail: '入水前把这一潜从头到尾在心里走一遍。', location: 'land' },
+  // Wave 2
+  { school: 'Molchanovs', level: 'Wave 2', family: 'motor', id: 'w2-frenzel', title: 'Frenzel 均衡', detail: '把 Frenzel 做稳，并配合同步练习。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 2', family: 'motor', id: 'w2-reverse', title: '反向打包', detail: '反向打包，用来改善更深的补气。', location: 'land' },
+  { school: 'Molchanovs', level: 'Wave 2', family: 'motor', id: 'w2-fall', title: '自由落体', detail: '在双蹼恒重和自由潜降里把自由落体用上。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 2', family: 'motor', id: 'w2-dnf', title: '无蹼技术', detail: '无蹼的同步和滑行段再收一次。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 2', family: 'motor', id: 'w2-mono', title: '单蹼海豚踢', detail: '单蹼入门：髋发力的海豚踢。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 2', family: 'motor', id: 'w2-rescue', title: '深度救护', detail: '更深的结伴、救护，以及安全绳的使用。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 2', family: 'mental', id: 'w2-mind', title: '正念', detail: '静、动、深三种课里都用正念，而不是硬扛。', location: 'land' },
+  { school: 'Molchanovs', level: 'Wave 2', family: 'mental', id: 'w2-relax', title: '放松精调', detail: '把放松从“松开”收到能在动作里保持。', location: 'land' },
+  // Wave 3
+  { school: 'Molchanovs', level: 'Wave 3', family: 'motor', id: 'w3-mouth', title: '口充气均衡', detail: '干式打包、反向打包，再接到口充气均衡。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 3', family: 'motor', id: 'w3-frc', title: '残气量下潜', detail: '用功能残气量下潜，适应更深的胸腔压力。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 3', family: 'motor', id: 'w3-buddy', title: '深度结伴', detail: '从更深的位置给同伴做结伴。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 3', family: 'motor', id: 'w3-rescue', title: '深度救护', detail: '更深的救护，出水后接着拖带。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 3', family: 'mental', id: 'w3-deconc', title: '注意分散', detail: '下潜前把注意散开，不盯住单一点。', location: 'land' },
+  // Wave 4
+  { school: 'Molchanovs', level: 'Wave 4', family: 'motor', id: 'w4-charge', title: '口充气管理', detail: '在较浅处充好口充气，再管到更深。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 4', family: 'motor', id: 'w4-turn', title: '比赛转身', detail: '深度项目里的转身，按比赛动作来做。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 4', family: 'motor', id: 'w4-tune', title: '极限技术调整', detail: '泳池和深度的最大尝试，各自改技术而不是加狠。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 4', family: 'motor', id: 'w4-rescue', title: '黑视救护', detail: '从更深带回黑视同伴，拖带并做恢复呼吸。', location: 'water' },
+  { school: 'Molchanovs', level: 'Wave 4', family: 'motor', id: 'w4-pack', title: '肺打包', detail: '把肺打包做有效，并知道何时不做。', location: 'land' },
+  { school: 'Molchanovs', level: 'Wave 4', family: 'mental', id: 'w4-prep', title: '赛前准备', detail: '比赛前把心理和身体准备分开做完。', location: 'land' },
+  { school: 'Molchanovs', level: 'Wave 4', family: 'mental', id: 'w4-recover', title: '极限后恢复', detail: '最大一次之后做恢复，而不是立刻再来。', location: 'land' },
+]
+
+export const LEVEL_SKILL_POINTS: LevelSkillPoint[] = LEVEL_SKILL_ROWS.map((row) => ({
+  id: `ap-${row.id}`,
+  kind: 'skill',
+  title: row.title,
+  detail: row.detail,
+  modality: row.level,
+  location: row.location,
+  target: row.family === 'motor' ? '运动技巧' : '心理技术',
+  safety: '',
+  duration: '',
+  track: row.family === 'motor' ? 'motor' : 'ans',
+  school: row.school,
+  level: row.level,
+  family: row.family,
+}))
+
+export function skillFamilyLabel(family: SkillFamily): string {
+  return family === 'motor' ? '运动技巧' : '心理技术'
+}
+
 export function kindLabel(kind: string): string {
   return kind === 'skill' ? '技巧点' : '考核点'
 }

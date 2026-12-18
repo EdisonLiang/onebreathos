@@ -302,3 +302,148 @@ export function composeBoardCards(opts: {
       : []
   return [...fromSessions, ...fromSeeds, ...overviewSeeds]
 }
+
+const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})/
+
+export type BoardCycleProject = {
+  id: string
+  title: string
+  start_date?: string
+  end_date?: string
+  period_weeks?: number
+}
+
+export type SessionBoardCard = {
+  id: string
+  title: string
+  date: string
+  projectId: string
+  projectTitle: string
+  note: string
+}
+
+export type SessionBoard = {
+  days: string[]
+  cards: SessionBoardCard[]
+}
+
+function dayKey(value: string | undefined): string | null {
+  if (!value) return null
+  const m = DAY_RE.exec(value.trim())
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null
+}
+
+function utcDay(key: string): Date {
+  const m = DAY_RE.exec(key)!
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+}
+
+function formatUtc(d: Date): string {
+  const y = d.getUTCFullYear()
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(d.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function addUtcDays(key: string, n: number): string {
+  const d = utcDay(key)
+  d.setUTCDate(d.getUTCDate() + n)
+  return formatUtc(d)
+}
+
+/** Inclusive cycle of one project. Missing end uses start + period_weeks. */
+export function projectCycle(
+  project: BoardCycleProject,
+): { start: string; end: string } | null {
+  const start = dayKey(project.start_date)
+  if (!start) return null
+  let end = dayKey(project.end_date)
+  if (!end && project.period_weeks && project.period_weeks > 0) {
+    end = addUtcDays(start, project.period_weeks * 7 - 1)
+  }
+  if (!end) return null
+  return start <= end ? { start, end } : { start: end, end: start }
+}
+
+/**
+ * Days the calendar must show: the union of every project's cycle,
+ * widened to any session date that would otherwise have no cell.
+ */
+export function calendarDays(
+  projects: BoardCycleProject[],
+  sessionDates: string[],
+): string[] {
+  const keys: string[] = []
+  for (const p of projects) {
+    const cycle = projectCycle(p)
+    if (cycle) keys.push(cycle.start, cycle.end)
+  }
+  for (const raw of sessionDates) {
+    const key = dayKey(raw)
+    if (key) keys.push(key)
+  }
+  if (!keys.length) return []
+  keys.sort()
+  const start = keys[0]
+  const end = keys[keys.length - 1]
+  const days: string[] = []
+  for (let cur = start; cur <= end; cur = addUtcDays(cur, 1)) {
+    days.push(cur)
+    if (days.length > 400) break
+  }
+  return days
+}
+
+export function sessionTimeKey(date: string): string {
+  return date.trim()
+}
+
+/**
+ * Sessions only, ordered by session time.
+ * `days` always covers every project's cycle, even when cards are
+ * limited to the active project.
+ */
+export function sessionBoard(opts: {
+  projects: BoardCycleProject[]
+  sessions: BoardSessionRef[]
+  scope: 'all' | 'active'
+  activeProjectId: string | null
+}): SessionBoard {
+  const active = opts.projects.filter((p) => p.id === opts.activeProjectId)
+  const cardProjects = opts.scope === 'all' ? opts.projects : active
+  const projectIds = new Set(cardProjects.map((p) => p.id))
+  const byId = new Map(opts.projects.map((p) => [p.id, p]))
+  const cards: SessionBoardCard[] = []
+  for (const s of opts.sessions) {
+    if (!projectIds.has(s.project_id)) continue
+    const date = dayKey(s.date)
+    if (!date) continue
+    const project = byId.get(s.project_id)
+    if (!project) continue
+    cards.push({
+      id: s.id,
+      title: s.title,
+      date,
+      projectId: project.id,
+      projectTitle: project.title,
+      note: s.motor_goal || s.ans_goal || date,
+    })
+  }
+  cards.sort((a, b) => {
+    const byTime = sessionTimeKey(a.date).localeCompare(sessionTimeKey(b.date))
+    if (byTime) return byTime
+    const byTitle = a.title.localeCompare(b.title, 'zh')
+    if (byTitle) return byTitle
+    return a.id.localeCompare(b.id)
+  })
+  const days = calendarDays(
+    opts.projects,
+    cards.map((c) => c.date),
+  )
+  return { days, cards }
+}
+
+export function weekdayLabel(key: string): string {
+  const names = ['日', '一', '二', '三', '四', '五', '六']
+  return names[utcDay(key).getUTCDay()] || ''
+}

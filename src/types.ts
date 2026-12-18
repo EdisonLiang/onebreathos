@@ -119,13 +119,15 @@ export type FoSession = {
   plan_rounds?: number
   /** 计划 · 陆地：每组时长（秒） */
   plan_work_sec?: number
-  /** 计划 · 陆地 / 泳池：组间休息（秒） */
+  /** 计划 · 陆地：组间休息（秒） */
   plan_rest_sec?: number
+  /** 计划 · 泳池：池长（米） */
+  plan_pool_length_m?: number
   /** 计划 · 泳池：池深（米） */
   plan_pool_depth_m?: number
-  /** 计划 · 泳池：趟次 */
+  /** 计划 · 泳池：趟次（旧课次仍可读，计划细节不再问） */
   plan_laps?: number
-  /** 计划 · 深度：目标深度（米） */
+  /** 计划 · 深度：深度（米） */
   plan_target_depth_m?: number
   /** 计划 · 深度：下潜次数 */
   plan_dives?: number
@@ -375,8 +377,8 @@ export const ROOM_DEFS: {
   hint: string
 }[] = [
   { id: 'home', section: 'daily', nav: 'overview', label: '总看板', hint: '训练周期 · 地图' },
-  { id: 'board', section: 'daily', nav: 'overview', current: true, label: '周期白板', hint: '全项目负荷' },
-  { id: 'desk', section: 'daily', nav: 'current', current: true, label: '今日训练台', hint: '计划 · 课卡' },
+  { id: 'board', section: 'daily', nav: 'both', current: true, label: '周期白板', hint: '全项目负荷' },
+  { id: 'desk', section: 'daily', nav: 'current', current: true, label: '今日训练', hint: '计划 · 课卡' },
   { id: 'cabin', section: 'daily', nav: 'current', current: true, label: '专注舱', hint: '执行 · 计时' },
   { id: 'pool', section: 'daily', nav: 'both', current: true, label: '感觉池', hint: '收件 · 水灵' },
   // 深度仪 / 能力画像 under 总览「总览与日常」(not 周期工具); ability also current nav/tools

@@ -1,6 +1,7 @@
 import { TFile, type App } from 'obsidian'
 import type FreedivingOsPlugin from './main'
 import { FOLDERS, sanitizeFileName } from './paths'
+import { FO_SCHEMA } from './types'
 import { licenseGate } from './license'
 import { isUnauthorizedError } from './authErrors'
 import {
@@ -51,7 +52,7 @@ export type WikiPageCache = {
   fetchedAt: string
 }
 
-/** Vault path for one wiki page cache file, e.g. `…/pages/concept/skill-acquisition.json`. */
+/** Older JSON page path. New pages land in the Markdown note, not here. */
 export function wikiPageCachePath(slug: string): string {
   const parts = String(slug || 'index')
     .split('/')
@@ -579,22 +580,77 @@ export async function writeWikiPageCache(
   app: App,
   page: WikiPageCache,
 ): Promise<string | null> {
-  // 缓存是插件自己的账本 —— 未授权时安静跳过，功能仍可用（走内存 / 服务端）。
-  // 返回 null = 没写（别拿空串当路径用）。
+  return landPageArticle(app, page)
+}
+
+/**
+ * Fold one fetched page into its Obsidian note under `60-资源/词典/`.
+ * The drawer and 资料目录 read that note. A body that is no longer the
+ * keyword tree is the user's copy and is not replaced. The JSON page is
+ * removed once the note is the only copy.
+ */
+async function landPageArticle(
+  app: App,
+  page: WikiPageCache,
+): Promise<string | null> {
+  const text = (page.body || '').replace(/\r\n/g, '\n').trim()
+  if (!page.slug || !page.bodyFull || !text) return null
   if (!licenseGate('cacheDict', { quiet: true })) return null
-  const path = wikiPageCachePath(page.slug)
-  const folder = path.includes('/')
-    ? path.slice(0, path.lastIndexOf('/'))
-    : WIKI_PAGES_DIR
-  await ensureFolderTree(app, folder)
-  const body = JSON.stringify(page, null, 2)
+  const path = dictNotePath(page.slug)
+  await ensureFolderTree(app, path.split('/').slice(0, -1).join('/'))
   const existing = app.vault.getAbstractFileByPath(path)
-  if (existing instanceof TFile) {
-    await app.vault.modify(existing, body)
+  if (!(existing instanceof TFile)) {
+    const group = page.slug.split('/').filter(Boolean)[0] || '未分类'
+    const fm = [
+      `fo_schema: ${FO_SCHEMA}`,
+      'fo_type: dict_keyword',
+      `fo_slug: ${yamlQuote(page.slug)}`,
+      `title: ${yamlQuote(page.title || page.slug)}`,
+      `menu: ${yamlQuote(group)}`,
+      'category_path:',
+      `  - ${yamlQuote(group)}`,
+    ].join('\n')
+    await app.vault.create(path, `---\n${fm}\n---\n\n${text}\n`)
   } else {
-    await app.vault.create(path, body)
+    const raw = await app.vault.read(existing)
+    const split = splitNote(raw)
+    if (split && treeOwnedByFrontmatter(split.fm, split.body)) {
+      const next = `---\n${split.fm.trim()}\n---\n\n${text}\n`
+      if (next !== raw.replace(/\r\n/g, '\n')) {
+        await app.vault.modify(existing, next)
+      }
+    }
   }
+  const note = await readDictNoteArticle(app, page.slug)
+  if (!note || note.treeOwned || !note.body.trim()) return null
+  const json = app.vault.getAbstractFileByPath(wikiPageCachePath(page.slug))
+  if (json instanceof TFile) await app.vault.delete(json)
   return path
+}
+
+/** One pass: every JSON page becomes the Markdown note, then the JSON goes. */
+async function landCachedWikiPages(plugin: FreedivingOsPlugin): Promise<void> {
+  const files = plugin.app.vault
+    .getFiles()
+    .filter(
+      (f) => f.path.startsWith(`${WIKI_PAGES_DIR}/`) && f.extension === 'json',
+    )
+  for (const file of files) {
+    try {
+      const page = JSON.parse(await plugin.app.vault.read(file)) as WikiPageCache
+      const path = await landPageArticle(plugin.app, page)
+      if (!path) continue
+      const node = plugin.dictCatalog.nodes.find((n) => n.slug === page.slug)
+      if (node) {
+        const note = await readDictNoteArticle(plugin.app, page.slug)
+        if (note && !note.treeOwned && note.body.trim()) {
+          applyArticleToCatalog(plugin, node.id, note.body)
+        }
+      }
+    } catch {
+      /* leave this JSON; the note stays as it was */
+    }
+  }
 }
 
 async function applyPageCacheToCatalog(
@@ -719,6 +775,308 @@ export async function writeWikiTreeCache(
   }
 }
 
+export type DictKeywordSyncResult = {
+  /** Markdown notes now in the keyword folder, including ones this sync did not touch. */
+  notes: number
+  created: number
+  updated: number
+  /** Existing note bodies left alone because they no longer match the tree. */
+  keptBodies: number
+  /** Cache entries the index did not list (local extras, including 未分类). */
+  extras: number
+  pages: number
+}
+
+function yamlQuote(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ')}"`
+}
+
+function keywordPath(node: Pick<WikiNode, 'menuId' | 'categoryPath'>): string[] {
+  if (node.categoryPath?.length) return node.categoryPath
+  return [node.menuId || '未分类']
+}
+
+/** Nested list of the category path. Not the article and not the summary. */
+export function keywordTreeBody(title: string, path: string[]): string {
+  const lines = [`# ${title}`, '']
+  const segs = path.length ? path : ['未分类']
+  segs.forEach((seg, i) => {
+    lines.push(`${'  '.repeat(i)}- ${seg}`)
+  })
+  return `${lines.join('\n')}\n`
+}
+
+function dictNotePath(slug: string): string {
+  const safe = slug
+    .split('/')
+    .map((part) => sanitizeFileName(part) || 'entry')
+    .join('/')
+  return `${FOLDERS.dictNotes}/${safe}.md`
+}
+
+/** The one Markdown note for a keyword. Drawer and catalogue both read this file. */
+export function dictKeywordNotePath(slug: string): string {
+  return dictNotePath(slug)
+}
+
+export async function readDictNoteArticle(
+  app: App,
+  slug: string,
+): Promise<{ path: string; body: string; treeOwned: boolean } | null> {
+  if (!slug) return null
+  const path = dictNotePath(slug)
+  const file = app.vault.getAbstractFileByPath(path)
+  if (!(file instanceof TFile)) return null
+  const raw = await app.vault.read(file)
+  const split = splitNote(raw)
+  if (!split) return { path, body: raw.trim(), treeOwned: false }
+  return {
+    path,
+    body: split.body.replace(/^\n/, '').trim(),
+    treeOwned: treeOwnedByFrontmatter(split.fm, split.body),
+  }
+}
+
+/**
+ * Write the article into the keyword note.
+ * A body that is no longer the generated keyword tree stays as the user left it.
+ * Returns the note path. Does not write a second copy.
+ */
+async function writeDictArticleIntoNote(
+  plugin: FreedivingOsPlugin,
+  node: WikiNode,
+  article: string,
+): Promise<string | null> {
+  const text = article.replace(/\r\n/g, '\n').trim()
+  if (!node.slug || !text) return null
+  if (!licenseGate('cacheDict', { quiet: true })) return null
+  const path = dictNotePath(node.slug)
+  const nextRaw = `---\n${dictNoteFrontmatter(node)}\n---\n\n${text}\n`
+  await ensureFolderTree(plugin.app, path.split('/').slice(0, -1).join('/'))
+  const existing = plugin.app.vault.getAbstractFileByPath(path)
+  if (!(existing instanceof TFile)) {
+    await plugin.app.vault.create(path, nextRaw)
+    return path
+  }
+  const raw = await plugin.app.vault.read(existing)
+  const split = splitNote(raw)
+  if (!split || !treeOwnedByFrontmatter(split.fm, split.body)) return path
+  if (nextRaw !== raw.replace(/\r\n/g, '\n')) {
+    await plugin.app.vault.modify(existing, nextRaw)
+  }
+  return path
+}
+
+function applyArticleToCatalog(
+  plugin: FreedivingOsPlugin,
+  nodeId: string,
+  body: string,
+): void {
+  const idx = plugin.dictCatalog.nodes.findIndex((n) => n.id === nodeId)
+  if (idx < 0) return
+  const prev = plugin.dictCatalog.nodes[idx]
+  plugin.dictCatalog.nodes[idx] = {
+    ...prev,
+    body,
+    bodyFull: true,
+    linksTo: prev.linksTo ?? [],
+    linkedFrom: prev.linkedFrom ?? [],
+    updatedAt: prev.updatedAt,
+  }
+  plugin.dictCatalog.entries = plugin.dictCatalog.nodes.map(nodeToEntry)
+}
+
+function dictNoteFrontmatter(node: WikiNode): string {
+  const path = keywordPath(node)
+  return [
+    `fo_schema: ${FO_SCHEMA}`,
+    'fo_type: dict_keyword',
+    `fo_slug: ${yamlQuote(node.slug)}`,
+    `title: ${yamlQuote(node.title)}`,
+    `menu: ${yamlQuote(path[0] || '未分类')}`,
+    'category_path:',
+    ...path.map((seg) => `  - ${yamlQuote(seg)}`),
+  ].join('\n')
+}
+
+function unquoteYaml(value: string): string {
+  return value.replace(/\\"/g, '"').replace(/\\\\/g, '\\')
+}
+
+function treeOwnedByFrontmatter(fm: string, body: string): boolean {
+  const titleMatch = fm.match(/^title:\s*"((?:\\.|[^"])*)"/m)
+  const title = titleMatch ? unquoteYaml(titleMatch[1]) : ''
+  const path: string[] = []
+  let inPath = false
+  for (const line of fm.split('\n')) {
+    if (line.startsWith('category_path:')) {
+      inPath = true
+      continue
+    }
+    if (!inPath) continue
+    const item = line.match(/^\s+-\s+"((?:\\.|[^"])*)"/)
+    if (!item) break
+    path.push(unquoteYaml(item[1]))
+  }
+  const trimmed = body.replace(/\r\n/g, '\n').trim()
+  if (!trimmed) return true
+  return trimmed === keywordTreeBody(title, path).trim()
+}
+
+function splitNote(raw: string): { fm: string; body: string } | null {
+  if (!raw.startsWith('---\n')) return null
+  const end = raw.indexOf('\n---', 4)
+  if (end < 0) return null
+  return {
+    fm: raw.slice(4, end),
+    body: raw.slice(end + 4).replace(/^\n/, ''),
+  }
+}
+
+/**
+ * Pull the published wiki index and store the keyword tree as Markdown notes.
+ * Summaries and article bodies are not written. Local extras and 未分类 stay.
+ * A note body that no longer matches the tree we wrote is left as the user edited it.
+ * One cache write, after every index page has been read.
+ */
+export async function syncDictKeywordNotes(
+  plugin: FreedivingOsPlugin,
+  opts?: { onPage?: (page: number) => void; onNotes?: (done: number, total: number) => void },
+): Promise<DictKeywordSyncResult> {
+  if (!licenseGate('cacheDict')) {
+    throw new Error('未授权')
+  }
+  const sid = kbServerId(plugin)
+  if (!sid) throw new Error('没有可用的词典服务器')
+  if (!plugin.mcp.isConnected(sid)) await plugin.mcp.connect(sid)
+  const kbId = await resolveDiveBuddyKbId(plugin)
+  if (!kbId) throw new Error('词库服务器没有知识库')
+  const kbName = plugin.dictCatalog.kbName
+  const call = async (name: string, args: Record<string, unknown> = {}) =>
+    plugin.mcp.toolText(await plugin.mcp.callTool(sid, name, args))
+
+  let pages = 0
+  const merged = await fetchWikiIndexUncapped(call, kbId, {
+    onPage: (page) => {
+      pages = page
+      opts?.onPage?.(page)
+    },
+  })
+  if (merged?.unpublished) throw new Error('词库尚未发布')
+  if (!merged?.groups.length) throw new Error('词库服务器没有词条')
+  const parsed = parseWikiIndexFromGroups(merged.groups)
+  if (!parsed.nodes.length) throw new Error('词库服务器没有词条')
+
+  const prev = await readWikiTreeCache(plugin.app)
+  const prevNodes = prev?.nodes || []
+  const prevBySlug = new Map(
+    prevNodes.filter((n) => n.slug).map((n) => [n.slug, n] as const),
+  )
+  const now = new Date().toISOString()
+  const seen = new Set<string>()
+  const nodes: WikiNode[] = []
+  for (const n of parsed.nodes) {
+    if (!n.slug || seen.has(n.slug)) continue
+    seen.add(n.slug)
+    const old = prevBySlug.get(n.slug)
+    if (old) {
+      nodes.push({
+        ...old,
+        menuId: n.menuId,
+        categoryId: n.categoryId ?? old.categoryId,
+        categoryPath: n.categoryPath ?? old.categoryPath,
+        title: n.title || old.title,
+        summary: old.summary,
+        body: old.body,
+        knowledgeId: old.knowledgeId,
+      })
+      continue
+    }
+    nodes.push({
+      id: n.id,
+      menuId: n.menuId,
+      categoryId: n.categoryId,
+      categoryPath: n.categoryPath,
+      slug: n.slug,
+      title: n.title,
+      summary: '',
+      body: '',
+      bodyFull: false,
+      updatedAt: now,
+    })
+  }
+  let extras = 0
+  for (const old of prevNodes) {
+    if (!old.slug || seen.has(old.slug)) continue
+    seen.add(old.slug)
+    extras += 1
+    nodes.push(old)
+  }
+
+  const menus = hasConceptSubcatTaxonomy(nodes)
+    ? rebuildMenusFromConceptNodes(nodes)
+    : normalizeDictMenus(parsed.menus, nodes)
+  const directoryTotals: WikiTreeCache['directoryTotals'] = {}
+  for (const g of merged.groups) {
+    const key = wikiTypeKey(g.type || '')
+    if (
+      (key === 'concept' || key === 'entity' || key === 'summary') &&
+      typeof g.total === 'number'
+    ) {
+      directoryTotals[key] = g.total
+    }
+  }
+  const tree: WikiTreeCache = {
+    version: 1,
+    kbId,
+    kbName: kbName || prev?.kbName || null,
+    syncedAt: now,
+    menus,
+    nodes,
+    directoryTotals,
+  }
+  await writeWikiTreeCache(plugin.app, tree)
+
+  await ensureFolderTree(plugin.app, FOLDERS.dictNotes)
+  let created = 0
+  let updated = 0
+  let keptBodies = 0
+  const total = nodes.length
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]
+    if (!node.slug) continue
+    const path = dictNotePath(node.slug)
+    const nextBody = keywordTreeBody(node.title, keywordPath(node))
+    const nextRaw = `---\n${dictNoteFrontmatter(node)}\n---\n\n${nextBody}`
+    await ensureFolderTree(plugin.app, path.split('/').slice(0, -1).join('/'))
+    const existing = plugin.app.vault.getAbstractFileByPath(path)
+    if (!(existing instanceof TFile)) {
+      await plugin.app.vault.create(path, nextRaw)
+      created += 1
+    } else {
+      const raw = await plugin.app.vault.read(existing)
+      const split = splitNote(raw)
+      // A note that is not the tree we wrote stays as the user left it.
+      if (!split || !treeOwnedByFrontmatter(split.fm, split.body)) {
+        keptBodies += 1
+      } else if (nextRaw !== raw.replace(/\r\n/g, '\n')) {
+        await plugin.app.vault.modify(existing, nextRaw)
+        updated += 1
+      }
+    }
+    if (i % 20 === 19) {
+      opts?.onNotes?.(i + 1, total)
+      await sleepMs(0)
+    }
+  }
+  opts?.onNotes?.(total, total)
+  applyCache(plugin, tree, 'mcp')
+  const notes = plugin.app.vault
+    .getMarkdownFiles()
+    .filter((f) => f.path.startsWith(`${FOLDERS.dictNotes}/`)).length
+  return { notes, created, updated, keptBodies, extras, pages }
+}
+
 function applyCache(
   plugin: FreedivingOsPlugin,
   cache: WikiTreeCache,
@@ -742,8 +1100,8 @@ function applyCache(
 }
 
 /**
- * Load vault cache first; if MCP connected, sync wiki/docs → vault → memory.
- * Offline: use cache; if no cache, static seed.
+ * Load the vault cache. Opening a page stops there.
+ * A forced refresh (资料分类) is what reads wiki_index from the server.
  * Concurrent callers share one in-flight promise (force coalesces after).
  */
 export async function ensureDictCatalog(
@@ -794,16 +1152,15 @@ async function runEnsureDictCatalog(
   const sid = kbServerId(plugin)
   const cfg = plugin.data.mcpServers.find((s) => s.id === sid)
 
-  // 1) hydrate from vault cache unless forcing a blank slate.
-  //    Stop here. 「同步词库」 is the explicit server pull.
+  // Opening the drawer or the catalogue must not call wiki_index.
+  // 「资料分类」 passes force; that is the server read.
   if (!force) {
     const cached = await readWikiTreeCache(plugin.app)
     if (cached?.nodes?.length) {
-      return applyCache(plugin, cached, 'cache')
+      applyCache(plugin, cached, 'cache')
+      await landCachedWikiPages(plugin)
+      return plugin.dictCatalog
     }
-  }
-
-  if (!cfg || !cfg.enabled) {
     if (plugin.dictCatalog.nodes.length && plugin.dictCatalog.source !== 'static') {
       return plugin.dictCatalog
     }
@@ -811,22 +1168,11 @@ async function runEnsureDictCatalog(
     return plugin.dictCatalog
   }
 
-  if (
-    !force &&
-    plugin.dictCatalog.source === 'mcp' &&
-    plugin.dictCatalog.status === 'ready' &&
-    plugin.dictCatalog.nodes.length
-  ) {
-    return plugin.dictCatalog
-  }
-
-  // Offline / already hydrated: skip MCP until force sync
-  if (
-    !force &&
-    plugin.dictCatalog.source === 'cache' &&
-    plugin.dictCatalog.nodes.length > 1 &&
-    !plugin.mcp.isConnected(kbServerId(plugin))
-  ) {
+  if (!cfg || !cfg.enabled) {
+    if (plugin.dictCatalog.nodes.length && plugin.dictCatalog.source !== 'static') {
+      return plugin.dictCatalog
+    }
+    plugin.dictCatalog = { ...emptyDictCatalog(), status: 'ready', source: 'static' }
     return plugin.dictCatalog
   }
 
@@ -841,23 +1187,10 @@ async function runEnsureDictCatalog(
       await plugin.mcp.connect(kbServerId(plugin))
     }
     const tree = await syncWikiTreeFromMcp(plugin)
-    // Merge prior search-harvested nodes (wiki_index alone caps at 200/type)
-    const prev = await readWikiTreeCache(plugin.app)
-    if (prev?.nodes?.length) {
-      const seen = new Set(tree.nodes.map((n) => n.slug))
-      for (const n of prev.nodes) {
-        if (seen.has(n.slug)) continue
-        seen.add(n.slug)
-        tree.nodes.push(n)
-      }
-      if (hasConceptSubcatTaxonomy(tree.nodes)) {
-        tree.menus = rebuildMenusFromConceptNodes(tree.nodes)
-      } else {
-        tree.menus = normalizeDictMenus(tree.menus, tree.nodes)
-      }
-    }
     await writeWikiTreeCache(plugin.app, tree)
-    return applyCache(plugin, tree, 'mcp')
+    applyCache(plugin, tree, 'mcp')
+    await landCachedWikiPages(plugin)
+    return plugin.dictCatalog
   } catch (e) {
     const msg = sanitize(e instanceof Error ? e.message : String(e))
     const kind: 'unauthorized' | 'other' = isUnauthorizedError(e)
@@ -870,7 +1203,8 @@ async function runEnsureDictCatalog(
       st.error = msg
       st.errorKind = kind
       plugin.dictCatalog = st
-      return st
+      await landCachedWikiPages(plugin)
+      return plugin.dictCatalog
     }
     plugin.dictCatalog = {
       ...emptyDictCatalog(),
@@ -935,7 +1269,8 @@ async function syncWikiTreeFromMcp(
       for (const n of parsed.nodes) {
         nodes.push({
           ...n,
-          body: n.summary || n.title,
+          summary: '',
+          body: '',
           updatedAt: now,
         })
       }
@@ -993,6 +1328,47 @@ async function syncWikiTreeFromMcp(
 
   if (!nodes.length) throw new Error('MCP returned no wiki/dict nodes')
 
+  // Index rows update category and title. Summaries and article bodies stay
+  // as stored. Entries the index does not list stay in the cache.
+  const prevNodes = (await readWikiTreeCache(plugin.app))?.nodes || []
+  const prevBySlug = new Map(
+    prevNodes.filter((n) => n.slug).map((n) => [n.slug, n] as const),
+  )
+  const seen = new Set<string>()
+  const kept: WikiNode[] = []
+  for (const n of nodes) {
+    if (!n.slug || seen.has(n.slug)) continue
+    seen.add(n.slug)
+    const old = prevBySlug.get(n.slug)
+    if (old) {
+      kept.push({
+        ...old,
+        menuId: n.menuId,
+        categoryId: n.categoryId ?? old.categoryId,
+        categoryPath: n.categoryPath ?? old.categoryPath,
+        title: n.title || old.title,
+        summary: old.summary,
+        body: old.body,
+        knowledgeId: old.knowledgeId || n.knowledgeId,
+      })
+      continue
+    }
+    kept.push({
+      ...n,
+      summary: '',
+      body: '',
+      bodyFull: false,
+    })
+  }
+  for (const old of prevNodes) {
+    if (!old.slug || seen.has(old.slug)) continue
+    seen.add(old.slug)
+    kept.push(old)
+  }
+  nodes = kept
+  if (hasConceptSubcatTaxonomy(nodes)) {
+    menus = rebuildMenusFromConceptNodes(nodes)
+  }
   menus = normalizeDictMenus(menus, nodes)
 
   return {
@@ -1076,19 +1452,21 @@ export async function listAllKbDocuments(
 }
 
 /**
- * One `wiki_index` page. The published tool only accepts `knowledge_base_id`
- * and `limit` (max 200). Live checks on 2026-12-15: `page`, `page_size`,
- * `cursor`, `next_cursor`, `offset`, `skip`, `start` all return the same
- * first page, so following `next_cursor` only re-downloads it.
+ * One `wiki_index` page. The tool accepts `next_cursor` and `offset`;
+ * `next_cursor` wins, so this client sends only that. The first call
+ * omits it. Each response holds at most 200 rows per type.
  */
 async function readWikiIndexPage(
   call: (name: string, args?: Record<string, unknown>) => Promise<string>,
   kbId: string,
+  cursor?: string,
 ): Promise<{ groups: WikiIndexGroup[]; unpublished?: boolean }> {
-  const text = await call('wiki_index', {
+  const args: Record<string, unknown> = {
     knowledge_base_id: kbId,
     limit: WIKI_INDEX_PAGE_MAX,
-  })
+  }
+  if (cursor) args.next_cursor = cursor
+  const text = await call('wiki_index', args)
   if (headHas(text, /not published/i)) return { groups: [], unpublished: true }
   if (headHas(text, /rate limit/i)) {
     throw new Error('词库服务限流，稍后再试')
@@ -1427,6 +1805,8 @@ type WikiIndexGroup = {
 
 /** DiveBuddy wiki_index hard max per type per request (schema: max 200). */
 const WIKI_INDEX_PAGE_MAX = 200
+/** Safety stop if a cursor never clears. A full index is a handful of pages. */
+const WIKI_INDEX_MAX_PAGES = 40
 /** wiki_search hard max per request. */
 const WIKI_SEARCH_PAGE_MAX = 50
 
@@ -1528,26 +1908,88 @@ function rebuildMenusFromConceptNodes(nodes: WikiNode[]): WikiMenu[] {
     )
 }
 
+/** Resume token from any group that still has one. One cursor covers every type. */
+function wikiIndexNextCursor(groups: WikiIndexGroup[]): string | null {
+  for (const g of groups) {
+    if (g.next_cursor == null) continue
+    const cursor = String(g.next_cursor).trim()
+    if (cursor) return cursor
+  }
+  return null
+}
+
+function wikiIndexItemKey(item: WikiIndexItem): string {
+  return (item.slug || item.title || item.name || '').trim()
+}
+
+function appendWikiIndexGroup(
+  prev: WikiIndexGroup,
+  page: WikiIndexGroup,
+): WikiIndexGroup {
+  const seen = new Set(groupItems(prev).map(wikiIndexItemKey).filter(Boolean))
+  const items = [...groupItems(prev)]
+  for (const item of groupItems(page)) {
+    const key = wikiIndexItemKey(item)
+    if (key && seen.has(key)) continue
+    if (key) seen.add(key)
+    items.push(item)
+  }
+  return {
+    ...prev,
+    total: typeof page.total === 'number' ? page.total : prev.total,
+    items,
+    pages: undefined,
+    next_cursor: page.next_cursor,
+  }
+}
+
 /**
- * One wiki_index page. The server ignores cursor and page arguments,
- * so a follow-up request is the same first page again.
+ * Read every wiki_index page. The first call omits the cursor. Each later
+ * call sends `next_cursor` from any group that still has one. Stop when
+ * every group omits it, or when the same cursor comes back.
  */
 async function fetchWikiIndexUncapped(
   call: (name: string, args?: Record<string, unknown>) => Promise<string>,
   kbId: string,
+  opts?: { onPage?: (page: number) => void },
 ): Promise<{
   groups: WikiIndexGroup[]
   conceptTotal?: number
   unpublished?: boolean
 } | null> {
-  const page = await readWikiIndexPage(call, kbId)
-  if (page.unpublished) return { groups: [], unpublished: true }
-  if (!page.groups.length) return null
-  const concept = page.groups.find(
+  const byType = new Map<string, WikiIndexGroup>()
+  let cursor: string | undefined
+  const seenCursors = new Set<string>()
+  for (let page = 0; page < WIKI_INDEX_MAX_PAGES; page++) {
+    const res = await readWikiIndexPage(call, kbId, cursor)
+    opts?.onPage?.(page + 1)
+    if (res.unpublished) return { groups: [], unpublished: true }
+    if (!res.groups.length) {
+      if (page === 0) return null
+      break
+    }
+    for (const g of res.groups) {
+      const key = wikiTypeKey(g.type || g.title || g.label || g.name || 'wiki')
+      const prev = byType.get(key)
+      byType.set(key, prev ? appendWikiIndexGroup(prev, g) : {
+        ...g,
+        items: [...groupItems(g)],
+        pages: undefined,
+      })
+    }
+    const next = wikiIndexNextCursor(res.groups)
+    if (!next || next === cursor || seenCursors.has(next)) break
+    seenCursors.add(next)
+    cursor = next
+    await sleepMs(DICT_SYNC_PAUSE_MS)
+  }
+  if (!byType.size) return null
+  const groups = [...byType.values()]
+  const concept = groups.find(
     (g) => wikiTypeKey(g.type || g.title || '') === 'concept',
   )
   return {
-    groups: page.groups,
+    groups,
     conceptTotal:
       typeof concept?.total === 'number' ? concept.total : undefined,
   }
@@ -1804,7 +2246,12 @@ async function buildTreeFromDocuments(
 }
 
 /** Local + optional remote search over cached nodes. */
-/** Detail: local `pages/<slug>.json` first; MCP wiki_read only when missing. */
+/**
+ * Detail for 词典抽屉 and 资料目录.
+ * Both read the one Markdown note under `60-资源/词典/`.
+ * A keyword-tree placeholder can be replaced with the article.
+ * A body the user edited is not overwritten, and is what both surfaces show.
+ */
 export async function hydrateDictEntry(
   plugin: FreedivingOsPlugin,
   entry: DictEntry,
@@ -1816,17 +2263,33 @@ export async function hydrateDictEntry(
       ? entry.id.slice('mcp:wiki:'.length)
       : entry.en?.toLowerCase() || '')
 
-  // 1) Memory already full
+  const noteBody = async (): Promise<string | null> => {
+    if (!slug) return null
+    const note = await readDictNoteArticle(plugin.app, slug)
+    if (!note || note.treeOwned || !note.body.trim()) return null
+    return note.body
+  }
+
+  const edited = await noteBody()
+  if (edited) {
+    applyArticleToCatalog(plugin, entry.id, edited)
+    return { ...entry, body: edited, title: node?.title || entry.title }
+  }
+
+  // 1) Memory already has the article — fold it into the note, do not write JSON.
   if (
     node?.bodyFull &&
     node.body &&
     (node.linkedFrom !== undefined || node.linksTo !== undefined)
   ) {
-    // Ensure per-slug vault file exists (migrate from tree-only body).
     if (slug) {
       try {
-        const existing = await readWikiPageCache(plugin.app, slug)
-        if (!existing) await persistNodePageCache(plugin, node)
+        await writeDictArticleIntoNote(plugin, node, node.body)
+        const kept = await noteBody()
+        if (kept) {
+          applyArticleToCatalog(plugin, entry.id, kept)
+          return { ...entry, body: kept, title: node.title || entry.title }
+        }
       } catch {
         /* ignore */
       }
@@ -1834,20 +2297,24 @@ export async function hydrateDictEntry(
     return nodeToEntry(node)
   }
 
-  // 2) Vault per-slug page cache (offline)
+  // 2) Older JSON page cache is only a migration source into the note.
   if (slug) {
     const page = await readWikiPageCache(plugin.app, slug)
-    if (page?.bodyFull && page.body) {
-      await applyPageCacheToCatalog(plugin, entry.id, page)
-      node = plugin.dictCatalog.nodes.find((n) => n.id === entry.id)
+    if (page?.bodyFull && page.body && node) {
+      try {
+        await writeDictArticleIntoNote(plugin, node, page.body)
+      } catch {
+        /* ignore */
+      }
+      const kept = (await noteBody()) || page.body
+      applyArticleToCatalog(plugin, entry.id, kept)
       if (
         page.linkedFrom !== undefined ||
         page.linksTo !== undefined ||
         !plugin.mcp.isConnected(kbServerId(plugin))
       ) {
-        return { ...entry, body: page.body, title: page.title || entry.title }
+        return { ...entry, body: kept, title: page.title || entry.title }
       }
-      // else fall through to optional MCP refresh for missing relationship fields
     }
   }
 
@@ -2002,24 +2469,16 @@ async function patchNodeBody(
   }
   plugin.dictCatalog.nodes[idx] = next
   plugin.dictCatalog.entries = plugin.dictCatalog.nodes.map(nodeToEntry)
-  const cache: WikiTreeCache = {
-    version: 1,
-    kbId: plugin.dictCatalog.kbId,
-    kbName: plugin.dictCatalog.kbName,
-    syncedAt: plugin.dictCatalog.loadedAt || new Date().toISOString(),
-    menus: plugin.dictCatalog.menus,
-    nodes: plugin.dictCatalog.nodes,
-    directoryTotals: plugin.dictCatalog.directoryTotals,
-  }
   try {
-    await writeWikiTreeCache(plugin.app, cache)
+    await writeDictArticleIntoNote(plugin, next, patch.body)
+    if (next.slug) {
+      const note = await readDictNoteArticle(plugin.app, next.slug)
+      if (note && !note.treeOwned && note.body.trim() && note.body.trim() !== patch.body.trim()) {
+        plugin.dictCatalog.nodes[idx] = { ...next, body: note.body }
+        plugin.dictCatalog.entries = plugin.dictCatalog.nodes.map(nodeToEntry)
+      }
+    }
   } catch {
-    /* ignore persist errors */
-  }
-  // Per-slug vault file for offline 资料目录 (body + linked_from / links / sources).
-  try {
-    await persistNodePageCache(plugin, next)
-  } catch {
-    /* ignore page-cache persist errors */
+    /* ignore note persist errors */
   }
 }
