@@ -8,10 +8,10 @@ import { TRAINING_TYPES, type FoSession, type FoSetCard, type TrainingType } fro
  * 所以每种类型只问自己该问的问题。
  * - 陆地：场地 + 组数 + 每组时长 + 组间休息（挂计时器）
  * - 泳池：池长 + 池深
- * - 深度：深度
+ * - 深度：目标深度 + 深度上限（上限是课次自己的天花板，目标深度不许越过它）
  */
 
-/** 计划细节字段键 —— 课次 frontmatter 里的 `plan_*` */
+/** 计划细节字段键 —— 课次 frontmatter 里的 `plan_*`，外加深度上限 `max_depth` */
 export type PlanFieldKey =
   | 'plan_venue'
   | 'plan_rounds'
@@ -22,15 +22,16 @@ export type PlanFieldKey =
   | 'plan_laps'
   | 'plan_target_depth_m'
   | 'plan_dives'
+  | 'max_depth'
 
 /** 每种训练类型要设哪些计划细节（顺序即表单顺序） */
 export const TRAINING_PLAN_FIELDS: Record<TrainingType, PlanFieldKey[]> = {
   land: ['plan_venue', 'plan_rounds', 'plan_work_sec', 'plan_rest_sec'],
   pool: ['plan_pool_length_m', 'plan_pool_depth_m'],
-  deep: ['plan_target_depth_m'],
+  deep: ['plan_target_depth_m', 'max_depth'],
 }
 
-/** 全部计划字段键 —— 换训练类型时把不属于新类型的字段清掉 */
+/** 全部计划字段键 */
 export const PLAN_FIELD_KEYS: PlanFieldKey[] = [
   'plan_venue',
   'plan_rounds',
@@ -41,6 +42,7 @@ export const PLAN_FIELD_KEYS: PlanFieldKey[] = [
   'plan_laps',
   'plan_target_depth_m',
   'plan_dives',
+  'max_depth',
 ]
 
 /** 字段元信息 —— 标签 / 输入类型 / 单位 */
@@ -57,6 +59,7 @@ export const PLAN_FIELD_META: Record<
   plan_laps: { labelKey: 'training.laps', kind: 'number' },
   plan_target_depth_m: { labelKey: 'training.targetDepth', kind: 'number' },
   plan_dives: { labelKey: 'training.dives', kind: 'number' },
+  max_depth: { labelKey: 'training.maxDepth', kind: 'number' },
 }
 
 /** 训练类型标签 */
@@ -113,9 +116,11 @@ export function planSummaryLines(session: {
   if (fields.has('plan_laps') && session.plan_laps != null)
     out.push(`趟次 ${session.plan_laps}`)
   if (fields.has('plan_target_depth_m') && session.plan_target_depth_m != null)
-    out.push(`深度 ${session.plan_target_depth_m}m`)
+    out.push(`目标深度 ${session.plan_target_depth_m}m`)
   if (fields.has('plan_dives') && session.plan_dives != null)
     out.push(`下潜 ${session.plan_dives} 次`)
+  if (fields.has('max_depth') && session.max_depth != null)
+    out.push(`深度上限 ${session.max_depth}m`)
   return out
 }
 

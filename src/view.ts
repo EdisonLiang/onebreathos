@@ -1882,7 +1882,7 @@ export class FreedivingMainView extends ItemView {
         type === 'pool'
           ? '泳池课只设池长和池深。'
           : type === 'deep'
-            ? '深度课只设深度。'
+            ? '深度课设目标深度与深度上限 —— 目标深度不许越过上限。'
             : '陆地课只设场地、组数、每组时长和组间休息。',
     })
 
@@ -1906,13 +1906,12 @@ export class FreedivingMainView extends ItemView {
     }
 
     // 深度课的安全提醒 —— 界面上必须看得见「须有看护 · 不独潜」。
-    // 深度上限不再有输入格（0.5.166 起深度课只设深度），所以上限取课次自己的
-    // max_depth：老课次读得到，新课次没上限时提醒改成「先设上限」的措辞。
+    // 深度上限是课次自己的天花板（表单里有一格），目标深度不许越过它。
     const noteEl = panel.createDiv({ cls: 'fo-plan-note' })
     const refreshNote = () => {
       const note = planSafetyNote(type, {
         plan_target_depth_m: readPlanNumber(inputs.plan_target_depth_m),
-        max_depth: session.max_depth,
+        max_depth: readPlanNumber(inputs.max_depth) ?? session.max_depth,
       })
       noteEl.setText(note ?? '')
       noteEl.toggleClass('is-on', !!note)
@@ -1945,16 +1944,21 @@ export class FreedivingMainView extends ItemView {
       const value = readPlanValue(inputs[key], meta.kind)
       patch[key] = value == null ? null : value
     }
-    // 深度课：目标深度不许越过课次深度上限。
-    // 上限从课次自己读（表单里没有这一格了）—— 没有上限就不拦，
-    // 但上面的安全提醒会写着「须有看护 · 不独潜 · 先设上限」。
+    // 深度课：目标深度必须有天花板，而且不许越过它。
+    // 上限那一格留空 = 没改 —— 不许顺手把课次已有的天花板抹掉。
     if (type === 'deep') {
       const target = readPlanNumber(inputs.plan_target_depth_m)
-      const ceiling = session.max_depth
+      const ceiling = readPlanNumber(inputs.max_depth) ?? session.max_depth ?? null
+      if (target != null && ceiling == null) {
+        // 有目标深度就必须有上限 —— 目标深度不能没有天花板。
+        new Notice(t('training.depthNeedsCeiling'))
+        return
+      }
       if (target != null && ceiling != null && target > ceiling) {
         new Notice(t('training.depthOverCeiling', { target, ceiling }))
         return
       }
+      patch.max_depth = ceiling
     }
     const merged = {
       training_type: type,
@@ -1968,7 +1972,7 @@ export class FreedivingMainView extends ItemView {
       plan_laps: asNumber(patch.plan_laps),
       plan_target_depth_m: asNumber(patch.plan_target_depth_m),
       plan_dives: asNumber(patch.plan_dives),
-      max_depth: session.max_depth,
+      max_depth: asNumber(patch.max_depth),
     }
     const ok = await updateSessionMeta(this.app, session, patch, [
       { heading: '## 训练计划', content: sessionPlanSection(merged) },

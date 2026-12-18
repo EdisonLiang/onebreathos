@@ -1,6 +1,6 @@
 {
   "name": "freediving-os",
-  "version": "0.5.170",
+  "version": "0.5.171",
   "private": true,
   "description": "Obsidian plugin — Freediving OS full training space",
   "main": "dist/main.js",
